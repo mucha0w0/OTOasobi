@@ -114,3 +114,15 @@ export function IconPen() {
     </Glyph>
   )
 }
+
+export function IconTrash() {
+  return (
+    <Glyph>
+      <path d="M3.5 4.5 H12.5" {...stroke} />
+      <path d="M6.5 4.5 V3.2 H9.5 V4.5" {...stroke} />
+      <path d="M4.8 4.5 L5.4 13 H10.6 L11.2 4.5" {...stroke} />
+      <path d="M7 7 V10.5" {...stroke} />
+      <path d="M9 7 V10.5" {...stroke} />
+    </Glyph>
+  )
+}

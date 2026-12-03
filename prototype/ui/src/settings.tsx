@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
+import { IconButton, IconDown, IconPen, IconTrash, IconUp } from "./IconButton"
 import { paneTitles } from "./layout"
 import type { DeviceInfo, LayoutTemplateItem } from "./protocol"
 import type { ThemeChoice } from "./theme"
@@ -241,26 +242,27 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
             ) : (
               <li key={item.name} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] items-center gap-1">
                 <span className="min-w-0 truncate">{item.name}</span>
-                <button type="button" className="ghost-button" disabled={index === 0} onClick={() => onMove(group.id, item.name, "up")}>上へ</button>
-                <button type="button" className="ghost-button" disabled={index === group.items.length - 1} onClick={() => onMove(group.id, item.name, "down")}>下へ</button>
+                <IconButton label="上へ" disabled={index === 0} onClick={() => onMove(group.id, item.name, "up")}><IconUp /></IconButton>
+                <IconButton label="下へ" disabled={index === group.items.length - 1} onClick={() => onMove(group.id, item.name, "down")}><IconDown /></IconButton>
                 {item.builtIn ? (
                   <>
-                    <span className="invisible" aria-hidden="true"><span className="ghost-button inline-flex">名前を変える</span></span>
-                    <span className="invisible" aria-hidden="true"><span className="ghost-button inline-flex">削除</span></span>
+                    <span className="icon-button invisible" aria-hidden="true" />
+                    <span className="icon-button invisible" aria-hidden="true" />
                   </>
                 ) : (
                   <>
-                    <button
-                      type="button"
-                      className="ghost-button"
+                    <IconButton
+                      label="名前を変える"
                       onClick={() => {
                         setDraft(item.name)
                         setEditing({ group: group.id, name: item.name })
                       }}
                     >
-                      名前を変える
-                    </button>
-                    <button type="button" className="ghost-button" onClick={() => setPendingDelete({ group: group.id, title: group.title, name: item.name })}>削除</button>
+                      <IconPen />
+                    </IconButton>
+                    <IconButton label="削除" onClick={() => setPendingDelete({ group: group.id, title: group.title, name: item.name })}>
+                      <IconTrash />
+                    </IconButton>
                   </>
                 )}
               </li>
