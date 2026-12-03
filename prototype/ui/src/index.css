@@ -488,13 +488,16 @@ select.field {
 }
 
 .monitor-bar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
   display: flex;
-  flex: none;
   align-items: center;
   height: 22px;
   padding: 0 4px;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
+  background: transparent;
+  pointer-events: none;
 }
 
 .monitor-play {
@@ -505,6 +508,24 @@ select.field {
   min-height: 18px;
   place-items: center;
   padding: 0;
+  pointer-events: auto;
+}
+
+.frq-tools {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.frq-tools button {
+  pointer-events: auto;
 }
 
 .monitor-play svg {

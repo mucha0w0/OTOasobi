@@ -245,8 +245,8 @@ export function FrqEditor({
   const laneColor = dark ? "#111827" : "#f3f4f6"
 
   return (
-    <div className="flex h-full min-h-0 flex-col text-sm">
-      <div className="flex items-center gap-2 border-b border-[var(--line)] px-3 py-2">
+    <div className="relative flex h-full min-h-0 flex-col text-sm">
+      <div className="frq-tools">
         <IconButton label="ペン" accent={pen} onClick={() => setPen((value) => !value)}>
           <IconPen />
         </IconButton>
@@ -261,7 +261,7 @@ export function FrqEditor({
         </button>
         {hop > 0 && <span className="num text-[var(--muted)]">{(hop / rate).toFixed(4)} 秒 / 点</span>}
       </div>
-      {message && <p className="p-3 text-[var(--muted)]">{message}</p>}
+      {message && <p className="p-3 pt-12 text-[var(--muted)]">{message}</p>}
       {frequency.length > 0 && (
         <div
           className={pen ? "frq-pen relative flex min-h-0 flex-1 flex-col touch-none" : "frq-select relative flex min-h-0 flex-1 flex-col touch-none"}

@@ -352,7 +352,11 @@ export function MonitorPanel({
   }, [capture, appearance, shown, live, missing, playing, position])
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--canvas)]">
+    <div className="relative h-full min-h-0 bg-[var(--canvas)]">
+      <canvas ref={bindCanvas} className="h-full w-full" />
+      {missing && (
+        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">録音されていません</p>
+      )}
       <div className="monitor-bar">
         <button
           type="button"
@@ -364,12 +368,6 @@ export function MonitorPanel({
         >
           {playing ? <IconStop /> : <IconPlay />}
         </button>
-      </div>
-      <div className="relative min-h-0 flex-1">
-        <canvas ref={bindCanvas} className="h-full w-full" />
-        {missing && (
-          <p className="absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">録音されていません</p>
-        )}
       </div>
     </div>
   )
