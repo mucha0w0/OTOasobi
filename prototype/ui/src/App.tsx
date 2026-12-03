@@ -248,6 +248,8 @@ export function App() {
   const [creating, setCreating] = useState(false)
   const createOpenRef = useRef(false)
   const [templates, setTemplates] = useState<string[]>([])
+  const [templateOpen, setTemplateOpen] = useState(false)
+  const [templateName, setTemplateName] = useState("")
   const [plugins, setPlugins] = useState<PluginItem[]>([])
   const pluginPorts = useRef(new Map<string, (reply: PluginReply) => void>())
   const bindPlugin = useCallback((id: string, send: ((reply: PluginReply) => void) | null) => {
@@ -1250,10 +1252,8 @@ export function App() {
   }
 
   function saveTemplate() {
-    const name = window.prompt("配置テンプレートの名前")
-    if (!name)
-      return
-    sendRef.current({ type: "template", op: "save", name: name.trim() })
+    setTemplateName("")
+    setTemplateOpen(true)
   }
 
   function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels) {
@@ -1929,6 +1929,43 @@ export function App() {
               <button type="submit" className="accent-button flex-1" disabled={creating || createName.trim().length === 0 || createPlace.length === 0}>
                 作成
               </button>
+            </div>
+          </form>
+        </div>
+      )}
+      {templateOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="配置テンプレートを保存"
+            className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const name = templateName.trim()
+              if (!name)
+                return
+              sendRef.current({ type: "template", op: "save", name })
+              setTemplateOpen(false)
+            }}
+          >
+            <h2 className="text-base font-semibold">配置テンプレートを保存</h2>
+            <input
+              className="field mt-3 w-full"
+              value={templateName}
+              placeholder="名前"
+              autoFocus
+              onChange={(event) => setTemplateName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault()
+                  setTemplateOpen(false)
+                }
+              }}
+            />
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="ghost-button flex-1" onClick={() => setTemplateOpen(false)}>キャンセル</button>
+              <button type="submit" className="accent-button flex-1" disabled={templateName.trim().length === 0}>保存</button>
             </div>
           </form>
         </div>
