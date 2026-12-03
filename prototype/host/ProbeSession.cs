@@ -1528,7 +1528,7 @@ sealed class ProbeSession : IDisposable
                 }
             }
 
-            var (lo, hi) = ProbePeaks.Columns(mono, 240);
+            var (lo, hi) = ProbePeaks.Columns(mono, ProbeWave.Columns);
             var duration = audio.SampleRate <= 0 ? 0 : frames / (double)audio.SampleRate;
             Post(new { type = "takeWave", name = file, lo, hi, duration });
         }
@@ -3089,7 +3089,7 @@ sealed class ProbeSession : IDisposable
         if (_disposed || !_ready)
             return;
         var (samples, rate) = _capture.CopyLive();
-        var (lo, hi) = ProbePeaks.Columns(samples, 200);
+        var (lo, hi) = ProbePeaks.Columns(samples, ProbeWave.Columns);
         Post(new
         {
             type = "capture",
