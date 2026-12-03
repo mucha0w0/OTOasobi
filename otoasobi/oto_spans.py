@@ -1,8 +1,9 @@
 """既存の oto.ini から音素区間を作る。音響解析はしない。
 
-子音の開始はオフセット、母音の開始はオフセットに先行発声を足した時刻、
-母音の終わりはブランクの位置（オフセットから、ブランクの符号を戻した時刻）です。
-子音部とオーバーラップは使いません。`a sh` のような子音音素の行は飛ばします。
+母音の開始は、オフセットに先行発声を足した時刻です。
+子音があるときは、子音の開始はオフセットにオーバーラップを足した時刻で、母音より前のときだけ使います。
+オフセットからそこまでは無音です。母音の終わりは次の音素の開始、最後だけブランクの位置です。
+子音部は使いません。`a sh` のような子音音素の行は飛ばします。
 """
 
 from __future__ import annotations
@@ -40,12 +41,15 @@ def spans_from_oto(
     notes.sort(key=lambda note: (note[0], note[1], note[2]))
     spans: list[Span] = []
     cursor = 0.0
-    for index, (offset, vowel, end, consonant, vowel_token) in enumerate(notes):
-        limit = duration
+    for index, (start_at, vowel, right, consonant, vowel_token) in enumerate(notes):
         if index + 1 < len(notes):
-            limit = min(limit, notes[index + 1][0])
-        end = min(end, limit)
-        for start, stop, label, token in _pieces(offset, vowel, end, consonant, vowel_token):
+            end = notes[index + 1][0]
+        elif right > max(vowel, start_at):
+            end = right
+        else:
+            end = duration
+        end = min(end, duration)
+        for start, stop, label, token in _pieces(start_at, vowel, end, consonant, vowel_token):
             start = max(start, cursor)
             if stop - start < _MIN_SPAN:
                 continue
@@ -141,7 +145,7 @@ def _notes(
         parsed = _split_oto_values(line)
         if parsed is None:
             continue
-        name, alias, offset_ms, _consonant, blank_ms, preutter_ms, _overlap = parsed
+        name, alias, offset_ms, _consonant, blank_ms, preutter_ms, overlap_ms = parsed
         if Path(name.strip()).name.casefold() != key:
             continue
         kana = _kana(alias, prefixes, suffixes)
@@ -155,36 +159,44 @@ def _notes(
             continue
         consonant = tokens[0] if tokens[0].kind in {"CV", "Q"} else None
         vowel = next((token for token in reversed(tokens) if token.kind in {"CV", "V", "N"}), None)
-        offset = offset_ms / 1000.0
-        vowel_at = (offset_ms + preutter_ms) / 1000.0
-        end = (offset_ms - blank_ms) / 1000.0
-        offset = min(max(offset, 0.0), duration)
-        vowel_at = min(max(vowel_at, 0.0), duration)
-        end = min(max(end, 0.0), duration)
-        if end - offset < _MIN_SPAN:
-            continue
-        notes.append((offset, vowel_at, end, consonant, vowel))
+        offset = _clamp(offset_ms / 1000.0, duration)
+        vowel_at = _clamp((offset_ms + preutter_ms) / 1000.0, duration)
+        overlap_at = _clamp((offset_ms + overlap_ms) / 1000.0, duration)
+        right = _clamp((offset_ms - blank_ms) / 1000.0, duration)
+        if consonant is not None and overlap_at + _MIN_SPAN < vowel_at:
+            start = overlap_at
+        elif consonant is not None and offset + _MIN_SPAN < vowel_at:
+            start = offset
+        elif consonant is not None and vowel is None:
+            start = min(offset, overlap_at)
+        else:
+            start = vowel_at
+        notes.append((start, vowel_at, right, consonant, vowel))
     return notes
 
 
+def _clamp(seconds: float, duration: float) -> float:
+    return min(max(seconds, 0.0), duration)
+
+
 def _pieces(
-    offset: float,
+    start: float,
     vowel: float,
     end: float,
     consonant: Token | None,
     vowel_token: Token | None,
 ) -> list[tuple[float, float, str, str]]:
-    """1 行の中身。終わりは、次の行の開始まで縮めた時刻。"""
-    if end - offset < _MIN_SPAN:
+    """1 行の中身。終わりは、次の音素の開始か、最後の行のブランク。"""
+    if end - start < _MIN_SPAN:
         return []
     if consonant is not None and vowel_token is None:
-        return [(offset, end, phone_name(consonant, "C"), consonant.text)]
-    cut = min(max(vowel, offset), end)
+        return [(start, end, phone_name(consonant, "C"), consonant.text)]
+    cut = min(max(vowel, start), end)
     pieces: list[tuple[float, float, str, str]] = []
-    if consonant is not None and cut - offset >= _MIN_SPAN:
-        pieces.append((offset, cut, phone_name(consonant, "C"), consonant.text))
-    elif consonant is None and cut - offset >= _MIN_SPAN:
-        pieces.append((offset, cut, SILENCE_LABEL, ""))
+    if consonant is not None and cut - start >= _MIN_SPAN:
+        pieces.append((start, cut, phone_name(consonant, "C"), consonant.text))
+    elif consonant is None and cut - start >= _MIN_SPAN:
+        pieces.append((start, cut, SILENCE_LABEL, ""))
     if vowel_token is not None and end - cut >= _MIN_SPAN:
         pieces.append((cut, end, phone_name(vowel_token, "V"), vowel_token.text))
     return pieces

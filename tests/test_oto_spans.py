@@ -42,8 +42,8 @@ class OtoSpanTests(unittest.TestCase):
         self.assertEqual(
             shown,
             [
-                (0.0, 0.1, SILENCE_LABEL, ""),
-                (0.1, 0.15, "k", "か"),
+                (0.0, 0.12, SILENCE_LABEL, ""),
+                (0.12, 0.15, "k", "か"),
                 (0.15, 0.6, "a", "か"),
                 (0.6, 1.0, SILENCE_LABEL, ""),
             ],
@@ -60,7 +60,26 @@ class OtoSpanTests(unittest.TestCase):
             ],
         )
 
-    def test_overlap_stops_at_the_next_offset(self) -> None:
+    def test_vowel_runs_to_the_next_consonant_not_the_next_offset(self) -> None:
+        shown = _shown(
+            [
+                "あ.wav=か,100.000,200.000,-900.000,150.000,80.000",
+                "あ.wav=き,700.000,200.000,-200.000,120.000,60.000",
+            ]
+        )
+        self.assertEqual(
+            shown,
+            [
+                (0.0, 0.18, SILENCE_LABEL, ""),
+                (0.18, 0.25, "k", "か"),
+                (0.25, 0.76, "a", "か"),
+                (0.76, 0.82, "k", "き"),
+                (0.82, 0.9, "i", "き"),
+                (0.9, 1.0, SILENCE_LABEL, ""),
+            ],
+        )
+
+    def test_zero_overlap_still_uses_the_offset(self) -> None:
         shown = _shown(
             [
                 "あ.wav=か,0.000,200.000,-400.000,100.000,0.000",
@@ -90,8 +109,8 @@ class OtoSpanTests(unittest.TestCase):
         self.assertEqual(
             shown,
             [
-                (0.0, 0.1, SILENCE_LABEL, ""),
-                (0.1, 0.18, "s", "さ"),
+                (0.0, 0.14, SILENCE_LABEL, ""),
+                (0.14, 0.18, "s", "さ"),
                 (0.18, 0.6, "a", "さ"),
                 (0.6, 1.0, SILENCE_LABEL, ""),
             ],
