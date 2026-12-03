@@ -2,6 +2,7 @@
 
 作業中の原音設定と録音の選択も同じファイル。中身は JSON。
 次回同じフォルダを開いたときは、この区間を読み、WAV は再解析しない。
+保存データに無い WAV は区間を付けず、ファイルリストには残す。
 """
 
 from __future__ import annotations
@@ -292,19 +293,13 @@ def _match_wavs(folder: Path, files: list[AnalyzedFile]) -> CacheLoad:
         raise RuntimeError(
             f"保存データにある WAV が、このフォルダにありません。{_FILE_LABEL} を削除してから、もう一度開いてください。"
         )
-    extra = [name for key, name in on_disk.items() if key not in seen]
-    return CacheLoad(files=loaded, notice=_mismatch_notice(missing, extra))
+    return CacheLoad(files=loaded, notice=_mismatch_notice(missing))
 
 
-def _mismatch_notice(missing: list[str], extra: list[str]) -> str | None:
-    parts: list[str] = []
-    if missing:
-        parts.append(f"保存データのうち {len(missing)} 件はフォルダに無いため、読み飛ばしました。")
-    if extra:
-        parts.append(f"フォルダ内の {len(extra)} 件は保存データに無いため、含まれていません。")
-    if not parts:
+def _mismatch_notice(missing: list[str]) -> str | None:
+    if not missing:
         return None
-    return "\n".join(parts)
+    return f"保存データのうち {len(missing)} 件はフォルダに無いため、読み飛ばしました。"
 
 
 def _span_from_mapping(row: object, duration: float) -> Span:

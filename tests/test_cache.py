@@ -38,6 +38,19 @@ class CacheMergeTest(unittest.TestCase):
             names = [item["name"] for item in raw["cache"]["files"]]
             self.assertEqual(names, ["あ.wav", "い.wav"])
 
+    def test_wav_without_cache_is_not_a_notice(self) -> None:
+        from otoasobi.cache import read_cache
+
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            save_cache(folder, [_file("あ.wav", 0.0, 1.0)])
+            (folder / "あ.wav").write_bytes(b"")
+            (folder / "い.wav").write_bytes(b"")
+            loaded = read_cache(folder)
+            assert loaded is not None
+            self.assertIsNone(loaded.notice)
+            self.assertEqual([item.name for item in loaded.files], ["あ.wav"])
+
 
 if __name__ == "__main__":
     unittest.main()
