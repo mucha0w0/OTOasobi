@@ -348,7 +348,7 @@ sealed class ProbeSession : IDisposable
                     _ = OpenRecentAsync(Text(root, "path"));
                     break;
                 case "template":
-                    ApplyTemplate(Text(root, "op"), Text(root, "name"));
+                    ApplyTemplate(Text(root, "op"), Text(root, "name"), Text(root, "to"));
                     break;
                 case "appearance":
                     SaveAppearance(root);
@@ -2951,15 +2951,23 @@ sealed class ProbeSession : IDisposable
 
     void PostTemplates()
     {
-        var names = LayoutTemplateStore.Load().Select(template => template.Name).ToArray();
-        Post(new { type = "templates", names });
+        var items = LayoutTemplateStore.Catalog()
+            .Select(template => new { name = template.Name, builtIn = template.BuiltIn })
+            .ToArray();
+        Post(new { type = "templates", items });
     }
 
-    void ApplyTemplate(string? op, string? name)
+    void ApplyTemplate(string? op, string? name, string? to)
     {
-        if (op == "save")
+        if (op is "save" or "rename" or "delete" or "move")
         {
-            var error = SaveTemplate(name);
+            var error = op switch
+            {
+                "save" => SaveTemplate(name),
+                "rename" => EditTemplates((stored, order) => LayoutTemplateStore.TryRename(stored, order, name, to)),
+                "delete" => EditTemplates((stored, order) => LayoutTemplateStore.TryDelete(stored, order, name)),
+                _ => EditTemplates((stored, order) => LayoutTemplateStore.TryMove(order, name, to == "up" ? -1 : 1)),
+            };
             if (error != null)
                 Post(new { type = "failed", message = error });
             PostTemplates();
@@ -2990,26 +2998,16 @@ sealed class ProbeSession : IDisposable
         Post(new { type = "layout", root, keepRatios = keep });
     }
 
-    string? SaveTemplate(string? name)
+    string? EditTemplates(Func<List<LayoutTemplate>, List<string>, string?> edit)
     {
-        var trimmed = (name ?? "").Trim();
-        if (trimmed.Length == 0)
-            return "名前を入力してください。";
-        if (trimmed.Length > 40)
-            return "名前は40文字までです。";
-        if (trimmed is LayoutTemplate.BuiltInName or LayoutTemplate.RecordingName)
-            return "その名前は使えません。";
-        if (!EditorLayoutStore.TryLoad(out var root, out var keep))
-        {
-            root = null;
-            keep = _keepRatios;
-        }
-
-        var list = LayoutTemplateStore.Load().Where(template => template.Name != trimmed).ToList();
-        list.Add(new LayoutTemplate { Name = trimmed, Root = root, KeepRatios = keep });
+        var stored = LayoutTemplateStore.Load().ToList();
+        var order = LayoutTemplateStore.Catalog().Select(template => template.Name).ToList();
+        var error = edit(stored, order);
+        if (error != null)
+            return error;
         try
         {
-            LayoutTemplateStore.Save(list);
+            LayoutTemplateStore.Persist(stored, order);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -3017,6 +3015,34 @@ sealed class ProbeSession : IDisposable
         }
 
         return null;
+    }
+
+    string? SaveTemplate(string? name)
+    {
+        var error = PresetUi.ReservedNameError(name ?? "", LayoutTemplateStore.IsBuiltIn);
+        if (error != null)
+            return error;
+        var trimmed = (name ?? "").Trim();
+        if (!EditorLayoutStore.TryLoad(out var root, out var keep))
+        {
+            root = null;
+            keep = _keepRatios;
+        }
+
+        return EditTemplates((stored, order) =>
+        {
+            var index = stored.FindIndex(template => template.Name == trimmed);
+            var next = new LayoutTemplate { Name = trimmed, Root = root, KeepRatios = keep };
+            if (index >= 0)
+                stored[index] = next;
+            else
+            {
+                stored.Add(next);
+                order.Add(trimmed);
+            }
+
+            return null;
+        });
     }
 
     void PostAppearance()

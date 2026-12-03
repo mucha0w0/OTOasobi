@@ -21,6 +21,7 @@
   <ItemGroup>
     <Compile Include="..\..\prototype\host\logic\BlankRelease.cs" Link="Logic\BlankRelease.cs" />
     <Compile Include="..\..\prototype\host\logic\EditorLayout.cs" Link="Logic\EditorLayout.cs" />
+    <Compile Include="..\..\prototype\host\logic\PresetUi.cs" Link="Logic\PresetUi.cs" />
     <Compile Include="..\..\prototype\host\logic\JsonFiles.cs" Link="Logic\JsonFiles.cs" />
     <Compile Include="..\..\prototype\host\logic\NamedList.cs" Link="Logic\NamedList.cs" />
     <Compile Include="..\..\prototype\host\logic\ConsonantOverlap.cs" Link="Logic\ConsonantOverlap.cs" />

@@ -37,7 +37,7 @@ import { MenuBar } from "./MenuBar"
 import { OtoTable } from "./OtoTable"
 import { AnalyzePanel, OtoIni, OtoSettings } from "./OtoPanels"
 import { PluginFrame, type PluginContext } from "./PluginFrame"
-import { iniMarksForFile, previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectsEvent, type FrqViewEvent, type HostEvent, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PreviewEvent, type RecListEvent } from "./protocol"
+import { iniMarksForFile, previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PreviewEvent, type RecListEvent } from "./protocol"
 import { RecListPanel, RecScriptPanel } from "./RecPanels"
 import { LogBar, noticeTone, ToneRow, type NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
@@ -247,7 +247,7 @@ export function App() {
   const [createError, setCreateError] = useState("")
   const [creating, setCreating] = useState(false)
   const createOpenRef = useRef(false)
-  const [templates, setTemplates] = useState<string[]>([])
+  const [templates, setTemplates] = useState<LayoutTemplateItem[]>([])
   const [templateOpen, setTemplateOpen] = useState(false)
   const [templateName, setTemplateName] = useState("")
   const [plugins, setPlugins] = useState<PluginItem[]>([])
@@ -1014,7 +1014,7 @@ export function App() {
         setCreateError("")
         break
       case "templates":
-        setTemplates(event.names)
+        setTemplates(event.items)
         break
       case "appearance":
         snapRef.current = {
@@ -1586,6 +1586,10 @@ export function App() {
   const recNext = recLine && recIndex != null ? recList?.lines[nextShown(recIndex)]?.sing ?? "" : ""
   const recOutside = !recLine && (recList?.outside.some((name) => sameName(name, fileName)) ?? false) ? fileName : ""
   const appearance = `${resolved}-${accentPaint.fill}-${scale}`
+  const layoutTemplates = templates.length > 0 ? templates : [
+    { name: "初期配置", builtIn: true },
+    { name: "録音", builtIn: true },
+  ]
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)] text-[var(--text)]">
@@ -1609,9 +1613,7 @@ export function App() {
         onSettings={() => setSettings(true)}
         onClose={() => sendRef.current({ type: "close" })}
         onToggle={togglePane}
-        onReset={() => applyTemplate("初期配置")}
-        onRecording={() => applyTemplate("録音")}
-        templates={templates}
+        templates={layoutTemplates}
         onTemplate={applyTemplate}
         onSaveTemplate={saveTemplate}
         onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
@@ -2147,6 +2149,12 @@ export function App() {
                 setOutputId(id)
                 sendRef.current({ type: "setDevices", inputId, outputId: id })
               },
+            },
+            {
+              items: layoutTemplates,
+              onRename: (name, to) => sendRef.current({ type: "template", op: "rename", name, to }),
+              onDelete: (name) => sendRef.current({ type: "template", op: "delete", name }),
+              onMove: (name, to) => sendRef.current({ type: "template", op: "move", name, to }),
             },
           )}
           onClose={() => setSettings(false)}

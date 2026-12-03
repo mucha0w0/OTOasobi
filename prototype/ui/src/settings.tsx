@@ -1,6 +1,6 @@
-import { useState, type KeyboardEvent, type ReactNode } from "react"
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { paneTitles } from "./layout"
-import type { DeviceInfo } from "./protocol"
+import type { DeviceInfo, LayoutTemplateItem } from "./protocol"
 import type { ThemeChoice } from "./theme"
 
 export type SettingsTab = {
@@ -30,16 +30,24 @@ type IoModel = {
   onOutput: (id: string) => void
 }
 
+type TemplateModel = {
+  items: LayoutTemplateItem[]
+  onRename: (name: string, to: string) => void
+  onDelete: (name: string) => void
+  onMove: (name: string, to: "up" | "down") => void
+}
+
 const themes = [
   { id: "light", label: "ライト" },
   { id: "dark", label: "ダーク" },
   { id: "system", label: "端末に合わせる" },
 ] as const
 
-export function settingsTabs(look: LookModel, io: IoModel): SettingsTab[] {
+export function settingsTabs(look: LookModel, io: IoModel, templates: TemplateModel): SettingsTab[] {
   return [
     { id: "look", title: "見た目", content: <LookSettings {...look} /> },
     { id: "io", title: "入出力", content: <IoSettings {...io} /> },
+    { id: "templates", title: "テンプレート", content: <TemplateSettings {...templates} /> },
     { id: "panes", title: "各パネルの詳細設定", content: <PaneSettings /> },
   ]
 }
@@ -164,6 +172,112 @@ function IoSettings({ inputs, outputs, inputId, outputId, onInput, onOutput }: I
       <Setting label="出力">
         <DeviceSelect label="出力" devices={outputs} value={outputId} onChange={onOutput} />
       </Setting>
+    </div>
+  )
+}
+
+function TemplateSettings({ items, onRename, onDelete, onMove }: TemplateModel) {
+  const [editing, setEditing] = useState<string | null>(null)
+  const [draft, setDraft] = useState("")
+  const [pendingDelete, setPendingDelete] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const closed = useRef(false)
+
+  useEffect(() => {
+    if (editing && !items.some((item) => item.name === editing && !item.builtIn))
+      setEditing(null)
+  }, [items, editing])
+
+  useEffect(() => {
+    closed.current = false
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [editing])
+
+  function finish(name: string, value: string, cancel: boolean) {
+    if (closed.current)
+      return
+    closed.current = true
+    setEditing(null)
+    const next = value.trim()
+    if (!cancel && next.length > 0 && next !== name)
+      onRename(name, next)
+  }
+
+  return (
+    <div className="flex flex-col gap-4 text-sm">
+      <Setting label="配置">
+        <ul className="grid gap-1">
+          {items.map((item, index) => editing === item.name ? (
+            <li key={item.name}>
+              <input
+                ref={inputRef}
+                className="field w-full"
+                aria-label="テンプレート名"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onBlur={() => finish(item.name, draft, false)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault()
+                    finish(item.name, draft, false)
+                  } else if (event.key === "Escape") {
+                    event.preventDefault()
+                    finish(item.name, draft, true)
+                  }
+                }}
+              />
+            </li>
+          ) : (
+            <li key={item.name} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] items-center gap-1">
+              <span className="min-w-0 truncate">{item.name}</span>
+              <button type="button" className="ghost-button" disabled={index === 0} onClick={() => onMove(item.name, "up")}>上へ</button>
+              <button type="button" className="ghost-button" disabled={index === items.length - 1} onClick={() => onMove(item.name, "down")}>下へ</button>
+              {item.builtIn ? (
+                <>
+                  <span className="invisible" aria-hidden="true"><span className="ghost-button inline-flex">名前を変える</span></span>
+                  <span className="invisible" aria-hidden="true"><span className="ghost-button inline-flex">削除</span></span>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    className="ghost-button"
+                    onClick={() => {
+                      setDraft(item.name)
+                      setEditing(item.name)
+                    }}
+                  >
+                    名前を変える
+                  </button>
+                  <button type="button" className="ghost-button" onClick={() => setPendingDelete(item.name)}>削除</button>
+                </>
+              )}
+            </li>
+          ))}
+        </ul>
+      </Setting>
+      {pendingDelete && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+          <div role="dialog" aria-modal="true" aria-label="配置テンプレートを削除" className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
+            <h2 className="text-base font-semibold">配置テンプレートを削除</h2>
+            <p className="mt-2 text-sm">{pendingDelete}を削除しますか？</p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="ghost-button flex-1" onClick={() => setPendingDelete(null)}>キャンセル</button>
+              <button
+                type="button"
+                className="accent-button flex-1"
+                onClick={() => {
+                  onDelete(pendingDelete)
+                  setPendingDelete(null)
+                }}
+              >
+                削除する
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

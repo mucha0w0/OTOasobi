@@ -161,6 +161,13 @@ describe("ホストのメッセージ", () => {
       sampleRate: 44100,
       frequency: [440, 0],
     })).toMatchObject({ type: "frqView", frequency: [440, 0], error: null })
+    expect(parseHostEvent({
+      type: "templates",
+      items: [{ name: "初期配置", builtIn: true }, { name: "原音", builtIn: false }, { name: 1 }],
+    })).toEqual({
+      type: "templates",
+      items: [{ name: "初期配置", builtIn: true }, { name: "原音", builtIn: false }],
+    })
     expect(parseHostEvent({ type: "projectPlace", path: "C:/voice" })).toEqual({
       type: "projectPlace",
       path: "C:/voice",

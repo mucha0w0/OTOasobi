@@ -40,7 +40,9 @@ export type PageCommand =
   | { type: "guideFile"; manual?: boolean; path?: string; pick?: boolean }
   | { type: "take"; op: "play" | "stop" | "wave"; name?: string }
   | { type: "openRecent"; path: string }
-  | { type: "template"; op: "apply" | "save"; name: string }
+  | { type: "template"; op: "apply" | "save" | "delete"; name: string }
+  | { type: "template"; op: "rename"; name: string; to: string }
+  | { type: "template"; op: "move"; name: string; to: "up" | "down" }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
   | { type: "update"; op: "check" | "apply" | "file" | "folder" }
   | { type: "oto"; op: "mode"; mode: string }
@@ -62,6 +64,8 @@ export type PageCommand =
   | { type: "plugin"; id: string; request: string; op: "list" | "read" | "write" | "run"; path?: string; text?: string; encoding?: "utf-8" | "cp932"; body?: unknown }
 
 export type DeviceInfo = { id: string; label: string }
+
+export type LayoutTemplateItem = { name: string; builtIn: boolean }
 
 export const previewColumnLimit = 1024
 export const previewRowLimit = 256
@@ -130,7 +134,7 @@ export type HostEvent =
   | NoiseWaveEvent
   | { type: "recent"; folders: { path: string; name: string }[] }
   | { type: "projectPlace"; path: string }
-  | { type: "templates"; names: string[] }
+  | { type: "templates"; items: LayoutTemplateItem[] }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
   | { type: "update"; phase: "prompt" | "current" | "unavailable" | "progress" | "done" | "failed"; title: string; body: string }
   | SavedEvent
@@ -569,7 +573,14 @@ export function parseHostEvent(value: unknown): HostEvent | null {
     case "projectPlace":
       return typeof value.path === "string" ? { type: "projectPlace", path: value.path } : null
     case "templates":
-      return { type: "templates", names: strings(value.names) }
+      return {
+        type: "templates",
+        items: Array.isArray(value.items)
+          ? value.items.flatMap((item) => isRecord(item) && typeof item.name === "string"
+            ? [{ name: item.name, builtIn: item.builtIn === true }]
+            : [])
+          : strings(value.names).map((name) => ({ name, builtIn: false })),
+      }
     case "appearance":
       return {
         type: "appearance",

@@ -87,4 +87,51 @@ public class LayoutTemplateTests
         Assert.True(again[0].Matches(stored[0].Root, true));
         Assert.False(again[0].BuiltIn);
     }
+
+    [Fact]
+    public void ArrangePutsBuiltInsFirstUntilAnOrderExists()
+    {
+        var list = LayoutTemplateStore.Arrange(null, ["原音", "録音用"]);
+        Assert.Equal(["初期配置", "録音", "原音", "録音用"], list.Select(item => item.Name));
+        Assert.False(list[2].BuiltIn);
+        Assert.True(list[1].BuiltIn);
+    }
+
+    [Fact]
+    public void ArrangeKeepsASavedOrderAndAppendsWhatIsMissing()
+    {
+        var list = LayoutTemplateStore.Arrange(["録音", "原音", "初期配置"], ["原音", "追加"]);
+        Assert.Equal(["録音", "原音", "初期配置", "追加"], list.Select(item => item.Name));
+    }
+
+    [Fact]
+    public void RenameDeleteAndMoveKeepTheSavedTemplates()
+    {
+        var wave = new LayoutNode { Id = "wave" };
+        var stored = new List<LayoutTemplate>
+        {
+            new() { Name = "原音", Root = wave, KeepRatios = true },
+            new() { Name = "録音用", Root = new LayoutNode { Id = "file" } },
+        };
+        var order = LayoutTemplateStore.Arrange(null, stored.Select(template => template.Name))
+            .Select(item => item.Name)
+            .ToList();
+
+        Assert.Equal("そのテンプレートは変更できません。", LayoutTemplateStore.TryRename(stored, order, "初期配置", "標準"));
+        Assert.Equal("その名前は既にあります。", LayoutTemplateStore.TryRename(stored, order, "原音", "録音用"));
+        Assert.Null(LayoutTemplateStore.TryRename(stored, order, "原音", " 推定 "));
+        Assert.Equal("推定", stored[0].Name);
+        Assert.True(stored[0].KeepRatios);
+        Assert.Contains("推定", order);
+        Assert.DoesNotContain("原音", order);
+
+        Assert.Equal("そのテンプレートは削除できません。", LayoutTemplateStore.TryDelete(stored, order, "録音"));
+        Assert.Null(LayoutTemplateStore.TryDelete(stored, order, "録音用"));
+        Assert.Equal(["初期配置", "録音", "推定"], order);
+        Assert.Single(stored);
+
+        Assert.Null(LayoutTemplateStore.TryMove(order, "推定", -1));
+        Assert.Equal(["初期配置", "推定", "録音"], order);
+        Assert.Equal(["推定"], LayoutTemplateStore.InOrder(stored, order).Select(template => template.Name));
+    }
 }

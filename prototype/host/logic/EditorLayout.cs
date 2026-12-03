@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Otoasobi;
@@ -252,8 +253,149 @@ static class LayoutTemplateStore
 {
     public static string FilePath { get; } = NamedList.DataFile("layout-templates.json");
 
+    public static string OrderPath { get; } = NamedList.DataFile("layout-template-order.json");
+
+    public readonly record struct Listed(string Name, bool BuiltIn);
+
+    public static bool IsBuiltIn(string name) =>
+        name is LayoutTemplate.BuiltInName or LayoutTemplate.RecordingName;
+
     public static IReadOnlyList<LayoutTemplate> Load() =>
         JsonFiles.ReadList<LayoutTemplate>(FilePath, Normalize);
+
+    public static List<Listed> Catalog()
+    {
+        var stored = Load();
+        return Arrange(ReadOrder(), stored.Select(template => template.Name));
+    }
+
+    // 並びが無いときは初期配置、録音、保存した順。並びにある名前を先に使い、欠けた製品テンプレートと保存分は後ろへ足す。
+    public static List<Listed> Arrange(IEnumerable<string>? order, IEnumerable<string> storedNames)
+    {
+        var stored = new List<string>();
+        var known = new HashSet<string>();
+        foreach (var name in storedNames)
+        {
+            if (string.IsNullOrEmpty(name) || IsBuiltIn(name) || !known.Add(name))
+                continue;
+            stored.Add(name);
+        }
+
+        var result = new List<Listed>();
+        var seen = new HashSet<string>();
+        if (order != null)
+        {
+            foreach (var raw in order)
+            {
+                var name = (raw ?? "").Trim();
+                if (name.Length == 0 || name.Length > NamedList.MaxNameLength || name.Any(char.IsControl) || !seen.Add(name))
+                    continue;
+                if (IsBuiltIn(name))
+                    result.Add(new Listed(name, true));
+                else if (known.Contains(name))
+                    result.Add(new Listed(name, false));
+            }
+        }
+
+        foreach (var name in new[] { LayoutTemplate.BuiltInName, LayoutTemplate.RecordingName })
+        {
+            if (seen.Add(name))
+                result.Add(new Listed(name, true));
+        }
+
+        foreach (var name in stored)
+        {
+            if (seen.Add(name))
+                result.Add(new Listed(name, false));
+        }
+
+        return result;
+    }
+
+    public static string? TryRename(List<LayoutTemplate> stored, List<string> order, string? fromRaw, string? toRaw)
+    {
+        var from = (fromRaw ?? "").Trim();
+        if (IsBuiltIn(from))
+            return "そのテンプレートは変更できません。";
+        var index = stored.FindIndex(template => template.Name == from);
+        if (index < 0)
+            return "配置テンプレートがありません。";
+        var error = PresetUi.ReservedNameError(toRaw ?? "", IsBuiltIn);
+        if (error != null)
+            return error;
+        var to = (toRaw ?? "").Trim();
+        if (to == from)
+            return null;
+        if (stored.Any(template => template.Name == to) || order.Contains(to))
+            return "その名前は既にあります。";
+        stored[index].Name = to;
+        var at = order.IndexOf(from);
+        if (at >= 0)
+            order[at] = to;
+        else
+            order.Add(to);
+        return null;
+    }
+
+    public static string? TryDelete(List<LayoutTemplate> stored, List<string> order, string? raw)
+    {
+        var name = (raw ?? "").Trim();
+        if (IsBuiltIn(name))
+            return "そのテンプレートは削除できません。";
+        var index = stored.FindIndex(template => template.Name == name);
+        if (index < 0)
+            return "配置テンプレートがありません。";
+        stored.RemoveAt(index);
+        order.Remove(name);
+        return null;
+    }
+
+    public static string? TryMove(IList<string> order, string? raw, int step)
+    {
+        var name = (raw ?? "").Trim();
+        var index = order.IndexOf(name);
+        if (index < 0)
+            return "配置テンプレートがありません。";
+        var next = index + step;
+        if (next < 0 || next >= order.Count)
+            return null;
+        (order[index], order[next]) = (order[next], order[index]);
+        return null;
+    }
+
+    public static List<LayoutTemplate> InOrder(IEnumerable<LayoutTemplate> stored, IReadOnlyList<string> order)
+    {
+        var map = stored.Where(template => !template.BuiltIn).ToDictionary(template => template.Name);
+        var result = new List<LayoutTemplate>();
+        foreach (var name in order)
+        {
+            if (map.Remove(name, out var template))
+                result.Add(template);
+        }
+
+        result.AddRange(map.Values);
+        return result;
+    }
+
+    public static void Persist(IEnumerable<LayoutTemplate> stored, IReadOnlyList<string> order)
+    {
+        Save(InOrder(stored, order));
+        JsonFiles.Write(OrderPath, order);
+    }
+
+    static List<string>? ReadOrder()
+    {
+        try
+        {
+            if (!File.Exists(OrderPath))
+                return null;
+            return JsonSerializer.Deserialize<List<string>>(File.ReadAllText(OrderPath), JsonFiles.Options);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            return null;
+        }
+    }
 
     public static List<LayoutTemplate> Normalize(IEnumerable<LayoutTemplate>? list) =>
         NamedList.Collect(

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { contains, paneTitles, viewFolders, type LayoutNode } from "./layout"
+import type { LayoutTemplateItem } from "./protocol"
 
 type Props = {
   layout: LayoutNode | null
@@ -18,9 +19,7 @@ type Props = {
   onSettings: () => void
   onClose: () => void
   onToggle: (id: string) => void
-  onReset: () => void
-  onRecording: () => void
-  templates: string[]
+  templates: LayoutTemplateItem[]
   onTemplate: (name: string) => void
   onSaveTemplate: () => void
   onCheckUpdate: () => void
@@ -45,8 +44,6 @@ export function MenuBar({
   onSettings,
   onClose,
   onToggle,
-  onReset,
-  onRecording,
   templates,
   onTemplate,
   onSaveTemplate,
@@ -125,10 +122,8 @@ export function MenuBar({
         )}
         <div onMouseEnter={() => setFolder(null)}>
           <div className="my-1 border-t border-[var(--line)]" />
-          <Item onClick={onReset}>初期配置</Item>
-          <Item onClick={onRecording}>録音</Item>
-          {templates.map((name) => (
-            <Item key={name} onClick={() => onTemplate(name)}>{name}</Item>
+          {templates.map((item) => (
+            <Item key={item.name} onClick={() => onTemplate(item.name)}>{item.name}</Item>
           ))}
           <Item onClick={onSaveTemplate}>この配置をテンプレートとして保存</Item>
         </div>
