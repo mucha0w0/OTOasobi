@@ -9,6 +9,7 @@ export type DockSpan = { width: number; height: number }
 export type PaneBox = { width: number; height: number }
 
 export const paneTitles: Record<string, string> = {
+  explorer: "エクスプローラー",
   file: "ファイルリスト",
   aliasList: "エイリアスリスト",
   wave: "音素推定",
@@ -34,10 +35,10 @@ export const paneTitles: Record<string, string> = {
 
 // 表示メニューのフォルダ。同じ id は複数に置いてよく、開閉は id で揃う。
 export const viewFolders: { title: string; ids: string[] }[] = [
-  { title: "録音", ids: ["file", "recList", "recScript", "rec", "guide", "level", "monitor"] },
-  { title: "原音設定の推定", ids: ["file", "aliasList", "analyze", "source", "wave", "spec", "loud", "oto"] },
-  { title: "原音設定", ids: ["file", "aliasList", "wave", "spec", "loud", "otoBand", "otoParams", "otoIni", "map"] },
-  { title: "frq", ids: ["file", "frq", "frqEdit"] },
+  { title: "録音", ids: ["explorer", "file", "recList", "recScript", "rec", "guide", "level", "monitor"] },
+  { title: "原音設定の推定", ids: ["explorer", "file", "aliasList", "analyze", "source", "wave", "spec", "loud", "oto"] },
+  { title: "原音設定", ids: ["explorer", "file", "aliasList", "wave", "spec", "loud", "otoBand", "otoParams", "otoIni", "map"] },
+  { title: "frq", ids: ["explorer", "file", "frq", "frqEdit"] },
   { title: "パッケージ化", ids: ["bank", "map"] },
 ]
 
@@ -77,7 +78,7 @@ function isKnownPane(id: string): boolean {
 export function createDefault(): LayoutNode {
   return h(
     0.182,
-    leaf("file"),
+    v(0.34, leaf("explorer"), leaf("file")),
     h(
       0.746,
       v(0.3, leaf("wave"), v(0.457, leaf("spec"), v(0.368, leaf("loud"), leaf("otoBand")))),
@@ -93,7 +94,7 @@ export function createRecording(): LayoutNode {
     v(
       0.52,
       h(0.58, v(0.58, leaf("recScript"), leaf("rec")), leaf("guide")),
-      v(0.5, h(0.28, leaf("level"), leaf("monitor")), h(0.36, leaf("file"), leaf("wave"))),
+      v(0.5, h(0.28, leaf("level"), leaf("monitor")), h(0.36, v(0.34, leaf("explorer"), leaf("file")), leaf("wave"))),
     ),
   )
 }

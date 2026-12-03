@@ -584,7 +584,7 @@ sealed class ProbeSession : IDisposable
         _wavPath = null;
         _listedNames = [];
         RetirePreview();
-        Post(new { type = "files", folder = "", voice = "", voices = Array.Empty<string>(), names = Array.Empty<string>(), file = _fileToken });
+        Post(new { type = "files", folder = "", voice = "", voices = Array.Empty<string>(), names = Array.Empty<string>(), tree = Array.Empty<VoiceFolder.VoiceFiles>(), file = _fileToken });
         Post(new { type = "guide", playing = false });
     }
 
@@ -2787,7 +2787,8 @@ sealed class ProbeSession : IDisposable
     {
         var project = _project ?? _folder ?? "";
         var voices = string.IsNullOrEmpty(project) ? Array.Empty<string>() : VoiceFolder.Names(project);
-        return new { type = "files", folder = project, voice = _voice, voices, names, file = _fileToken };
+        var tree = string.IsNullOrEmpty(project) ? Array.Empty<VoiceFolder.VoiceFiles>() : VoiceFolder.Tree(project);
+        return new { type = "files", folder = project, voice = _voice, voices, names, tree, file = _fileToken };
     }
 
     void PostPrefix()
@@ -3547,6 +3548,7 @@ sealed class ProbeSession : IDisposable
             return;
         }
 
+        root = EditorLayout.WithExplorer(root);
         _keepRatios = keep;
         EditorLayoutStore.Save(root, keep);
         Post(new { type = "layout", root, keepRatios = keep });

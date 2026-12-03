@@ -121,7 +121,7 @@ export type SavedEvent = {
 
 export type HostEvent =
   | { type: "devices"; inputs: DeviceInfo[]; outputs: DeviceInfo[] }
-  | { type: "files"; folder: string; voice: string; voices: string[]; names: string[]; file: number }
+  | { type: "files"; folder: string; voice: string; voices: string[]; names: string[]; tree: { name: string; files: string[] }[]; file: number }
   | { type: "opened"; name: string; missing?: boolean; file: number }
   | { type: "status"; message: string }
   | { type: "recordWait"; waiting: boolean }
@@ -415,6 +415,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         voice: typeof value.voice === "string" ? value.voice : "",
         voices: Array.isArray(value.voices) ? value.voices.filter((item): item is string => typeof item === "string") : [],
         names: value.names.filter((item): item is string => typeof item === "string"),
+        tree: voiceTree(value.tree),
         file: numberOr(value.file, 0),
       }
     case "opened":
@@ -927,6 +928,21 @@ function isPluginEntry(entry: string): boolean {
   if (entry.length === 0 || entry.length > 120 || entry.startsWith("/") || entry.includes("\\") || entry.includes(":") || entry.includes(".."))
     return false
   return entry.split("/").every((part) => part.length > 0 && part !== "." && part !== "..")
+}
+
+function voiceTree(value: unknown): { name: string; files: string[] }[] {
+  if (!Array.isArray(value))
+    return []
+  const rows: { name: string; files: string[] }[] = []
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.name !== "string" || !Array.isArray(item.files))
+      continue
+    rows.push({
+      name: item.name,
+      files: item.files.filter((file): file is string => typeof file === "string"),
+    })
+  }
+  return rows
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

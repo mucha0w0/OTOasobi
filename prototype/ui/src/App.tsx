@@ -4,6 +4,7 @@ import { MapPanel } from "./MapPanel"
 import { Dock } from "./Dock"
 import { EffectsPanel } from "./EffectsPanel"
 import { aliasId, aliasPanelMode, aliasStepIndex, aliasWheelIndex, findAlias, markIndexForAlias, pendingAliasReady, selectedAliasIds, shownAliasId } from "./aliasList"
+import { Explorer, type VoiceTree } from "./Explorer"
 import { AliasList, FileList, type FileListHandle } from "./FileList"
 import { applyFileClick, emptyFilePick, pruneFilePick, sameName, type FilePick } from "./filePick"
 import { activeListPane, firstRecRow, isListPane, type ListPane } from "./listSelect"
@@ -175,6 +176,7 @@ export function App() {
   const fileArmed = useRef("")
   const folderRef = useRef("")
   const voiceRef = useRef("")
+  const pendingTreeFile = useRef<{ voice: string; file: string } | null>(null)
   const rangeRef = useRef<Range>({ t0: 0, t1: 0 })
   const marksRef = useRef<OtoMark[]>([])
   const spansRef = useRef<PhoneSpan[]>([])
@@ -228,7 +230,7 @@ export function App() {
   const [guidePlaying, setGuidePlaying] = useState(false)
   const [folder, setFolder] = useState("")
   const [voice, setVoice] = useState("")
-  const [voices, setVoices] = useState<string[]>([])
+  const [tree, setTree] = useState<VoiceTree[]>([])
   const [voiceOpen, setVoiceOpen] = useState(false)
   const [voiceName, setVoiceName] = useState("")
   const [names, setNames] = useState<string[]>([])
@@ -663,6 +665,20 @@ export function App() {
     setPinnedAlias(id)
   }
 
+  function openExplorerFile(voiceName: string, file: string) {
+    window.clearTimeout(fileStepTimer.current)
+    aliasStepTarget.current = null
+    pinAlias("")
+    pendingFocus.current = null
+    if (voiceName !== voiceRef.current) {
+      pendingTreeFile.current = { voice: voiceName, file }
+      sendRef.current({ type: "voice", name: voiceName })
+      return
+    }
+    pendingTreeFile.current = null
+    clickFile(file, false, false)
+  }
+
   function clickFile(name: string, shift: boolean, ctrl: boolean) {
     window.clearTimeout(fileStepTimer.current)
     aliasStepTarget.current = null
@@ -860,6 +876,12 @@ export function App() {
         setCreating(false)
         const projectChanged = event.folder !== folderRef.current
         const scopeChanged = projectChanged || event.voice !== voiceRef.current
+        const wanted = pendingTreeFile.current
+        const wantedName = wanted && !projectChanged && wanted.voice === event.voice
+          ? event.names.find((name) => sameName(name, wanted.file)) ?? ""
+          : ""
+        if (wanted && (projectChanged || wanted.voice === event.voice))
+          pendingTreeFile.current = null
         if (scopeChanged) {
           setVoiceOpen(false)
           pictureCache.current.clear()
@@ -894,11 +916,13 @@ export function App() {
         }
         setFolder(event.folder)
         setVoice(event.voice)
-        setVoices(event.voices)
+        setTree(event.tree)
         voiceRef.current = event.voice
         setNames(event.names)
         namesRef.current = event.names
-        if (scopeChanged)
+        if (wantedName)
+          commitPick({ selected: [wantedName], active: wantedName, anchor: wantedName })
+        else if (scopeChanged)
           commitPick(keep ? { selected: [fileNameRef.current], active: fileNameRef.current, anchor: fileNameRef.current } : emptyFilePick)
         else if (!keep)
           commitPick(emptyFilePick)
@@ -913,7 +937,9 @@ export function App() {
         fileListRef.current?.release()
         if (scopeChanged || aliasStepTarget.current == null)
           aliasListRef.current?.release()
-        if (!keep) {
+        if (wantedName)
+          chooseFile(wantedName)
+        else if (!keep) {
           fileNameRef.current = ""
           setFileName("")
           setPicture(null)
@@ -930,9 +956,9 @@ export function App() {
         }
         if (!event.folder)
           autoSelect.current = null
-        else if (pickRef.current.selected.length === 0)
+        else if (!wantedName && pickRef.current.selected.length === 0)
           fillEmptyPick(scopeChanged)
-        else if (scopeChanged) {
+        else if (!wantedName && scopeChanged) {
           const kept = event.names.find((name) => sameName(name, fileNameRef.current))
           if (kept)
             chooseFile(kept)
@@ -1712,21 +1738,29 @@ export function App() {
           <PaneSlots
             ids={layout ? idsOf(layout) : []}
             render={(id) => {
+              if (id === "explorer")
+                return (
+                  <Explorer
+                    folder={folder}
+                    voice={voice}
+                    tree={tree}
+                    current={pick.active}
+                    onVoice={(name) => sendRef.current({ type: "voice", name })}
+                    onFile={openExplorerFile}
+                    onAdd={() => {
+                      setVoiceName("")
+                      setVoiceOpen(true)
+                    }}
+                  />
+                )
               if (id === "file")
                 return (
                   <FileList
                     ref={fileListRef}
                     folder={folder}
-                    voice={voice}
-                    voices={voices}
                     names={names}
                     selected={pick.selected}
                     current={pick.active}
-                    onVoice={(name) => sendRef.current({ type: "voice", name })}
-                    onAddVoice={() => {
-                      setVoiceName("")
-                      setVoiceOpen(true)
-                    }}
                     onSelect={clickFile}
                     onSelectAll={selectAllFiles}
                   />

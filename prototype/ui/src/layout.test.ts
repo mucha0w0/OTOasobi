@@ -28,8 +28,9 @@ describe("初期配置", () => {
   const root = createDefault()
 
   it("製品の初期パネルだけを開く", () => {
-    for (const id of ["file", "wave", "spec", "loud", "otoBand", "oto", "otoIni"])
+    for (const id of ["explorer", "file", "wave", "spec", "loud", "otoBand", "oto", "otoIni"])
       expect(contains(root, id)).toBe(true)
+    expect(paneTitles.explorer).toBe("エクスプローラー")
     expect(contains(root, "rec")).toBe(false)
     expect(contains(root, "level")).toBe(false)
     expect(contains(root, "monitor")).toBe(false)
@@ -53,7 +54,7 @@ describe("初期配置", () => {
 describe("録音の配置", () => {
   it("製品の録音テンプレートと同じパネルを開く", () => {
     const root = createRecording()
-    for (const id of ["recList", "recScript", "rec", "guide", "level", "monitor", "file", "wave"])
+    for (const id of ["recList", "recScript", "rec", "guide", "level", "monitor", "explorer", "file", "wave"])
       expect(contains(root, id)).toBe(true)
     expect(contains(root, "spec")).toBe(false)
   })

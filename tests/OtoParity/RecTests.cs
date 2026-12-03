@@ -268,6 +268,8 @@ public class RecTests
         Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "guide"));
         Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "level"));
         Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "monitor"));
+        Assert.True(EditorLayout.Contains(recording, "explorer"));
+        Assert.True(EditorLayout.Contains(EditorLayout.CreateDefault(), "explorer"));
         Assert.False(EditorLayout.Contains(recording, "oto"));
         var template = LayoutTemplate.CreateRecording();
         Assert.Equal("録音", template.Name);
@@ -283,6 +285,26 @@ public class RecTests
         Assert.True(EditorLayout.Contains(root, "level"));
         Assert.True(EditorLayout.Contains(root, "monitor"));
         Assert.False(EditorLayout.Contains(root, "mic"));
+    }
+
+    [Fact]
+    public void SavedFilePaneGainsExplorerAboveIt()
+    {
+        var root = new LayoutNode
+        {
+            Axis = "h",
+            Ratio = 0.4,
+            First = new LayoutNode { Id = "file" },
+            Second = new LayoutNode { Id = "wave" },
+        };
+        var next = EditorLayout.WithExplorer(root);
+        Assert.True(EditorLayout.IsValid(next));
+        Assert.Equal("v", next!.First!.Axis);
+        Assert.Equal("explorer", next.First.First!.Id);
+        Assert.Equal("file", next.First.Second!.Id);
+        Assert.Same(next, EditorLayout.WithExplorer(next));
+        var waveOnly = new LayoutNode { Id = "wave" };
+        Assert.Same(waveOnly, EditorLayout.WithExplorer(waveOnly));
     }
 
     [Fact]

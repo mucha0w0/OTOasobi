@@ -33,12 +33,12 @@ static class EditorLayout
     // 既定の下限。パネルごとの値は prototype/ui/src/paneMin.ts。
     public const double MinPane = 160;
 
-    public static readonly string[] PaneIds = ["file", "aliasList", "wave", "spec", "loud", "otoBand", "source", "oto", "otoParams", "otoIni", "frq", "frqEdit", "bank", "map", "analyze", "recList", "recScript", "rec", "guide", "level", "monitor"];
+    public static readonly string[] PaneIds = ["explorer", "file", "aliasList", "wave", "spec", "loud", "otoBand", "source", "oto", "otoParams", "otoIni", "frq", "frqEdit", "bank", "map", "analyze", "recList", "recScript", "rec", "guide", "level", "monitor"];
 
     // 1540px 幅でファイル約 280、oto推定設定約 320。グラフの高さ比は、以前の 1 枚キャンバスの帯に合わせる。
     public static LayoutNode CreateDefault() =>
         H(0.182,
-            Leaf("file"),
+            V(0.34, Leaf("explorer"), Leaf("file")),
             H(0.746,
                 V(0.30,
                     Leaf("wave"),
@@ -51,7 +51,7 @@ static class EditorLayout
                     Leaf("oto"),
                     Leaf("otoIni"))));
 
-    // 録音の作業配置。初期配置には入れない。左がリスト。中央上が読み上げと録音コントローラ、右がガイド。下にレベルメーター、波形モニター、ファイル、音素推定。
+    // 録音の作業配置。初期配置には入れない。左がリスト。中央上が読み上げと録音コントローラ、右がガイド。下にレベルメーター、波形モニター、エクスプローラー、ファイル、音素推定。
     public static LayoutNode CreateRecording() =>
         H(0.22,
             Leaf("recList"),
@@ -66,7 +66,7 @@ static class EditorLayout
                         Leaf("level"),
                         Leaf("monitor")),
                     H(0.36,
-                        Leaf("file"),
+                        V(0.34, Leaf("explorer"), Leaf("file")),
                         Leaf("wave")))));
 
     // 以前のマイクモニターは、レベルメーターと波形モニターに分ける。
@@ -83,6 +83,23 @@ static class EditorLayout
 
         node.First = ReplaceRetired(node.First);
         node.Second = ReplaceRetired(node.Second);
+        return node;
+    }
+
+    // フォルダ選択をファイルリストから分けたあと、保存済みの配置にもエクスプローラーをファイルの上へ足す。
+    public static LayoutNode? WithExplorer(LayoutNode? node)
+    {
+        if (node == null || Contains(node, "explorer") || !Contains(node, "file"))
+            return node;
+        return AttachExplorer(node);
+    }
+
+    static LayoutNode AttachExplorer(LayoutNode node)
+    {
+        if (node.IsLeaf)
+            return node.Id == "file" ? V(0.34, Leaf("explorer"), Leaf("file")) : node;
+        node.First = AttachExplorer(node.First!);
+        node.Second = AttachExplorer(node.Second!);
         return node;
     }
 
@@ -138,7 +155,7 @@ static class EditorLayout
 
     static bool ValidNode(LayoutNode node, HashSet<string> seen, int depth)
     {
-        // 本体の 20 枚に、外部パネルを足しても保存できる。
+        // 本体のパネルに、外部パネルを足しても保存できる。
         if (depth > 12 || seen.Count > 48)
             return false;
         if (node.IsLeaf)
@@ -192,7 +209,7 @@ static class EditorLayoutStore
         var file = JsonFiles.Read<LayoutFile>(FilePath);
         if (file == null)
             return false;
-        file.Root = EditorLayout.ReplaceRetired(file.Root);
+        file.Root = EditorLayout.WithExplorer(EditorLayout.ReplaceRetired(file.Root));
         if (!EditorLayout.IsValid(file.Root))
             return false;
         root = file.Root;

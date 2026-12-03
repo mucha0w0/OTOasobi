@@ -39,6 +39,21 @@ public class VoiceFolderTests : IDisposable
     }
 
     [Fact]
+    public void Tree_lists_wavs_in_the_root_and_each_pitch_folder()
+    {
+        File.WriteAllBytes(Path.Combine(_root, "あ.wav"), []);
+        File.WriteAllText(Path.Combine(_root, "readme.txt"), "");
+        Directory.CreateDirectory(Path.Combine(_root, "original"));
+        File.WriteAllBytes(Path.Combine(_root, "original", "控え.wav"), []);
+        Directory.CreateDirectory(Path.Combine(_root, "G3"));
+        File.WriteAllBytes(Path.Combine(_root, "G3", "い.wav"), []);
+        var tree = VoiceFolder.Tree(_root);
+        Assert.Equal(["", "G3"], tree.Select(row => row.Name));
+        Assert.Equal(["あ.wav"], tree[0].Files);
+        Assert.Equal(["い.wav"], tree[1].Files);
+    }
+
+    [Fact]
     public void Keeps_pitch_session_apart_and_shares_the_recording_list()
     {
         var project = Path.Combine(_root, "音.otoasobi");

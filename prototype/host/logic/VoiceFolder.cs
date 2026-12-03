@@ -7,6 +7,23 @@ static class VoiceFolder
 {
     public const string Original = "original";
 
+    public readonly record struct VoiceFiles(string Name, string[] Files);
+
+    // 直下の WAV と、選べるフォルダそれぞれの直下の WAV。original は含めない。
+    public static VoiceFiles[] Tree(string project)
+    {
+        if (string.IsNullOrEmpty(project) || !Directory.Exists(project))
+            return [];
+        var tree = new List<VoiceFiles> { new("", WavNames(project)) };
+        foreach (var name in Names(project))
+        {
+            if (TryResolve(project, name, out var full))
+                tree.Add(new VoiceFiles(name, WavNames(full)));
+        }
+
+        return tree.ToArray();
+    }
+
     public static string[] Names(string project)
     {
         if (string.IsNullOrEmpty(project) || !Directory.Exists(project))
@@ -80,4 +97,24 @@ static class VoiceFolder
 
     static bool IsSelectable(string name) =>
         name.Length > 0 && name is not "." and not ".." && !name.Equals(Original, StringComparison.OrdinalIgnoreCase);
+
+    static string[] WavNames(string folder)
+    {
+        try
+        {
+            var names = new List<string>();
+            foreach (var path in Directory.EnumerateFiles(folder))
+            {
+                if (path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+                    names.Add(Path.GetFileName(path));
+            }
+
+            names.Sort(StringComparer.OrdinalIgnoreCase);
+            return names.ToArray();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return [];
+        }
+    }
 }
