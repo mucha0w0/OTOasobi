@@ -6,7 +6,7 @@ using Windows.Storage.Streams;
 
 namespace Otoasobi;
 
-// メモリ上の WAV を一度だけ再生する。ファイルには書き出さない。
+// メモリ上の WAV を再生する。ファイルには書き出さない。
 sealed class PreviewPlayer : IDisposable
 {
     readonly DispatcherQueue _queue;
