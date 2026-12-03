@@ -122,6 +122,7 @@ sealed partial class HostSession
         _cacheGen++;
         _prepareGen++;
         _preparing = false;
+        _afterPrepare = null;
         _oto.FlushSession();
         _fileToken++;
         _fileGen++;
@@ -512,6 +513,7 @@ sealed partial class HostSession
         _cacheGen++;
         _prepareGen++;
         _preparing = false;
+        _afterPrepare = null;
         _oto.FlushSession();
         _fileToken++;
         _fileGen++;
@@ -625,6 +627,7 @@ sealed partial class HostSession
         var folder = _folder!;
         _preparing = true;
         PostStatus("準備しています");
+        string? error = null;
         try
         {
             await Task.Run(() => OriginalLibrary.Prepare(folder, (label, index, count) =>
@@ -634,24 +637,51 @@ sealed partial class HostSession
                     if (!_disposed && _folder == folder && gen == _prepareGen)
                         PostStatus(label + "　" + index + " / " + count);
                 });
-            })).ConfigureAwait(true);
+            })).ConfigureAwait(false);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            if (gen == _prepareGen && !_disposed && _folder == folder)
-                Post(new { type = "failed", message = ex.Message });
+            error = ex.Message;
         }
-        finally
+        catch (Exception)
+        {
+            error = "準備できませんでした。";
+        }
+
+        if (!_queue.TryEnqueue(() => FinishPrepare(gen, folder, error)))
         {
             if (gen == _prepareGen)
-                _preparing = false;
-            if (gen == _prepareGen && !_disposed && _folder == folder)
             {
-                _waves.Bump();
-                _waveLoad = null;
-                PostStatus("");
+                _preparing = false;
+                _afterPrepare = null;
             }
         }
+    }
+
+    void FinishPrepare(int gen, string folder, string? error)
+    {
+        if (_disposed || gen != _prepareGen)
+            return;
+        _preparing = false;
+        if (!string.Equals(_folder, folder, StringComparison.OrdinalIgnoreCase))
+        {
+            _afterPrepare = null;
+            return;
+        }
+
+        _waves.Bump();
+        _waveLoad = null;
+        PostStatus("");
+        if (error != null)
+        {
+            Post(new { type = "failed", message = error });
+            _afterPrepare = null;
+            return;
+        }
+
+        var action = _afterPrepare;
+        _afterPrepare = null;
+        action?.Invoke();
     }
 
     void SelectFile(string? name)

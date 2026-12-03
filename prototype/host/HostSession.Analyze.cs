@@ -50,7 +50,7 @@ sealed partial class HostSession
             return;
         if (_preparing)
         {
-            Post(new { type = "failed", message = "準備が終わるまで待ってください。" });
+            _afterPrepare = () => BeginAnalyze(force);
             return;
         }
 
@@ -85,7 +85,8 @@ sealed partial class HostSession
 
         if (_preparing)
         {
-            Post(new { type = "failed", message = "準備が終わるまで待ってください。" });
+            var pending = list.ToList();
+            _afterPrepare = () => BeginAnalyzeFiles(pending);
             return;
         }
 
@@ -213,7 +214,8 @@ sealed partial class HostSession
 
         if (_preparing)
         {
-            Post(new { type = "failed", message = "準備が終わるまで待ってください。" });
+            var pending = list;
+            _afterPrepare = () => BeginSpansFromOto(pending);
             return;
         }
 

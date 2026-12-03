@@ -51,6 +51,7 @@ sealed partial class HostSession : IDisposable
     int _cacheGen;
     int _prepareGen;
     volatile bool _preparing;
+    Action? _afterPrepare;
     string? _folder;
     string? _project;
     string _voice = "";
