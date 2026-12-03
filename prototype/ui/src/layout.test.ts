@@ -31,7 +31,8 @@ describe("初期配置", () => {
     for (const id of ["file", "wave", "spec", "loud", "otoBand", "oto", "otoIni"])
       expect(contains(root, id)).toBe(true)
     expect(contains(root, "rec")).toBe(false)
-    expect(contains(root, "mic")).toBe(false)
+    expect(contains(root, "level")).toBe(false)
+    expect(contains(root, "monitor")).toBe(false)
     expect(contains(root, "analyze")).toBe(false)
     expect(contains(root, "aliasList")).toBe(false)
     expect(paneTitles.aliasList).toBe("エイリアスリスト")
@@ -41,8 +42,8 @@ describe("初期配置", () => {
     const hidden = hidePane(root, "otoIni")
     expect(contains(hidden, "otoIni")).toBe(false)
     expect(contains(hidden, "oto")).toBe(true)
-    const shown = showPane(hidden, "mic", { oto: { width: 400, height: 200 } })
-    expect(contains(shown, "mic")).toBe(true)
+    const shown = showPane(hidden, "monitor", { oto: { width: 400, height: 200 } })
+    expect(contains(shown, "monitor")).toBe(true)
     expect(contains(shown, "file")).toBe(true)
   })
 })
@@ -50,9 +51,18 @@ describe("初期配置", () => {
 describe("録音の配置", () => {
   it("製品の録音テンプレートと同じパネルを開く", () => {
     const root = createRecording()
-    for (const id of ["recList", "recScript", "rec", "guide", "mic", "file", "wave"])
+    for (const id of ["recList", "recScript", "rec", "guide", "level", "monitor", "file", "wave"])
       expect(contains(root, id)).toBe(true)
     expect(contains(root, "spec")).toBe(false)
+  })
+
+  it("以前のマイクモニターはレベルメーターと波形モニターに分かれる", () => {
+    expect(parseLayout({ id: "mic" })).toEqual({
+      axis: "h",
+      ratio: 0.28,
+      first: { id: "level" },
+      second: { id: "monitor" },
+    })
   })
 })
 

@@ -43,7 +43,7 @@ import { LogBar, noticeTone, ToneRow, type NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
 import { PaneSlots } from "./paneSlots"
 import { SettingsDialog, settingsTabs } from "./settings"
-import { GuidePanel, MicPanel, RecPanel, type GuideFileState } from "./SidePanels"
+import { GuidePanel, LevelPanel, MonitorPanel, RecPanel, type GuideFileState } from "./SidePanels"
 import type { PhoneSpan } from "./spans"
 import { buttonColors, correctAccent, defaultAccent, resolveTheme, type ThemeChoice } from "./theme"
 import type { Range } from "./viewport"
@@ -404,7 +404,7 @@ export function App() {
   }, [oto])
 
   useEffect(() => {
-    sendRef.current({ type: "watchMic", on: contains(layout, "rec") || contains(layout, "mic") })
+    sendRef.current({ type: "watchMic", on: contains(layout, "rec") || contains(layout, "level") || contains(layout, "monitor") })
     sendRef.current({ type: "watchPanels", frq: contains(layout, "frqEdit"), oto: contains(layout, "otoParams") || contains(layout, "aliasList") })
   }, [layout])
 
@@ -1771,9 +1771,11 @@ export function App() {
                 return <FrqEditor view={frqView} appearance={appearance} send={(command) => sendRef.current(command)} />
               if (id === "otoParams")
                 return <OtoTable rows={oto?.rows ?? []} send={(command) => sendRef.current(command)} />
-              if (id === "mic")
+              if (id === "level")
+                return <LevelPanel bus={bus} />
+              if (id === "monitor")
                 return (
-                  <MicPanel
+                  <MonitorPanel
                     bus={bus}
                     appearance={appearance}
                     unrecorded={Boolean(recLine && !recLine.recorded && !recLine.error)}

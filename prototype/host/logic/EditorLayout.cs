@@ -31,7 +31,7 @@ static class EditorLayout
 {
     public const double MinPane = 160;
 
-    public static readonly string[] PaneIds = ["file", "aliasList", "wave", "spec", "loud", "otoBand", "source", "oto", "otoParams", "otoIni", "frq", "frqEdit", "bank", "analyze", "recList", "recScript", "rec", "guide", "mic"];
+    public static readonly string[] PaneIds = ["file", "aliasList", "wave", "spec", "loud", "otoBand", "source", "oto", "otoParams", "otoIni", "frq", "frqEdit", "bank", "analyze", "recList", "recScript", "rec", "guide", "level", "monitor"];
 
     // 1540px 幅でファイル約 280、oto推定設定約 320。グラフの高さ比は、以前の 1 枚キャンバスの帯に合わせる。
     public static LayoutNode CreateDefault() =>
@@ -49,7 +49,7 @@ static class EditorLayout
                     Leaf("oto"),
                     Leaf("otoIni"))));
 
-    // 録音の作業配置。初期配置には入れない。左がリスト。中央上が読み上げと録音コントローラ、右がガイド。下にマイク、ファイル、音素推定。
+    // 録音の作業配置。初期配置には入れない。左がリスト。中央上が読み上げと録音コントローラ、右がガイド。下にレベルメーター、波形モニター、ファイル、音素推定。
     public static LayoutNode CreateRecording() =>
         H(0.22,
             Leaf("recList"),
@@ -60,10 +60,29 @@ static class EditorLayout
                         Leaf("rec")),
                     Leaf("guide")),
                 V(0.50,
-                    Leaf("mic"),
+                    H(0.28,
+                        Leaf("level"),
+                        Leaf("monitor")),
                     H(0.36,
                         Leaf("file"),
                         Leaf("wave")))));
+
+    // 以前のマイクモニターは、レベルメーターと波形モニターに分ける。
+    public static LayoutNode? ReplaceRetired(LayoutNode? node)
+    {
+        if (node == null)
+            return null;
+        if (node.IsLeaf)
+        {
+            if (node.Id != "mic")
+                return node;
+            return H(0.28, Leaf("level"), Leaf("monitor"));
+        }
+
+        node.First = ReplaceRetired(node.First);
+        node.Second = ReplaceRetired(node.Second);
+        return node;
+    }
 
     public static LayoutNode? Clone(LayoutNode? node)
     {
@@ -169,7 +188,10 @@ static class EditorLayoutStore
         if (!File.Exists(FilePath))
             return false;
         var file = JsonFiles.Read<LayoutFile>(FilePath);
-        if (file == null || !EditorLayout.IsValid(file.Root))
+        if (file == null)
+            return false;
+        file.Root = EditorLayout.ReplaceRetired(file.Root);
+        if (!EditorLayout.IsValid(file.Root))
             return false;
         root = file.Root;
         keepRatios = file.KeepRatios;
@@ -239,6 +261,7 @@ static class LayoutTemplateStore
             name => name is LayoutTemplate.BuiltInName or LayoutTemplate.RecordingName,
             (template, name) =>
             {
+                template.Root = EditorLayout.ReplaceRetired(template.Root);
                 if (!EditorLayout.IsValid(template.Root))
                     return null;
                 return new LayoutTemplate

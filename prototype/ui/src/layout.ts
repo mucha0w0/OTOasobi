@@ -27,12 +27,13 @@ export const paneTitles: Record<string, string> = {
   recScript: "録音スクリプト",
   rec: "録音コントローラ",
   guide: "ガイドBGM設定",
-  mic: "マイクモニター",
+  level: "レベルメーター",
+  monitor: "波形モニター",
 }
 
 // 表示メニューのフォルダ。同じ id は複数に置いてよく、開閉は id で揃う。
 export const viewFolders: { title: string; ids: string[] }[] = [
-  { title: "録音", ids: ["file", "recList", "recScript", "rec", "guide", "mic"] },
+  { title: "録音", ids: ["file", "recList", "recScript", "rec", "guide", "level", "monitor"] },
   { title: "原音設定の推定", ids: ["file", "aliasList", "analyze", "source", "wave", "spec", "loud", "oto"] },
   { title: "原音設定", ids: ["file", "aliasList", "wave", "spec", "loud", "otoBand", "otoParams", "otoIni"] },
   { title: "frq", ids: ["file", "frq", "frqEdit"] },
@@ -91,7 +92,7 @@ export function createRecording(): LayoutNode {
     v(
       0.52,
       h(0.58, v(0.58, leaf("recScript"), leaf("rec")), leaf("guide")),
-      v(0.5, leaf("mic"), h(0.36, leaf("file"), leaf("wave"))),
+      v(0.5, h(0.28, leaf("level"), leaf("monitor")), h(0.36, leaf("file"), leaf("wave"))),
     ),
   )
 }
@@ -558,6 +559,13 @@ function readNode(value: unknown, seen: Set<string>): ReadResult {
     return { ok: false }
   const record = value as Record<string, unknown>
   if (typeof record.id === "string") {
+    if (record.id === "mic") {
+      if (seen.has("level") || seen.has("monitor"))
+        return { ok: false }
+      seen.add("level")
+      seen.add("monitor")
+      return { ok: true, node: h(0.28, leaf("level"), leaf("monitor")) }
+    }
     if (seen.has(record.id))
       return { ok: false }
     if (isKnownPane(record.id) || (!pluginsReady && isPluginPane(record.id))) {

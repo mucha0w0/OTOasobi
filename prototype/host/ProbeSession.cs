@@ -2861,6 +2861,7 @@ sealed class ProbeSession : IDisposable
             }
         }
 
+        root = EditorLayout.ReplaceRetired(root);
         if (root != null && !EditorLayout.IsValid(root))
             return;
         _keepRatios = message.TryGetProperty("keepRatios", out var keep) && keep.ValueKind == JsonValueKind.True;

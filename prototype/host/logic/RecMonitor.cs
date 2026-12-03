@@ -14,7 +14,7 @@ static class RecMeter
     }
 }
 
-// マイクモニターの直近波形。呼び出し側がロックする。
+// 波形モニターの直近波形。呼び出し側がロックする。
 sealed class RecLiveBuffer
 {
     public const int WindowSeconds = 3;

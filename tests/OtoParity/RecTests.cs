@@ -260,16 +260,29 @@ public class RecTests
         Assert.True(EditorLayout.Contains(recording, "recList"));
         Assert.True(EditorLayout.Contains(recording, "recScript"));
         Assert.True(EditorLayout.Contains(recording, "guide"));
-        Assert.True(EditorLayout.Contains(recording, "mic"));
+        Assert.True(EditorLayout.Contains(recording, "level"));
+        Assert.True(EditorLayout.Contains(recording, "monitor"));
+        Assert.False(EditorLayout.Contains(recording, "mic"));
         Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "rec"));
         Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "recScript"));
         Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "guide"));
-        Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "mic"));
+        Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "level"));
+        Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "monitor"));
         Assert.False(EditorLayout.Contains(recording, "oto"));
         var template = LayoutTemplate.CreateRecording();
         Assert.Equal("録音", template.Name);
         Assert.True(template.BuiltIn);
         Assert.True(template.Matches(recording, false));
+    }
+
+    [Fact]
+    public void RetiredMicPaneSplitsIntoLevelAndWave()
+    {
+        var root = EditorLayout.ReplaceRetired(new LayoutNode { Id = "mic" });
+        Assert.True(EditorLayout.IsValid(root));
+        Assert.True(EditorLayout.Contains(root, "level"));
+        Assert.True(EditorLayout.Contains(root, "monitor"));
+        Assert.False(EditorLayout.Contains(root, "mic"));
     }
 
     [Fact]

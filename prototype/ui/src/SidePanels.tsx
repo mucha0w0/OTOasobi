@@ -283,7 +283,16 @@ export function GuidePanel({
   )
 }
 
-export function MicPanel({
+export function LevelPanel({ bus }: { bus: LiveBus }) {
+  const capture = useCapture(bus)
+  return (
+    <div className="h-full min-h-0 bg-black">
+      <LevelMeter peak={capture?.peak ?? 0} />
+    </div>
+  )
+}
+
+export function MonitorPanel({
   bus,
   appearance,
   unrecorded,
@@ -342,14 +351,11 @@ export function MicPanel({
   }, [capture, appearance, shown, live, missing, playing, position])
 
   return (
-    <div className="flex h-full min-h-0">
-      <LevelMeter peak={capture?.peak ?? 0} />
-      <div className="relative min-h-0 min-w-0 flex-1 bg-[var(--canvas)]">
-        <canvas ref={bindCanvas} className="h-full w-full" />
-        {missing && (
-          <p className="absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">録音されていません</p>
-        )}
-      </div>
+    <div className="relative h-full min-h-0 bg-[var(--canvas)]">
+      <canvas ref={bindCanvas} className="h-full w-full" />
+      {missing && (
+        <p className="absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">録音されていません</p>
+      )}
     </div>
   )
 }
