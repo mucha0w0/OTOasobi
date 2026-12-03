@@ -231,8 +231,6 @@ export function App() {
   const [folder, setFolder] = useState("")
   const [voice, setVoice] = useState("")
   const [tree, setTree] = useState<VoiceTree[]>([])
-  const [voiceOpen, setVoiceOpen] = useState(false)
-  const [voiceName, setVoiceName] = useState("")
   const [names, setNames] = useState<string[]>([])
   const [fileName, setFileName] = useState("")
   const pickRef = useRef<FilePick>(emptyFilePick)
@@ -883,7 +881,6 @@ export function App() {
         if (wanted && (projectChanged || wanted.voice === event.voice))
           pendingTreeFile.current = null
         if (scopeChanged) {
-          setVoiceOpen(false)
           pictureCache.current.clear()
           otoGenRef.current = -1
           otoRowGenRef.current = -1
@@ -1745,12 +1742,7 @@ export function App() {
                     voice={voice}
                     tree={tree}
                     current={pick.active}
-                    onVoice={(name) => sendRef.current({ type: "voice", name })}
                     onFile={openExplorerFile}
-                    onAdd={() => {
-                      setVoiceName("")
-                      setVoiceOpen(true)
-                    }}
                   />
                 )
               if (id === "file")
@@ -2025,34 +2017,6 @@ export function App() {
         </main>
       )}
       <LogBar message={notice?.message ?? status} tone={notice?.tone ?? "info"} />
-      {voiceOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <form
-            className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4 text-left"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const name = voiceName.trim()
-              if (name.length === 0)
-                return
-              setVoiceOpen(false)
-              sendRef.current({ type: "voice", op: "create", name })
-            }}
-          >
-            <h2 className="text-base font-semibold">フォルダ</h2>
-            <label className="mt-3 block text-sm" htmlFor="voice-name">名前</label>
-            <input
-              id="voice-name"
-              className="field mt-1 w-full"
-              value={voiceName}
-              onChange={(event) => setVoiceName(event.target.value)}
-            />
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setVoiceOpen(false)}>キャンセル</button>
-              <button type="submit" className="accent-button flex-1">追加</button>
-            </div>
-          </form>
-        </div>
-      )}
       {createOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
           <form

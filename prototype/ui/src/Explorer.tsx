@@ -8,17 +8,14 @@ type Props = {
   voice: string
   tree: VoiceTree[]
   current: string
-  onVoice: (name: string) => void
   onFile: (voice: string, file: string) => void
-  onAdd: () => void
 }
 
-const rowClass = "flex w-full min-w-0 items-center truncate py-1 pr-3 text-left text-sm"
+const rowClass = "flex w-full min-w-0 items-center gap-1 truncate py-1 pr-3 text-left text-sm"
 const currentClass = `${rowClass} file-current`
-const folderClass = `${rowClass} file-selected`
 const idleClass = `${rowClass} text-[var(--text)] hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]`
 
-export function Explorer({ folder, voice, tree, current, onVoice, onFile, onAdd }: Props) {
+export function Explorer({ folder, voice, tree, current, onFile }: Props) {
   const rootName = folder.split(/[\\/]/).filter(Boolean).at(-1) || "直下"
   const [open, setOpen] = useState<Set<string>>(() => new Set([""]))
   const voiceNow = useRef(voice)
@@ -35,24 +32,17 @@ export function Explorer({ folder, voice, tree, current, onVoice, onFile, onAdd 
         next.add(name)
       return next
     })
-    if (voice !== name)
-      onVoice(name)
   }
   const root = tree.find((row) => row.name === "")
   const folders = tree.filter((row) => row.name !== "")
   return (
-    <div className="flex h-full min-h-0 flex-col">
-      <div className="flex shrink-0 p-2">
-        <button type="button" className="ghost-button" onClick={onAdd}>追加</button>
-      </div>
-      <ul className="m-0 min-h-0 flex-1 list-none overflow-auto p-0">
+    <ul className="m-0 h-full list-none overflow-auto py-1">
         <FolderRow
           name=""
           label={rootName}
           files={root?.files ?? []}
           depth={0}
           open={open.has("")}
-          selected={voice === ""}
           current={current}
           voice={voice}
           onToggle={toggle}
@@ -66,7 +56,6 @@ export function Explorer({ folder, voice, tree, current, onVoice, onFile, onAdd 
               files={row.files}
               depth={1}
               open={open.has(row.name)}
-              selected={voice === row.name}
               current={current}
               voice={voice}
               onToggle={toggle}
@@ -74,8 +63,7 @@ export function Explorer({ folder, voice, tree, current, onVoice, onFile, onAdd 
             />
           ))}
         </FolderRow>
-      </ul>
-    </div>
+    </ul>
   )
 }
 
@@ -85,7 +73,6 @@ type RowProps = {
   files: string[]
   depth: number
   open: boolean
-  selected: boolean
   current: string
   voice: string
   onToggle: (name: string) => void
@@ -93,19 +80,20 @@ type RowProps = {
   children?: ReactNode
 }
 
-function FolderRow({ name, label, files, depth, open, selected, current, voice, onToggle, onFile, children }: RowProps) {
+function FolderRow({ name, label, files, depth, open, current, voice, onToggle, onFile, children }: RowProps) {
   const pad = 8 + depth * 16
   return (
     <li>
       <button
         type="button"
-        className={selected ? folderClass : idleClass}
+        className={idleClass}
         style={{ paddingLeft: pad }}
         aria-expanded={open}
         title={label}
         onClick={() => onToggle(name)}
       >
         <span className={open ? "tree-mark open" : "tree-mark"} aria-hidden />
+        <FolderIcon />
         <span className="min-w-0 truncate">{label}</span>
       </button>
       {open && (
@@ -124,6 +112,7 @@ function FolderRow({ name, label, files, depth, open, selected, current, voice, 
                   onClick={() => onFile(name, file)}
                 >
                   <span className="tree-gap" aria-hidden />
+                  <NoteIcon />
                   <span className="min-w-0 truncate">{file}</span>
                 </button>
               </li>
@@ -132,5 +121,23 @@ function FolderRow({ name, label, files, depth, open, selected, current, voice, 
         </ul>
       )}
     </li>
+  )
+}
+
+function FolderIcon() {
+  return (
+    <svg className="shrink-0 text-[var(--muted)]" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M2.25 5.25 H6.2 L7.4 6.75 H13.75 V12.25 H2.25 Z" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function NoteIcon() {
+  return (
+    <svg className="shrink-0 text-[var(--muted)]" width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <ellipse cx="5.7" cy="11.7" rx="2" ry="1.45" transform="rotate(-28 5.7 11.7)" fill="currentColor" />
+      <path d="M7.4 10.8 V3.4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+      <path d="M7.4 3.5 C9.8 4.4 11.5 4.7 11.5 6.8" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
   )
 }

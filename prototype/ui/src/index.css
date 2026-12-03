@@ -397,7 +397,6 @@ section:first-child > .section-title {
   display: inline-flex;
   width: 12px;
   height: 12px;
-  margin-right: 4px;
   flex: 0 0 12px;
   align-items: center;
   justify-content: center;
