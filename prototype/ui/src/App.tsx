@@ -43,6 +43,7 @@ import { iniMarksForFile, previewColumnLimit, previewRowLimit, previewStillCover
 import { RecListPanel, RecScriptPanel } from "./RecPanels"
 import { LogBar, noticeTone, ToneRow, type NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
+import { Segmented } from "./Segmented"
 import { PaneSlots } from "./paneSlots"
 import { SettingsDialog, settingsTabs, type TemplateGroup } from "./settings"
 import { GuidePanel, LevelPanel, MonitorPanel, RecPanel, type GuideFileState } from "./SidePanels"
@@ -270,11 +271,15 @@ export function App() {
   const [takePlay, setTakePlay] = useState({ playing: false, position: 0, duration: 0 })
   const [recentFolders, setRecentFolders] = useState<{ path: string; name: string }[]>([])
   const [createOpen, setCreateOpen] = useState(false)
-  const [createName, setCreateName] = useState("")
-  const [createPlace, setCreatePlace] = useState("")
+  const [createMode, setCreateMode] = useState<"record" | "existing">("record")
+  const [recordName, setRecordName] = useState("")
+  const [recordPlace, setRecordPlace] = useState("")
+  const [existingName, setExistingName] = useState("")
+  const [existingPlace, setExistingPlace] = useState("")
   const [createError, setCreateError] = useState("")
   const [creating, setCreating] = useState(false)
   const createOpenRef = useRef(false)
+  const existingPlaceRef = useRef("")
   const [templates, setTemplates] = useState<LayoutTemplateItem[] | null>(null)
   const [presetLists, setPresetLists] = useState(presetListFallback)
   const [templateOpen, setTemplateOpen] = useState(false)
@@ -338,6 +343,7 @@ export function App() {
   recFilterRef.current = recFilter
   useGuideRef.current = useGuide
   createOpenRef.current = createOpen
+  existingPlaceRef.current = existingPlace
   modelRef.current = viewModel()
 
   const register = useCallback((handle: BandHandle) => {
@@ -1049,8 +1055,16 @@ export function App() {
         setRecentFolders(event.folders)
         break
       case "projectPlace":
-        setCreatePlace(event.path)
+        if (event.which === "existing") {
+          setExistingPlace(event.path)
+          setExistingName(event.name)
+        } else
+          setRecordPlace(event.path)
         setCreateError("")
+        break
+      case "projectName":
+        if (event.found && existingPlaceRef.current.trim() === event.path)
+          setExistingName(event.name)
         break
       case "templates":
         setTemplates(event.items)
@@ -1943,7 +1957,11 @@ export function App() {
               type="button"
               className="accent-button min-w-64"
               onClick={() => {
-                setCreateName("")
+                setCreateMode("record")
+                setRecordName("")
+                setRecordPlace("")
+                setExistingName("")
+                setExistingPlace("")
                 setCreateError("")
                 setCreating(false)
                 setCreateOpen(true)
@@ -2007,7 +2025,9 @@ export function App() {
             className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4 text-left"
             onSubmit={(event) => {
               event.preventDefault()
-              if (creating || createName.trim().length === 0 || createPlace.length === 0)
+              const place = (createMode === "record" ? recordPlace : existingPlace).trim()
+              const name = (createMode === "record" ? recordName : existingName).trim()
+              if (creating || name.length === 0 || place.length === 0)
                 return
               if (!connected) {
                 setCreateError("ホストに接続していません")
@@ -2015,25 +2035,67 @@ export function App() {
               }
               setCreateError("")
               setCreating(true)
-              sendRef.current({ type: "createProject", parent: createPlace, name: createName.trim() })
+              sendRef.current({ type: "createProject", mode: createMode, parent: place, name })
             }}
           >
             <h2 className="text-base font-semibold">新しいプロジェクト</h2>
-            <label className="mt-3 block text-sm" htmlFor="project-name">名前</label>
+            <div className="mt-3">
+              <Segmented
+                label="開始方法"
+                value={createMode}
+                options={[["record", "録音から開始"], ["existing", "既存フォルダから開始"]]}
+                onChange={(mode) => {
+                  setCreateMode(mode)
+                  setCreateError("")
+                }}
+              />
+            </div>
+            <label className="mt-3 block text-sm" htmlFor="project-place">フォルダ</label>
+            <div className="mt-1 flex gap-2">
+              <input
+                id="project-place"
+                className="field min-w-0 flex-1"
+                value={createMode === "record" ? recordPlace : existingPlace}
+                placeholder="フォルダのパス"
+                onChange={(event) => {
+                  if (createMode === "record")
+                    setRecordPlace(event.target.value)
+                  else {
+                    setExistingPlace(event.target.value)
+                    setExistingName("")
+                  }
+                }}
+                onBlur={(event) => {
+                  if (createMode !== "existing")
+                    return
+                  const path = event.currentTarget.value.trim()
+                  if (path !== event.currentTarget.value)
+                    setExistingPlace(path)
+                  if (path.length > 0)
+                    sendRef.current({ type: "readProjectName", parent: path })
+                }}
+              />
+              <button
+                type="button"
+                className="ghost-button shrink-0"
+                onClick={() => sendRef.current({ type: "pickProjectPlace", which: createMode })}
+              >
+                フォルダを選ぶ
+              </button>
+            </div>
+            <label className="mt-3 block text-sm" htmlFor="project-name">音源の名前</label>
             <input
               id="project-name"
               className="field mt-1 w-full"
-              value={createName}
+              value={createMode === "record" ? recordName : existingName}
               placeholder="音源の名前"
-              onChange={(event) => setCreateName(event.target.value)}
+              onChange={(event) => {
+                if (createMode === "record")
+                  setRecordName(event.target.value)
+                else
+                  setExistingName(event.target.value)
+              }}
             />
-            <label className="mt-3 block text-sm" htmlFor="project-place">場所</label>
-            <div className="mt-1 flex gap-2">
-              <input id="project-place" className="field min-w-0 flex-1" readOnly value={createPlace} placeholder="フォルダを選んでください" />
-              <button type="button" className="ghost-button shrink-0" onClick={() => sendRef.current({ type: "pickProjectPlace" })}>
-                場所を選ぶ
-              </button>
-            </div>
             {createError && <ToneRow tone="error">{createError}</ToneRow>}
             <div className="mt-4 flex gap-2">
               <button
@@ -2046,7 +2108,11 @@ export function App() {
               >
                 キャンセル
               </button>
-              <button type="submit" className="accent-button flex-1" disabled={creating || createName.trim().length === 0 || createPlace.length === 0}>
+              <button
+                type="submit"
+                className="accent-button flex-1"
+                disabled={creating || (createMode === "record" ? recordName : existingName).trim().length === 0 || (createMode === "record" ? recordPlace : existingPlace).trim().length === 0}
+              >
                 作成
               </button>
             </div>

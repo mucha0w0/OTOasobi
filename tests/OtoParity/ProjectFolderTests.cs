@@ -50,4 +50,60 @@ public class ProjectFolderTests
             root.Delete(true);
         }
     }
+
+    [Fact]
+    public void CheckVoiceNameAllowsCharactersThatCannotBeAFolder()
+    {
+        Assert.Null(ProjectFolder.CheckVoiceName("音源:1", out var name));
+        Assert.Equal("音源:1", name);
+        Assert.Equal("フォルダ名に使えない文字があります。", ProjectFolder.CheckName("音源:1", out _));
+        Assert.Equal("名前を入力してください。", ProjectFolder.CheckVoiceName("  ", out _));
+    }
+
+    [Fact]
+    public void ReadNameUsesCharacterTxt()
+    {
+        var root = Directory.CreateTempSubdirectory("oto-project-read");
+        try
+        {
+            Assert.Equal("", ProjectFolder.ReadName(root.FullName));
+            ProjectFolder.Write(root.FullName, "試し");
+            Assert.Equal("試し", ProjectFolder.ReadName(root.FullName));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void StoreNameKeepsAnUnchangedCharacterFileAndUpdatesADifferentName()
+    {
+        var root = Directory.CreateTempSubdirectory("oto-project-store");
+        try
+        {
+            ProjectFolder.Write(root.FullName, "試し");
+            var characterPath = Path.Combine(root.FullName, "character.txt");
+            var before = File.ReadAllBytes(characterPath);
+            Assert.Null(ProjectFolder.StoreName(root.FullName, "試し"));
+            Assert.Equal(before, File.ReadAllBytes(characterPath));
+
+            File.WriteAllBytes(characterPath, VoicebankText.EncodeText("name=旧名\r\nauthor=作者\r\n", VoicebankText.Utf8Name));
+            Assert.Null(ProjectFolder.StoreName(root.FullName, "新名"));
+            var character = VoicebankText.ParseCharacter(VoicebankText.Decode(File.ReadAllBytes(characterPath)));
+            var yaml = VoicebankText.ReadYaml(File.ReadAllText(Path.Combine(root.FullName, "character.yaml")));
+            Assert.Equal("新名", character.Name);
+            Assert.Equal("作者", character.Author);
+            Assert.Equal("新名", yaml.Name);
+            Assert.False(ProjectFolder.HasProject(root.FullName));
+            File.WriteAllBytes(Path.Combine(root.FullName, "音源.otoasobi"), []);
+            Assert.True(ProjectFolder.HasProject(root.FullName));
+            var stem = Path.GetFileName(root.FullName);
+            Assert.Equal(Path.Combine(root.FullName, stem + ".otoasobi"), ProjectFolder.ProjectFile(root.FullName));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
 }

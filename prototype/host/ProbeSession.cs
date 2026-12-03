@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using Microsoft.UI.Dispatching;
 using Otoasobi;
@@ -254,10 +255,13 @@ sealed class ProbeSession : IDisposable
                     RevealFolder();
                     break;
                 case "pickProjectPlace":
-                    _ = PickProjectPlaceAsync();
+                    _ = PickProjectPlaceAsync(Text(root, "which"));
+                    break;
+                case "readProjectName":
+                    ReadProjectName(Text(root, "parent"));
                     break;
                 case "createProject":
-                    _ = CreateProjectAsync(Text(root, "parent"), Text(root, "name"));
+                    _ = CreateProjectAsync(Text(root, "parent"), Text(root, "name"), Text(root, "mode"));
                     break;
                 case "selectFile":
                     if (root.TryGetProperty("file", out var fileToken) && fileToken.TryGetInt32(out var parsedToken) && parsedToken > 0)
@@ -598,14 +602,15 @@ sealed class ProbeSession : IDisposable
         }
     }
 
-    async Task PickProjectPlaceAsync()
+    async Task PickProjectPlaceAsync(string? which)
     {
         if (_disposed)
             return;
+        var existing = which == "existing";
         string? folder;
         try
         {
-            folder = await WavPicker.PickAsync(WindowNative.GetWindowHandle(_window), "作成する場所");
+            folder = await WavPicker.PickAsync(WindowNative.GetWindowHandle(_window), "フォルダを選ぶ");
         }
         catch (Exception ex)
         {
@@ -615,10 +620,111 @@ sealed class ProbeSession : IDisposable
 
         if (string.IsNullOrEmpty(folder) || _disposed)
             return;
-        Post(new { type = "projectPlace", path = folder });
+        Post(new
+        {
+            type = "projectPlace",
+            which = existing ? "existing" : "record",
+            path = folder,
+            name = existing ? ProjectFolder.ReadName(folder) : "",
+        });
     }
 
-    async Task CreateProjectAsync(string? parent, string? rawName)
+    void ReadProjectName(string? parent)
+    {
+        if (_disposed)
+            return;
+        var path = (parent ?? "").Trim();
+        var found = path.Length > 0 && Directory.Exists(path);
+        Post(new
+        {
+            type = "projectName",
+            path,
+            found,
+            name = found ? ProjectFolder.ReadName(path) : "",
+        });
+    }
+
+    async Task CreateProjectAsync(string? parent, string? rawName, string? mode)
+    {
+        if (mode == "existing")
+        {
+            await CreateExistingProjectAsync(parent, rawName);
+            return;
+        }
+
+        await CreateNewProjectAsync(parent, rawName);
+    }
+
+    async Task CreateExistingProjectAsync(string? parent, string? rawName)
+    {
+        if (_disposed)
+            return;
+        var error = ProjectFolder.CheckVoiceName(rawName, out var name);
+        if (error != null)
+        {
+            Post(new { type = "failed", message = error });
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(parent) || !Directory.Exists(parent))
+        {
+            Post(new { type = "failed", message = "フォルダを選んでください。" });
+            return;
+        }
+
+        string folder;
+        string? project;
+        try
+        {
+            folder = Path.TrimEndingDirectorySeparator(Path.GetFullPath(parent));
+            project = ProjectFolder.ProjectFile(folder);
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or NotSupportedException)
+        {
+            Post(new { type = "failed", message = "この場所には作成できません。" });
+            return;
+        }
+
+        if (project == null)
+        {
+            Post(new { type = "failed", message = "この場所には作成できません。" });
+            return;
+        }
+
+        try
+        {
+            if (ProjectFolder.HasProject(folder))
+            {
+                Post(new { type = "failed", message = ProjectFolder.AlreadyExists });
+                return;
+            }
+
+            var writeError = ProjectFolder.StoreName(folder, name);
+            if (writeError != null)
+            {
+                Post(new { type = "failed", message = writeError });
+                return;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or DecoderFallbackException)
+        {
+            Post(new { type = "failed", message = ex.Message });
+            return;
+        }
+
+        try
+        {
+            AdoptProject(project);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Post(new { type = "failed", message = ex.Message });
+        }
+
+        await Task.CompletedTask;
+    }
+
+    async Task CreateNewProjectAsync(string? parent, string? rawName)
     {
         if (_disposed)
             return;

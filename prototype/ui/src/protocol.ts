@@ -10,8 +10,9 @@ export type PageCommand =
   | { type: "openFolder" }
   | { type: "leaveFolder" }
   | { type: "revealFolder" }
-  | { type: "pickProjectPlace" }
-  | { type: "createProject"; parent: string; name: string }
+  | { type: "pickProjectPlace"; which: "record" | "existing" }
+  | { type: "readProjectName"; parent: string }
+  | { type: "createProject"; mode: "record" | "existing"; parent: string; name: string }
   | { type: "selectFile"; name: string; file?: number }
   | { type: "preview"; t0: number; t1: number; columns: number; rows: number }
   | { type: "setDevices"; inputId: string; outputId: string }
@@ -139,7 +140,8 @@ export type HostEvent =
   | { type: "takeWave"; name: string; lo: number[]; hi: number[]; duration: number }
   | NoiseWaveEvent
   | { type: "recent"; folders: { path: string; name: string }[] }
-  | { type: "projectPlace"; path: string }
+  | { type: "projectPlace"; which: "record" | "existing"; path: string; name: string }
+  | { type: "projectName"; path: string; found: boolean; name: string }
   | { type: "templates"; items: LayoutTemplateItem[] }
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
@@ -589,7 +591,23 @@ export function parseHostEvent(value: unknown): HostEvent | null {
           : [],
       }
     case "projectPlace":
-      return typeof value.path === "string" ? { type: "projectPlace", path: value.path } : null
+      return typeof value.path === "string"
+        ? {
+            type: "projectPlace",
+            which: value.which === "existing" ? "existing" : "record",
+            path: value.path,
+            name: typeof value.name === "string" ? value.name : "",
+          }
+        : null
+    case "projectName":
+      return typeof value.path === "string"
+        ? {
+            type: "projectName",
+            path: value.path,
+            found: value.found === true,
+            name: typeof value.name === "string" ? value.name : "",
+          }
+        : null
     case "templates":
       return {
         type: "templates",

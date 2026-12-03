@@ -187,7 +187,21 @@ describe("ホストのメッセージ", () => {
     })
     expect(parseHostEvent({ type: "projectPlace", path: "C:/voice" })).toEqual({
       type: "projectPlace",
+      which: "record",
       path: "C:/voice",
+      name: "",
+    })
+    expect(parseHostEvent({ type: "projectPlace", which: "existing", path: "C:/bank", name: "試し" })).toEqual({
+      type: "projectPlace",
+      which: "existing",
+      path: "C:/bank",
+      name: "試し",
+    })
+    expect(parseHostEvent({ type: "projectName", path: "C:/bank", found: true, name: "試し" })).toEqual({
+      type: "projectName",
+      path: "C:/bank",
+      found: true,
+      name: "試し",
     })
     expect(parseHostEvent({ type: "opened", name: "あ.wav", missing: true, file: 3 })).toEqual({
       type: "opened",
