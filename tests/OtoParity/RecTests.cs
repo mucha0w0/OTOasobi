@@ -353,6 +353,7 @@ public class RecTests
             Assert.Equal(1, read.Channels);
             Assert.NotEqual(inputRate, read.SampleRate);
             Assert.InRange(seconds, 0.98, 1.02);
+            Assert.InRange(WavAudio.TryDuration(path) ?? 0, 0.98, 1.02);
         }
         finally
         {

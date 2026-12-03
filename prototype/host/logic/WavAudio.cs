@@ -9,6 +9,59 @@ sealed class WavAudio
     public bool Float { get; init; }
     public float[] Samples { get; init; } = [];
 
+    // 波形は読まない。fmt のブロック長と data のバイト数から秒を出す。
+    public static double? TryDuration(string path)
+    {
+        try
+        {
+            using var reader = new BinaryReader(File.OpenRead(path));
+            var stream = reader.BaseStream;
+            if (stream.Length < 12)
+                return null;
+            if (reader.ReadUInt32() != 0x46464952)
+                return null;
+            reader.ReadUInt32();
+            if (reader.ReadUInt32() != 0x45564157)
+                return null;
+            var sampleRate = 0;
+            var blockAlign = 0;
+            long dataBytes = -1;
+            while (stream.Position + 8 <= stream.Length)
+            {
+                var id = reader.ReadUInt32();
+                var chunkSize = reader.ReadUInt32();
+                if (chunkSize > 512L * 1024 * 1024)
+                    return null;
+                var start = stream.Position;
+                if (id == 0x20746D66 && chunkSize >= 16)
+                {
+                    reader.ReadUInt16();
+                    reader.ReadUInt16();
+                    sampleRate = reader.ReadInt32();
+                    reader.ReadInt32();
+                    blockAlign = reader.ReadUInt16();
+                }
+                else if (id == 0x61746164)
+                {
+                    dataBytes = chunkSize;
+                }
+
+                var next = start + chunkSize + (chunkSize & 1);
+                if (next < start || next > stream.Length)
+                    break;
+                stream.Position = next;
+            }
+
+            if (sampleRate <= 0 || blockAlign <= 0 || dataBytes < blockAlign)
+                return null;
+            return (dataBytes / blockAlign) / (double)sampleRate;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or EndOfStreamException)
+        {
+            return null;
+        }
+    }
+
     public static WavAudio Read(string path)
     {
         var name = Path.GetFileName(path);

@@ -419,23 +419,20 @@ sealed class ProbeOto
 
     public bool TunePoint(string? fileName, int index, int point, double time)
     {
-        if (!HasIni)
+        if (!HasIni || string.IsNullOrEmpty(fileName) || point < 0 || point >= OtoTune.PointCount)
             return false;
-        var file = FindFile(fileName);
-        if (file == null || point < 0 || point >= OtoTune.PointCount)
-            return false;
-        var marks = IniMarksForFile(file);
+        var marks = IniMarks(fileName);
         if (index < 0 || index >= marks.Count)
             return false;
         var basis = marks[index];
-        var duration = Math.Max(file.Duration, 0);
+        var duration = DurationOf(fileName);
         var current = basis;
         var stack = new bool[OtoTune.PointCount];
         stack[point] = true;
         var next = new double?[OtoTune.PointCount];
         next[point] = OtoTune.ClampGroup(current, stack, time, duration);
         var placed = OtoTune.Apply(basis, next, duration);
-        return OtoIniFile.TryPatchLine(_folder, file.Name, index, placed, basis.Alias);
+        return OtoIniFile.TryPatchLine(_folder, fileName, index, placed, basis.Alias);
     }
 
     public bool MoveSpans(string? fileName, IReadOnlyList<(double Start, double End)> times)
@@ -565,13 +562,12 @@ sealed class ProbeOto
 
     object[] FileMarks(string? fileName)
     {
-        var file = FindFile(fileName);
-        if (file == null || !HasIni)
+        if (!HasIni)
             return [];
-        var marks = IniMarksForFile(file);
+        var marks = IniMarks(fileName);
         var views = new object[marks.Count];
         for (var i = 0; i < marks.Count; i++)
-            views[i] = ShownIni(file, i, marks[i]).View;
+            views[i] = ShownIni(fileName!, i, marks[i]).View;
         return views;
     }
 
@@ -580,17 +576,28 @@ sealed class ProbeOto
             ? null
             : _files.FirstOrDefault(item => string.Equals(item.Name, fileName, StringComparison.OrdinalIgnoreCase));
 
-    List<OtoMark> IniMarksForFile(WavFile file) =>
-        string.IsNullOrEmpty(_folder) ? [] : OtoIniFile.MarksForFile(_folder, file.Name);
+    // 解析キャッシュが無くても、フォルダの oto.ini からその WAV の行を出す。
+    List<OtoMark> IniMarks(string? fileName) =>
+        string.IsNullOrEmpty(_folder) || string.IsNullOrEmpty(fileName)
+            ? []
+            : OtoIniFile.MarksForFile(_folder, fileName);
 
-    ShownRow ShownIni(WavFile file, int index, OtoMark mark) => new(
-        file.Name,
+    double DurationOf(string fileName)
+    {
+        var known = FindFile(fileName)?.Duration ?? 0;
+        if (known > 0 || string.IsNullOrEmpty(_folder) || fileName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+            return Math.Max(known, 0);
+        return WavAudio.TryDuration(Path.Combine(_folder, fileName)) ?? 0;
+    }
+
+    ShownRow ShownIni(string fileName, int index, OtoMark mark) => new(
+        fileName,
         index,
         mark.Alias,
         null,
         new
         {
-            file = file.Name,
+            file = fileName,
             index,
             alias = mark.Alias,
             autoAlias = mark.Alias,
