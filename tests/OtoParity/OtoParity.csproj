@@ -40,6 +40,8 @@
     <Compile Include="..\..\prototype\host\logic\RecList.cs" Link="Logic\RecList.cs" />
     <Compile Include="..\..\prototype\host\logic\RecTone.cs" Link="Logic\RecTone.cs" />
     <Compile Include="..\..\prototype\host\logic\RecGuideScript.cs" Link="Logic\RecGuideScript.cs" />
+    <Compile Include="..\..\prototype\host\logic\RecGuideLap.cs" Link="Logic\RecGuideLap.cs" />
+    <Compile Include="..\..\prototype\host\logic\FolderState.cs" Link="Logic\FolderState.cs" />
     <Compile Include="..\..\prototype\host\logic\WavAudio.cs" Link="Logic\WavAudio.cs" />
     <Compile Include="..\..\prototype\host\logic\RecMonitor.cs" Link="Logic\RecMonitor.cs" />
     <Compile Include="..\..\prototype\host\logic\ProjectFolder.cs" Link="Logic\ProjectFolder.cs" />

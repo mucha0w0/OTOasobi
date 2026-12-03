@@ -1656,9 +1656,7 @@ sealed class ProbeSession : IDisposable
         Post(new { type = "guide", playing = true });
         try
         {
-            var phase = 0;
-            var heardHead = false;
-            var lastPos = 0.0;
+            var cursor = RecGuideCursor.Begin;
             async Task<bool> AdvanceLapAsync()
             {
                 if (!CommitTake())
@@ -1670,8 +1668,6 @@ sealed class ProbeSession : IDisposable
                     return false;
                 _recordStem = next;
                 Post(new { type = "recordCue", sing = next });
-                phase = 0;
-                heardHead = false;
                 return true;
             }
 
@@ -1680,58 +1676,24 @@ sealed class ProbeSession : IDisposable
                 var position = await PlayerPositionAsync();
                 if (schedule != _recordScheduleGen || _disposed)
                     return;
-                if (position < 0)
-                {
-                    if (phase == 1 && _recording && !await AdvanceLapAsync())
-                        return;
-                    if (!advance)
-                    {
-                        if (!heardHead)
-                        {
-                            await Task.Delay(20);
-                            continue;
-                        }
-
-                        return;
-                    }
-
-                    heardHead = false;
-                    lastPos = 0;
+                var tick = RecGuideLap.Tick(cursor, position, plan.DurationSeconds, startAfter, endBefore, advance);
+                cursor = tick.Cursor;
+                if (tick.Finish && !await AdvanceLapAsync())
+                    return;
+                if (tick.End)
+                    return;
+                if (tick.Replay)
                     await ReplayGuideAsync(plan.Wav, loop: true);
-                    await Task.Delay(20);
-                    continue;
-                }
-
-                var wrapped = lastPos > position + 0.25;
-                lastPos = position;
-                var recordEnd = plan.DurationSeconds - endBefore;
-                if (phase == 1 && _recording && (position + 0.03 >= recordEnd || wrapped))
+                if (tick.Start)
                 {
-                    if (!await AdvanceLapAsync())
+                    if (!_capture.Running)
                         return;
-                }
-                else
-                {
-                    if (wrapped || position + 0.05 < Math.Max(startAfter, 0.15))
-                        heardHead = true;
-                    if (phase == 0)
+                    if (!_recording)
                     {
-                        var inside = position + 0.03 >= startAfter && position + 0.03 < recordEnd;
-                        if (heardHead && inside)
-                        {
-                            if (!_capture.Running)
-                                return;
-                            if (!_recording)
-                            {
-                                _capture.BeginTake();
-                                _recording = true;
-                                _recordStarted = DateTime.UtcNow;
-                                PostCapture();
-                            }
-
-                            phase = 1;
-                            heardHead = false;
-                        }
+                        _capture.BeginTake();
+                        _recording = true;
+                        _recordStarted = DateTime.UtcNow;
+                        PostCapture();
                     }
                 }
 

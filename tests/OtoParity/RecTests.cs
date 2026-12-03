@@ -347,4 +347,63 @@ public class RecTests
                 File.Delete(path);
         }
     }
+
+    [Fact]
+    public void NextLapStartsInsideTheWindowWithoutSeeingTheHead()
+    {
+        var cursor = RecGuideCursor.Begin;
+        var started = false;
+        foreach (var position in new[] { 0.0, 1.0, 4.6 })
+        {
+            var tick = RecGuideLap.Tick(cursor, position, duration: 5, startAfter: 0, endBefore: 0.5, advance: true);
+            cursor = tick.Cursor;
+            if (tick.Start)
+                started = true;
+        }
+
+        Assert.True(started);
+        Assert.Equal(-1, cursor.TakeLap);
+
+        var next = RecGuideLap.Tick(cursor, 0.4, duration: 5, startAfter: 0, endBefore: 0.5, advance: true);
+        Assert.True(next.Start);
+        Assert.False(next.Finish);
+        Assert.Equal(1, next.Cursor.Lap);
+        Assert.Equal(1, next.Cursor.TakeLap);
+    }
+
+    [Fact]
+    public void SameLapAfterTheEndDoesNotOpenAnotherTake()
+    {
+        var cursor = RecGuideCursor.Begin;
+        var opened = RecGuideLap.Tick(cursor, 0.2, duration: 5, startAfter: 0, endBefore: 0.5, advance: true);
+        var closed = RecGuideLap.Tick(opened.Cursor, 4.6, duration: 5, startAfter: 0, endBefore: 0.5, advance: true);
+        var still = RecGuideLap.Tick(closed.Cursor, 4.7, duration: 5, startAfter: 0, endBefore: 0.5, advance: true);
+        Assert.True(closed.Finish);
+        Assert.False(still.Start);
+        Assert.False(still.Finish);
+        Assert.Equal(0, still.Cursor.Lap);
+    }
+
+    [Fact]
+    public void PlaybackStopWhileAdvancingReplaysAndTheNextSampleCanStart()
+    {
+        var opened = RecGuideLap.Tick(RecGuideCursor.Begin, 1.2, duration: 5, startAfter: 1, endBefore: 0.5, advance: true);
+        var stopped = RecGuideLap.Tick(opened.Cursor, -1, duration: 5, startAfter: 1, endBefore: 0.5, advance: true);
+        Assert.True(stopped.Finish);
+        Assert.True(stopped.Replay);
+        Assert.False(stopped.End);
+        var again = RecGuideLap.Tick(stopped.Cursor, 1.2, duration: 5, startAfter: 1, endBefore: 0.5, advance: true);
+        Assert.True(again.Start);
+        Assert.Equal(1, again.Cursor.Lap);
+    }
+
+    [Fact]
+    public void PlaybackStopWithoutAdvanceEnds()
+    {
+        var opened = RecGuideLap.Tick(RecGuideCursor.Begin, 0.2, duration: 5, startAfter: 0, endBefore: 0.5, advance: false);
+        var stopped = RecGuideLap.Tick(opened.Cursor, -1, duration: 5, startAfter: 0, endBefore: 0.5, advance: false);
+        Assert.True(stopped.Finish);
+        Assert.True(stopped.End);
+        Assert.False(stopped.Replay);
+    }
 }
