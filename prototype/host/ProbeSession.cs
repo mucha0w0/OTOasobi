@@ -37,6 +37,12 @@ sealed class ProbeSession : IDisposable
     readonly DispatcherQueueTimer _otoSave;
     readonly DispatcherQueueTimer _otoIniSync;
     readonly DispatcherQueueTimer _otoRows;
+    readonly DispatcherQueueTimer _prefixReload;
+    FileSystemWatcher? _prefixWatch;
+    string? _prefixWatchDir;
+    string? _prefixStamp;
+    int _prefixWatchGen;
+    int _prefixReloadTries;
     readonly object _postGate = new();
     readonly Queue<Outbound> _outbound = new();
     int _draining;
@@ -126,6 +132,10 @@ sealed class ProbeSession : IDisposable
         _otoRows.Interval = TimeSpan.FromMilliseconds(80);
         _otoRows.IsRepeating = false;
         _otoRows.Tick += (_, _) => PostOtoRows();
+        _prefixReload = _queue.CreateTimer();
+        _prefixReload.Interval = TimeSpan.FromMilliseconds(200);
+        _prefixReload.IsRepeating = false;
+        _prefixReload.Tick += (_, _) => ReloadPrefixFromDisk();
     }
 
     sealed class Outbound(object payload, int? previewGen, int? otoGen, int? otoRowGen)
@@ -201,6 +211,7 @@ sealed class ProbeSession : IDisposable
         if (_disposed)
             return;
         _disposed = true;
+        StopPrefixWatch();
         _drop?.Dispose();
         _timer.Stop();
         if (_recording)
@@ -562,6 +573,7 @@ sealed class ProbeSession : IDisposable
         _fileGen++;
         _folder = null;
         _project = null;
+        StopPrefixWatch();
         _voice = "";
         _projectFile = null;
         FolderState.Bind(null);
@@ -2778,19 +2790,137 @@ sealed class ProbeSession : IDisposable
     {
         if (string.IsNullOrEmpty(_project))
             return;
+        EnsurePrefixWatch();
+        if (!TryReadPrefix(out var rows, out var error))
+        {
+            if (error != null)
+                Post(new { type = "failed", message = error });
+            return;
+        }
+
+        SendPrefix(rows, onlyIfChanged: false);
+    }
+
+    void ReloadPrefixFromDisk()
+    {
+        if (_disposed || string.IsNullOrEmpty(_project))
+            return;
+        if (!TryReadPrefix(out var rows, out var error))
+        {
+            if (error != null && ++_prefixReloadTries <= 8)
+            {
+                _prefixReload.Start();
+                return;
+            }
+
+            _prefixReloadTries = 0;
+            if (error != null)
+                Post(new { type = "failed", message = error });
+            return;
+        }
+
+        _prefixReloadTries = 0;
+        SendPrefix(rows, onlyIfChanged: true);
+    }
+
+    bool TryReadPrefix(out PrefixRow[] rows, out string? error)
+    {
+        rows = [];
+        error = null;
+        if (string.IsNullOrEmpty(_project))
+            return false;
         try
         {
-            var rows = PrefixMap.Read(_project);
-            Post(new
-            {
-                type = "prefix",
-                rows = rows.Select(row => new { note = row.Note, prefix = row.Prefix, suffix = row.Suffix }).ToArray(),
-            });
+            rows = PrefixMap.Read(_project);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Post(new { type = "failed", message = ex.Message });
+            error = ex.Message;
+            return false;
         }
+    }
+
+    void SendPrefix(PrefixRow[] rows, bool onlyIfChanged)
+    {
+        var stamp = string.Join('\n', rows.Select(row => row.Prefix + "\t" + row.Suffix));
+        if (onlyIfChanged && stamp == _prefixStamp)
+            return;
+        _prefixStamp = stamp;
+        Post(new
+        {
+            type = "prefix",
+            rows = rows.Select(row => new { note = row.Note, prefix = row.Prefix, suffix = row.Suffix }).ToArray(),
+        });
+    }
+
+    void EnsurePrefixWatch()
+    {
+        if (string.IsNullOrEmpty(_project) || !Directory.Exists(_project))
+        {
+            StopPrefixWatch();
+            return;
+        }
+
+        if (_prefixWatch != null && string.Equals(_prefixWatchDir, _project, StringComparison.OrdinalIgnoreCase))
+            return;
+        StopPrefixWatch();
+        _prefixWatchDir = _project;
+        var generation = ++_prefixWatchGen;
+        var watcher = new FileSystemWatcher(_project, PrefixMap.FileName)
+        {
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.CreationTime,
+            IncludeSubdirectories = false,
+        };
+        watcher.Changed += (_, _) => SchedulePrefixReload();
+        watcher.Created += (_, _) => SchedulePrefixReload();
+        watcher.Deleted += (_, _) => SchedulePrefixReload();
+        watcher.Renamed += (_, _) => SchedulePrefixReload();
+        watcher.Error += (_, _) =>
+        {
+            if (_disposed || generation != _prefixWatchGen)
+                return;
+            _queue.TryEnqueue(() =>
+            {
+                if (_disposed || generation != _prefixWatchGen)
+                    return;
+                StopPrefixWatch();
+                EnsurePrefixWatch();
+                QueuePrefixReload();
+            });
+        };
+        watcher.EnableRaisingEvents = true;
+        _prefixWatch = watcher;
+    }
+
+    void SchedulePrefixReload()
+    {
+        if (_disposed)
+            return;
+        _queue.TryEnqueue(QueuePrefixReload);
+    }
+
+    void QueuePrefixReload()
+    {
+        if (_disposed || string.IsNullOrEmpty(_project))
+            return;
+        _prefixReload.Stop();
+        _prefixReload.Start();
+    }
+
+    void StopPrefixWatch()
+    {
+        _prefixWatchGen++;
+        _prefixReload.Stop();
+        _prefixReloadTries = 0;
+        _prefixStamp = null;
+        _prefixWatchDir = null;
+        var watch = _prefixWatch;
+        _prefixWatch = null;
+        if (watch == null)
+            return;
+        watch.EnableRaisingEvents = false;
+        watch.Dispose();
     }
 
     void HandlePrefix(JsonElement root)

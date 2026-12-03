@@ -37,6 +37,7 @@ export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (comman
   const scrollRef = useRef(false)
   const skipCommit = useRef(false)
   const caretRef = useRef(false)
+  const originRef = useRef("")
   rowsRef.current = rows
   activeRef.current = active
   extentRef.current = extent
@@ -54,6 +55,26 @@ export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (comman
     scrollRef.current = false
     gridRef.current?.querySelector<HTMLElement>("[data-active='true']")?.scrollIntoView({ block: "nearest", inline: "nearest" })
   }, [active])
+
+  useEffect(() => {
+    if (!editRef.current)
+      return
+    const row = rowsRef.current[activeRef.current.row]
+    if (!row) {
+      skipCommit.current = true
+      editRef.current = null
+      setEditAt(null)
+      return
+    }
+    const text = mapCellText(row, activeRef.current.col)
+    if (text === originRef.current || text === draftRef.current) {
+      originRef.current = text
+      return
+    }
+    skipCommit.current = true
+    editRef.current = null
+    setEditAt(null)
+  }, [map])
 
   useEffect(() => {
     const editor = editorRef.current
@@ -124,6 +145,8 @@ export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (comman
   function beginEdit(initial: string, caret: boolean) {
     if (!mapColumns[activeRef.current.col]?.editable)
       return
+    const row = rowsRef.current[activeRef.current.row]
+    originRef.current = row ? mapCellText(row, activeRef.current.col) : ""
     caretRef.current = caret
     draftRef.current = initial
     setDraft(initial)
