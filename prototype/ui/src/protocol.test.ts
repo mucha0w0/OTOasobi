@@ -44,8 +44,18 @@ describe("ホストのメッセージ", () => {
     expect(parseHostEvent({ type: "files", folder: "C:/voice", names: ["あ.wav", 1, "い.wav"] })).toEqual({
       type: "files",
       folder: "C:/voice",
+      voice: "",
+      voices: [],
       names: ["あ.wav", "い.wav"],
       file: 0,
+    })
+    expect(parseHostEvent({ type: "files", folder: "C:/voice", voice: "D4", voices: ["D4", "G3"], names: [], file: 2 })).toEqual({
+      type: "files",
+      folder: "C:/voice",
+      voice: "D4",
+      voices: ["D4", "G3"],
+      names: [],
+      file: 2,
     })
   })
 

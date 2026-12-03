@@ -344,6 +344,16 @@ describe("frq のラジオ", () => {
   })
 })
 
+describe("prefix.map", () => {
+  it("変えた音の前と後だけを戻す", () => {
+    const current = { ...emptySnapshot(), prefix: [{ note: "D4", prefix: "", suffix: "D4" }] }
+    const command = { type: "prefix" as const, note: "D4", prefix: "A4\\", suffix: "D4" }
+    const edit = describeEdit(command, current)
+    expect(edit?.undo).toEqual([{ type: "prefix", note: "D4", prefix: "", suffix: "D4" }])
+    expect(applySnapshot(current, command).prefix[0]).toEqual({ note: "D4", prefix: "A4\\", suffix: "D4" })
+  })
+})
+
 describe("ホストから届いた値", () => {
   it("行の無い原音設定は、持っている表を残す", () => {
     const current = snap()

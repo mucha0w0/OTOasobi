@@ -104,9 +104,13 @@ const PickList = forwardRef<FileListHandle, PickProps>(function PickList({ items
 
 type FileProps = {
   folder: string
+  voice: string
+  voices: string[]
   names: string[]
   selected: string[]
   current: string
+  onVoice: (name: string) => void
+  onAddVoice: () => void
   onSelect: (name: string, shift: boolean, ctrl: boolean) => void
   onSelectAll: () => void
 }
@@ -123,17 +127,29 @@ function revealRow(row: HTMLElement) {
     list.scrollTop += rowBox.bottom - listBox.bottom
 }
 
-export const FileList = forwardRef<FileListHandle, FileProps>(function FileList({ folder, names, selected, current, onSelect, onSelectAll }, ref) {
+export const FileList = forwardRef<FileListHandle, FileProps>(function FileList({ folder, voice, voices, names, selected, current, onVoice, onAddVoice, onSelect, onSelectAll }, ref) {
+  const root = folder.split(/[\\/]/).filter(Boolean).at(-1) || "直下"
   return (
-    <PickList
-      ref={ref}
-      items={names.map((name) => ({ id: name, label: name }))}
-      empty={folder ? "WAV はありません" : ""}
-      selected={selected}
-      current={current}
-      onSelect={onSelect}
-      onSelectAll={onSelectAll}
-    />
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="flex shrink-0 gap-1 p-2">
+        <select className="field min-w-0 flex-1" aria-label="フォルダ" value={voice} onChange={(event) => onVoice(event.target.value)}>
+          <option value="">{root}</option>
+          {voices.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+        <button type="button" className="ghost-button shrink-0" onClick={onAddVoice}>追加</button>
+      </div>
+      <div className="min-h-0 flex-1">
+        <PickList
+          ref={ref}
+          items={names.map((name) => ({ id: name, label: name }))}
+          empty={folder ? "WAV はありません" : ""}
+          selected={selected}
+          current={current}
+          onSelect={onSelect}
+          onSelectAll={onSelectAll}
+        />
+      </div>
+    </div>
   )
 })
 

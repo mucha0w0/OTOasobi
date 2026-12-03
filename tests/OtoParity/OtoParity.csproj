@@ -47,6 +47,8 @@
     <Compile Include="..\..\prototype\host\logic\WavAudio.cs" Link="Logic\WavAudio.cs" />
     <Compile Include="..\..\prototype\host\logic\RecMonitor.cs" Link="Logic\RecMonitor.cs" />
     <Compile Include="..\..\prototype\host\logic\ProjectFolder.cs" Link="Logic\ProjectFolder.cs" />
+    <Compile Include="..\..\prototype\host\logic\VoiceFolder.cs" Link="Logic\VoiceFolder.cs" />
+    <Compile Include="..\..\prototype\host\logic\PrefixMap.cs" Link="Logic\PrefixMap.cs" />
     <Compile Include="..\..\prototype\host\logic\PluginPath.cs" Link="Logic\PluginPath.cs" />
     <Compile Include="..\..\prototype\host\PluginCatalog.cs" Link="Host\PluginCatalog.cs" />
   </ItemGroup>

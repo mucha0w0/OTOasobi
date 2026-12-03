@@ -31,7 +31,7 @@ static class FolderState
     public static string PathFor(string folder)
     {
         var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
-        if (Bound != null && string.Equals(Path.GetDirectoryName(Bound), root, StringComparison.OrdinalIgnoreCase))
+        if (Bound != null && VoiceOf(root) != null)
             return Bound;
         return Path.Combine(root, FileName);
     }
@@ -53,14 +53,15 @@ static class FolderState
 
     public static JsonNode? Section(string folder, string key)
     {
-        return WithDocument(folder, document => document[key]?.DeepClone());
+        return WithDocument(folder, document => Bucket(document, folder, key, create: false)?[key]?.DeepClone());
     }
 
     public static void WriteSection(string folder, string key, JsonNode? value)
     {
         WithDocument(folder, document =>
         {
-            document[key] = value?.DeepClone();
+            var bucket = Bucket(document, folder, key, create: true);
+            bucket![key] = value?.DeepClone();
             return true;
         });
     }
@@ -72,9 +73,59 @@ static class FolderState
             return;
         WithDocument(folder, document =>
         {
-            document.Remove(CacheKey);
+            var bucket = Bucket(document, folder, CacheKey, create: false);
+            if (bucket == null || bucket[CacheKey] == null)
+                return false;
+            bucket.Remove(CacheKey);
             return true;
         });
+    }
+
+    // 直下は従来の session と cache。音階フォルダは voices の中。録音リストと選んでいるフォルダは親で共有する。
+    static JsonObject? Bucket(JsonObject document, string folder, string key, bool create)
+    {
+        var voice = VoiceOf(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)));
+        if (voice == null || voice.Length == 0 || key is "recording" or "voice")
+            return document;
+        if (document["voices"] is not JsonObject voices)
+        {
+            if (!create)
+                return null;
+            voices = new JsonObject();
+            document["voices"] = voices;
+        }
+
+        if (voices[voice] is not JsonObject bucket)
+        {
+            if (!create)
+                return null;
+            bucket = new JsonObject();
+            voices[voice] = bucket;
+        }
+
+        return bucket;
+    }
+
+    // "" は音源フォルダ自身。名前は直下の音階フォルダ。範囲外は null。
+    static string? VoiceOf(string full)
+    {
+        if (Bound == null)
+            return null;
+        var boundDir = Path.GetDirectoryName(Bound);
+        if (string.IsNullOrEmpty(boundDir))
+            return null;
+        boundDir = Path.TrimEndingDirectorySeparator(Path.GetFullPath(boundDir));
+        if (string.Equals(boundDir, full, StringComparison.OrdinalIgnoreCase))
+            return "";
+        var parent = Path.GetDirectoryName(full);
+        if (string.IsNullOrEmpty(parent))
+            return null;
+        if (!string.Equals(Path.TrimEndingDirectorySeparator(parent), boundDir, StringComparison.OrdinalIgnoreCase))
+            return null;
+        var name = Path.GetFileName(full);
+        if (name.Length == 0 || name.Equals("original", StringComparison.OrdinalIgnoreCase))
+            return null;
+        return name;
     }
 
     static T WithDocument<T>(string folder, Func<JsonObject, T> change)
@@ -87,7 +138,8 @@ static class FolderState
             {
                 using var stream = new FileStream(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
                 var document = Read(stream);
-                var imported = ImportLegacy(folder, document);
+                var voice = VoiceOf(Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)));
+                var imported = voice is not { Length: > 0 } && ImportLegacy(folder, document);
                 var result = change(document);
                 if (imported || result is true)
                     Write(stream, document);

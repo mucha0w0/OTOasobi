@@ -22,6 +22,7 @@ export const paneTitles: Record<string, string> = {
   frq: ".frq生成",
   frqEdit: "frqエディター",
   bank: "音源の各種設定",
+  map: "mapエディター",
   analyze: "音素解析",
   recList: "録音リスト",
   recScript: "録音スクリプト",
@@ -35,9 +36,9 @@ export const paneTitles: Record<string, string> = {
 export const viewFolders: { title: string; ids: string[] }[] = [
   { title: "録音", ids: ["file", "recList", "recScript", "rec", "guide", "level", "monitor"] },
   { title: "原音設定の推定", ids: ["file", "aliasList", "analyze", "source", "wave", "spec", "loud", "oto"] },
-  { title: "原音設定", ids: ["file", "aliasList", "wave", "spec", "loud", "otoBand", "otoParams", "otoIni"] },
+  { title: "原音設定", ids: ["file", "aliasList", "wave", "spec", "loud", "otoBand", "otoParams", "otoIni", "map"] },
   { title: "frq", ids: ["file", "frq", "frqEdit"] },
-  { title: "パッケージ化", ids: ["bank"] },
+  { title: "パッケージ化", ids: ["bank", "map"] },
 ]
 
 const pluginPrefix = "plugin."

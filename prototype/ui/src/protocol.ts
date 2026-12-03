@@ -27,6 +27,8 @@ export type PageCommand =
   | { type: "frq"; op: "octave"; frames: number[]; octaves: number }
   | { type: "frq"; op: "clear"; frames: number[] }
   | { type: "bank"; generation: number; name: string; image: string; sample: string; author: string; web: string; profile: BankRow[]; extra: string; readme: string; voice: string; version: string; locales: BankLocale[]; portrait: string; opacity: number; height: number }
+  | { type: "voice"; name: string; op?: "create" }
+  | { type: "prefix"; note: string; prefix: string; suffix: string }
   | { type: "bankPick"; which: "icon" | "portrait" }
   | { type: "effects"; op: "set"; noiseEnabled: boolean; noiseReduction: number; highpassEnabled: boolean; highpassHz: number; highpassSlope: number; eqEnabled: boolean; gains: number[]; compressorEnabled: boolean; compressorRatio: number; compressorReduction: number; normalizeEnabled: boolean; normalizeTarget: number }
   | { type: "effects"; op: "preset"; name: string }
@@ -116,7 +118,7 @@ export type SavedEvent = {
 
 export type HostEvent =
   | { type: "devices"; inputs: DeviceInfo[]; outputs: DeviceInfo[] }
-  | { type: "files"; folder: string; names: string[]; file: number }
+  | { type: "files"; folder: string; voice: string; voices: string[]; names: string[]; file: number }
   | { type: "opened"; name: string; missing?: boolean; file: number }
   | { type: "status"; message: string }
   | { type: "recordWait"; waiting: boolean }
@@ -127,6 +129,7 @@ export type HostEvent =
   | RecListEvent
   | RecSettingsEvent
   | BankEvent
+  | PrefixEvent
   | EffectsEvent
   | PreviewEvent
   | CaptureEvent
@@ -204,6 +207,13 @@ export type RecSettingsEvent = {
 export type BankRow = { label: string; value: string; fullwidth: boolean }
 
 export type BankLocale = { code: string; name: string }
+
+export type PrefixRow = { note: string; prefix: string; suffix: string }
+
+export type PrefixEvent = {
+  type: "prefix"
+  rows: PrefixRow[]
+}
 
 export type BankEvent = {
   type: "bank"
@@ -396,6 +406,8 @@ export function parseHostEvent(value: unknown): HostEvent | null {
       return {
         type: "files",
         folder: value.folder,
+        voice: typeof value.voice === "string" ? value.voice : "",
+        voices: Array.isArray(value.voices) ? value.voices.filter((item): item is string => typeof item === "string") : [],
         names: value.names.filter((item): item is string => typeof item === "string"),
         file: numberOr(value.file, 0),
       }
@@ -452,6 +464,8 @@ export function parseHostEvent(value: unknown): HostEvent | null {
       }
     case "bank":
       return parseBank(value)
+    case "prefix":
+      return parsePrefix(value)
     case "effects":
       return parseEffects(value)
     case "preview":
@@ -706,6 +720,21 @@ function parseMarks(value: unknown): OtoMark[] {
       mode: typeof item.mode === "string" ? item.mode : "",
     }]
   })
+}
+
+function parsePrefix(value: Record<string, unknown>): PrefixEvent | null {
+  if (!Array.isArray(value.rows))
+    return null
+  const rows = value.rows.flatMap((item) => {
+    if (!isRecord(item) || typeof item.note !== "string")
+      return []
+    return [{
+      note: item.note,
+      prefix: typeof item.prefix === "string" ? item.prefix : "",
+      suffix: typeof item.suffix === "string" ? item.suffix : "",
+    }]
+  })
+  return { type: "prefix", rows }
 }
 
 function parseBank(value: Record<string, unknown>): BankEvent | null {

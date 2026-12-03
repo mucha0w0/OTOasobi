@@ -208,11 +208,11 @@ static class VoicebankText
         return string.Join("\r\n", lines) + "\r\n";
     }
 
-    public static byte[] EncodeCharacter(CharacterFile file, string encoding)
-    {
-        var text = FormatCharacter(file);
-        return encoding == Utf8Name ? Utf8.GetBytes(text) : SjisWrite.GetBytes(text);
-    }
+    public static byte[] EncodeCharacter(CharacterFile file, string encoding) =>
+        EncodeText(FormatCharacter(file), encoding);
+
+    public static byte[] EncodeText(string text, string encoding) =>
+        encoding == Utf8Name ? Utf8.GetBytes(text) : SjisWrite.GetBytes(text);
 
     public static string ReadReadme(byte[] bytes)
     {

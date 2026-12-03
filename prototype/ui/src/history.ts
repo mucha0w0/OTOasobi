@@ -1,6 +1,6 @@
 import { sameName } from "./filePick"
 import { otoField } from "./otoFields"
-import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand } from "./protocol"
+import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand, PrefixEvent, PrefixRow } from "./protocol"
 import type { PhoneSpan } from "./spans"
 import type { ThemeChoice } from "./theme"
 
@@ -59,6 +59,7 @@ export type EditSnapshot = {
   spans: PhoneSpan[]
   effects: EffectsEvent | null
   bank: BankSnapshot | null
+  prefix: PrefixRow[]
   appearance: AppearanceSnapshot
   devices: { inputId: string; outputId: string }
   monitor: boolean
@@ -96,6 +97,7 @@ export function emptySnapshot(): EditSnapshot {
     spans: [],
     effects: null,
     bank: null,
+    prefix: [],
     appearance: { theme: "system", accent: null, scale: 1, lockPanels: false },
     devices: { inputId: "", outputId: "" },
     monitor: false,
@@ -230,6 +232,10 @@ export function absorbBank(snapshot: EditSnapshot, event: BankEvent): EditSnapsh
   return { ...snapshot, bank: bankFromEvent(event) }
 }
 
+export function absorbPrefix(snapshot: EditSnapshot, event: PrefixEvent): EditSnapshot {
+  return { ...snapshot, prefix: event.rows.map((row) => ({ ...row })) }
+}
+
 export function describeEdit(command: PageCommand, snapshot: EditSnapshot): PendingEdit | null {
   switch (command.type) {
     case "oto":
@@ -238,6 +244,8 @@ export function describeEdit(command: PageCommand, snapshot: EditSnapshot): Pend
       return describeEffects(command, snapshot)
     case "bank":
       return describeBank(command, snapshot)
+    case "prefix":
+      return describePrefix(command, snapshot)
     case "appearance":
       return describeAppearance(command, snapshot)
     case "setDevices":
@@ -261,6 +269,11 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
       return applyOto(snapshot, command)
     case "effects":
       return applyEffects(snapshot, command)
+    case "prefix":
+      return {
+        ...snapshot,
+        prefix: snapshot.prefix.map((row) => row.note === command.note ? { note: command.note, prefix: command.prefix, suffix: command.suffix } : row),
+      }
     case "bank":
       return {
         ...snapshot,
@@ -882,6 +895,13 @@ function bankCommand(bank: BankSnapshot): PageCommand {
     opacity: bank.opacity,
     height: bank.height,
   }
+}
+
+function describePrefix(command: Extract<PageCommand, { type: "prefix" }>, snapshot: EditSnapshot): PendingEdit | null {
+  const row = snapshot.prefix.find((item) => item.note === command.note)
+  if (!row || (row.prefix === command.prefix && row.suffix === command.suffix))
+    return null
+  return edit(`prefix.${command.note}`, true, [{ type: "prefix", note: row.note, prefix: row.prefix, suffix: row.suffix }], [command])
 }
 
 function describeBank(command: Extract<PageCommand, { type: "bank" }>, snapshot: EditSnapshot): PendingEdit | null {

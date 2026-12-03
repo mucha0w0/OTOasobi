@@ -44,6 +44,8 @@ sealed class ProbeSession : IDisposable
     int _prepareGen;
     volatile bool _preparing;
     string? _folder;
+    string? _project;
+    string _voice = "";
     string? _projectFile;
     string? _wavPath;
     string? _inputId;
@@ -321,6 +323,15 @@ sealed class ProbeSession : IDisposable
                 case "bank":
                     HandleBank(root);
                     break;
+                case "voice":
+                    if (Text(root, "op") == "create")
+                        CreateVoice(Text(root, "name"));
+                    else
+                        SelectVoice(Text(root, "name"));
+                    break;
+                case "prefix":
+                    HandlePrefix(root);
+                    break;
                 case "bankPick":
                     _ = PickBankAsync(Text(root, "which"));
                     break;
@@ -415,7 +426,7 @@ sealed class ProbeSession : IDisposable
         var text = Text(root, "text") ?? "";
         var encoding = Text(root, "encoding") ?? "";
         JsonElement? body = root.TryGetProperty("body", out var bodyValue) ? bodyValue.Clone() : null;
-        var project = _folder;
+        var project = _project ?? _folder;
         var catalog = _plugins;
         _ = Task.Run(async () =>
         {
@@ -485,6 +496,8 @@ sealed class ProbeSession : IDisposable
         if (file == null || _disposed)
             return;
         _folder = Path.GetDirectoryName(file.Path);
+        _project = _folder;
+        _voice = "";
         _wavPath = file.Path;
         RetirePreview();
         PostFiles();
@@ -495,6 +508,7 @@ sealed class ProbeSession : IDisposable
             _oto.Open(_folder);
             _rec.OpenFolder(_folder);
             OpenVoice(_folder);
+            PostPrefix();
             PostOto();
             PostPresetLists();
             PostRec();
@@ -543,12 +557,14 @@ sealed class ProbeSession : IDisposable
         _fileToken++;
         _fileGen++;
         _folder = null;
+        _project = null;
+        _voice = "";
         _projectFile = null;
         FolderState.Bind(null);
         _wavPath = null;
         _listedNames = [];
         RetirePreview();
-        Post(new { type = "files", folder = "", names = Array.Empty<string>(), file = _fileToken });
+        Post(new { type = "files", folder = "", voice = "", voices = Array.Empty<string>(), names = Array.Empty<string>(), file = _fileToken });
         Post(new { type = "guide", playing = false });
     }
 
@@ -706,15 +722,77 @@ sealed class ProbeSession : IDisposable
         var folder = Path.GetDirectoryName(projectFile);
         if (string.IsNullOrEmpty(folder) || !FolderState.IsProjectFile(projectFile))
             throw new IOException("プロジェクトを開けませんでした。");
+        if (!string.IsNullOrEmpty(_folder))
+            PrepareToLeaveVoice();
         FolderState.Bind(projectFile);
         _projectFile = Path.GetFullPath(projectFile);
-        if (!string.Equals(_folder, folder, StringComparison.OrdinalIgnoreCase))
+        _project = folder;
+        _folder = null;
+        _voice = "";
+        var voice = VoiceFolder.Remembered(folder);
+        if (!VoiceFolder.TryResolve(folder, voice, out _))
+            voice = "";
+        EnterVoice(voice, projectChanged: true);
+        RememberRecent(_projectFile);
+        PostRecent();
+    }
+
+    void SelectVoice(string? name)
+    {
+        if (string.IsNullOrEmpty(_project))
+        {
+            Post(new { type = "failed", message = "フォルダを開いてください。" });
+            return;
+        }
+
+        EnterVoice(name ?? "", projectChanged: false);
+    }
+
+    void CreateVoice(string? raw)
+    {
+        if (string.IsNullOrEmpty(_project))
+        {
+            Post(new { type = "failed", message = "フォルダを開いてください。" });
+            return;
+        }
+
+        var error = VoiceFolder.Create(_project, raw, out var name);
+        if (error != null)
+        {
+            Post(new { type = "failed", message = error });
+            return;
+        }
+
+        EnterVoice(name, projectChanged: false);
+    }
+
+    void EnterVoice(string voice, bool projectChanged)
+    {
+        if (string.IsNullOrEmpty(_project) || !VoiceFolder.TryResolve(_project, voice, out var full))
+        {
+            Post(new { type = "failed", message = "フォルダを開けませんでした。" });
+            return;
+        }
+
+        var same = string.Equals(_folder, full, StringComparison.OrdinalIgnoreCase) && string.Equals(_voice, voice, StringComparison.OrdinalIgnoreCase);
+        if (!projectChanged && same)
+        {
+            PostFiles();
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(_folder))
+            PrepareToLeaveVoice();
+        else
             _fileToken++;
-        _folder = folder;
+        _voice = string.IsNullOrEmpty(voice) ? "" : Path.GetFileName(full);
+        _folder = full;
+        if (!string.IsNullOrEmpty(_projectFile))
+            VoiceFolder.Remember(_project, _voice);
         List<string> names;
         try
         {
-            names = WavNames(folder);
+            names = WavNames(full);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -723,31 +801,50 @@ sealed class ProbeSession : IDisposable
         }
 
         _listedNames = names;
-        if (!string.IsNullOrEmpty(_wavPath))
+        _wavPath = null;
+        RetirePreview();
+        PostFiles();
+        _oto.Open(full);
+        _rec.OpenFolder(full);
+        if (projectChanged)
         {
-            var current = Path.GetFileName(_wavPath);
-            var still = names.Any(name => string.Equals(name, current, StringComparison.OrdinalIgnoreCase));
-            if (!still)
-            {
-                _wavPath = null;
-                RetirePreview();
-                _fileGen++;
-            }
+            OpenVoice(_project);
+            PostPresetLists();
+            PostPrefix();
         }
 
-        Post(new { type = "files", folder = _folder, names, file = _fileToken });
-        _oto.Open(folder);
-        _rec.OpenFolder(folder);
-        OpenVoice(folder);
+        _effects.SetFolder(full);
         PostOto();
-        PostPresetLists();
         PostRec();
         PostFrqCount();
+        PostEffects(wave: true);
         EnsureWorkSessionFile();
         BeginLoadCache();
         BeginPrepareFolder();
-        RememberRecent(_projectFile);
-        PostRecent();
+    }
+
+    void PrepareToLeaveVoice()
+    {
+        if (_recordSession || _recording || _counting)
+            StopRecord();
+        _player.Stop();
+        try
+        {
+            _analysis?.Cancel();
+        }
+        catch (IOException)
+        {
+        }
+
+        _analyzeGen++;
+        _cacheGen++;
+        _prepareGen++;
+        _preparing = false;
+        _oto.FlushSession();
+        _fileToken++;
+        _fileGen++;
+        _wavPath = null;
+        RetirePreview();
     }
 
     void RememberRecent(string? path)
@@ -964,7 +1061,7 @@ sealed class ProbeSession : IDisposable
         {
             var names = WavNames(_folder);
             _listedNames = names;
-            Post(new { type = "files", folder = _folder, names, file = _fileToken });
+            Post(FileListMessage(names));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -2563,6 +2660,54 @@ sealed class ProbeSession : IDisposable
     }
 
     void PostStatus(string message) => Post(new { type = "status", message });
+
+    object FileListMessage(IReadOnlyList<string> names)
+    {
+        var project = _project ?? _folder ?? "";
+        var voices = string.IsNullOrEmpty(project) ? Array.Empty<string>() : VoiceFolder.Names(project);
+        return new { type = "files", folder = project, voice = _voice, voices, names, file = _fileToken };
+    }
+
+    void PostPrefix()
+    {
+        if (string.IsNullOrEmpty(_project))
+            return;
+        try
+        {
+            var rows = PrefixMap.Read(_project);
+            Post(new
+            {
+                type = "prefix",
+                rows = rows.Select(row => new { note = row.Note, prefix = row.Prefix, suffix = row.Suffix }).ToArray(),
+            });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Post(new { type = "failed", message = ex.Message });
+        }
+    }
+
+    void HandlePrefix(JsonElement root)
+    {
+        if (string.IsNullOrEmpty(_project))
+        {
+            Post(new { type = "failed", message = "フォルダを開いてください。" });
+            return;
+        }
+
+        try
+        {
+            var error = PrefixMap.Write(_project, Text(root, "note"), Text(root, "prefix"), Text(root, "suffix"));
+            if (error != null)
+                Post(new { type = "failed", message = error });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Post(new { type = "failed", message = ex.Message });
+        }
+
+        PostPrefix();
+    }
 
     void OpenVoice(string folder)
     {

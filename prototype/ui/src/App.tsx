@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { BankPanel } from "./BankPanel"
+import { MapPanel } from "./MapPanel"
 import { Dock } from "./Dock"
 import { EffectsPanel } from "./EffectsPanel"
 import { aliasId, aliasPanelMode, aliasStepIndex, aliasWheelIndex, findAlias, markIndexForAlias, pendingAliasReady, selectedAliasIds, shownAliasId } from "./aliasList"
@@ -13,6 +14,7 @@ import { GraphBand, type BandHandle, type BandKind, type GraphModel, type LiveTu
 import {
   absorbBank,
   absorbEffects,
+  absorbPrefix,
   absorbOto,
   applySnapshot,
   clearsHistory,
@@ -37,7 +39,7 @@ import { MenuBar } from "./MenuBar"
 import { OtoTable } from "./OtoTable"
 import { AnalyzePanel, OtoIni, OtoSettings } from "./OtoPanels"
 import { PluginFrame, type PluginContext } from "./PluginFrame"
-import { iniMarksForFile, previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PreviewEvent, type RecListEvent } from "./protocol"
+import { iniMarksForFile, previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
 import { RecListPanel, RecScriptPanel } from "./RecPanels"
 import { LogBar, noticeTone, ToneRow, type NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
@@ -171,6 +173,7 @@ export function App() {
   const fileToken = useRef(0)
   const fileArmed = useRef("")
   const folderRef = useRef("")
+  const voiceRef = useRef("")
   const rangeRef = useRef<Range>({ t0: 0, t1: 0 })
   const marksRef = useRef<OtoMark[]>([])
   const spansRef = useRef<PhoneSpan[]>([])
@@ -223,6 +226,10 @@ export function App() {
   const [guideSession, setGuideSession] = useState(false)
   const [guidePlaying, setGuidePlaying] = useState(false)
   const [folder, setFolder] = useState("")
+  const [voice, setVoice] = useState("")
+  const [voices, setVoices] = useState<string[]>([])
+  const [voiceOpen, setVoiceOpen] = useState(false)
+  const [voiceName, setVoiceName] = useState("")
   const [names, setNames] = useState<string[]>([])
   const [fileName, setFileName] = useState("")
   const pickRef = useRef<FilePick>(emptyFilePick)
@@ -255,6 +262,7 @@ export function App() {
   const [recFilter, setRecFilter] = useState<"all" | "todo" | "done" | "extra">("all")
   const [overwriteWav, setOverwriteWav] = useState<string | null>(null)
   const [bank, setBank] = useState<BankEvent | null>(null)
+  const [prefixMap, setPrefixMap] = useState<PrefixEvent | null>(null)
   const [effects, setEffects] = useState<EffectsEvent | null>(null)
   const [noiseWave, setNoiseWave] = useState<NoiseWaveEvent | null>(null)
   const [guideFile, setGuideFile] = useState<GuideFileState>({ manual: true, path: "", label: "", recent: [] })
@@ -321,6 +329,7 @@ export function App() {
   otoRef.current = oto
   fileNameRef.current = fileName
   folderRef.current = folder
+  voiceRef.current = voice
   namesRef.current = names
   layoutRef.current = layout
   recListRef.current = recList
@@ -843,8 +852,10 @@ export function App() {
         const keep = missingRef.current || event.names.some((name) => sameName(name, fileNameRef.current))
         setCreateOpen(false)
         setCreating(false)
-        const folderChanged = event.folder !== folderRef.current
-        if (folderChanged) {
+        const projectChanged = event.folder !== folderRef.current
+        const scopeChanged = projectChanged || event.voice !== voiceRef.current
+        if (scopeChanged) {
+          setVoiceOpen(false)
           pictureCache.current.clear()
           otoGenRef.current = -1
           otoRowGenRef.current = -1
@@ -856,15 +867,19 @@ export function App() {
           recPick.current = false
           setCanUndo(false)
           setCanRedo(false)
+          const previous = snapRef.current ?? emptySnapshot()
           snapRef.current = {
-            ...(snapRef.current ?? emptySnapshot()),
+            ...previous,
             oto: null,
             marks: [],
             spans: [],
-            bank: null,
+            bank: projectChanged ? null : previous.bank,
+            prefix: projectChanged ? [] : previous.prefix,
             guide: { manual: true, path: "" },
             recListPath: "",
           }
+          if (projectChanged)
+            setPrefixMap(null)
           if (otoRef.current) {
             const cleared = { ...otoRef.current, rows: [], marks: [], spans: [] }
             otoRef.current = cleared
@@ -872,9 +887,12 @@ export function App() {
           }
         }
         setFolder(event.folder)
+        setVoice(event.voice)
+        setVoices(event.voices)
+        voiceRef.current = event.voice
         setNames(event.names)
         namesRef.current = event.names
-        if (folderChanged)
+        if (scopeChanged)
           commitPick(keep ? { selected: [fileNameRef.current], active: fileNameRef.current, anchor: fileNameRef.current } : emptyFilePick)
         else if (!keep)
           commitPick(emptyFilePick)
@@ -884,10 +902,10 @@ export function App() {
         if (wheeling.current)
           restoreWheelHold()
         stepTarget.current = null
-        if (folderChanged)
+        if (scopeChanged)
           aliasStepTarget.current = null
         fileListRef.current?.release()
-        if (folderChanged || aliasStepTarget.current == null)
+        if (scopeChanged || aliasStepTarget.current == null)
           aliasListRef.current?.release()
         if (!keep) {
           fileNameRef.current = ""
@@ -907,8 +925,8 @@ export function App() {
         if (!event.folder)
           autoSelect.current = null
         else if (pickRef.current.selected.length === 0)
-          fillEmptyPick(folderChanged)
-        else if (folderChanged) {
+          fillEmptyPick(scopeChanged)
+        else if (scopeChanged) {
           const kept = event.names.find((name) => sameName(name, fileNameRef.current))
           if (kept)
             chooseFile(kept)
@@ -1208,6 +1226,10 @@ export function App() {
       case "bank":
         snapRef.current = absorbBank(snapRef.current ?? emptySnapshot(), event)
         setBank(event)
+        break
+      case "prefix":
+        snapRef.current = absorbPrefix(snapRef.current ?? emptySnapshot(), event)
+        setPrefixMap(event)
         break
       case "effects":
         snapRef.current = absorbEffects(snapRef.current ?? emptySnapshot(), event)
@@ -1529,6 +1551,8 @@ export function App() {
       setEffects(snap.effects)
     if (commands.some((command) => command.type === "bank") && snap.bank)
       setBank((current) => current ? { ...current, ...snap.bank, type: "bank" } : current)
+    if (commands.some((command) => command.type === "prefix"))
+      setPrefixMap({ type: "prefix", rows: snap.prefix })
     if (commands.some((command) => command.type === "appearance")) {
       const next = snap.appearance
       setTheme(next.theme)
@@ -1679,9 +1703,16 @@ export function App() {
                   <FileList
                     ref={fileListRef}
                     folder={folder}
+                    voice={voice}
+                    voices={voices}
                     names={names}
                     selected={pick.selected}
                     current={pick.active}
+                    onVoice={(name) => sendRef.current({ type: "voice", name })}
+                    onAddVoice={() => {
+                      setVoiceName("")
+                      setVoiceOpen(true)
+                    }}
                     onSelect={clickFile}
                     onSelectAll={selectAllFiles}
                   />
@@ -1845,6 +1876,8 @@ export function App() {
                 return <EffectsPanel effects={effects} wave={noiseWave} appearance={appearance} busy={Boolean(oto?.busy)} send={(command) => sendRef.current(command)} />
               if (id === "bank")
                 return <BankPanel bank={bank} send={(command) => sendRef.current(command)} />
+              if (id === "map")
+                return <MapPanel map={prefixMap} send={(command) => sendRef.current(command)} />
               if (id === "analyze")
                 return (
                   <AnalyzePanel
@@ -1940,6 +1973,34 @@ export function App() {
         </main>
       )}
       <LogBar message={notice?.message ?? status} tone={notice?.tone ?? "info"} />
+      {voiceOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+          <form
+            className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4 text-left"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const name = voiceName.trim()
+              if (name.length === 0)
+                return
+              setVoiceOpen(false)
+              sendRef.current({ type: "voice", op: "create", name })
+            }}
+          >
+            <h2 className="text-base font-semibold">フォルダ</h2>
+            <label className="mt-3 block text-sm" htmlFor="voice-name">名前</label>
+            <input
+              id="voice-name"
+              className="field mt-1 w-full"
+              value={voiceName}
+              onChange={(event) => setVoiceName(event.target.value)}
+            />
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="ghost-button flex-1" onClick={() => setVoiceOpen(false)}>キャンセル</button>
+              <button type="submit" className="accent-button flex-1">追加</button>
+            </div>
+          </form>
+        </div>
+      )}
       {createOpen && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
           <form

@@ -36,6 +36,8 @@ describe("初期配置", () => {
     expect(contains(root, "analyze")).toBe(false)
     expect(contains(root, "aliasList")).toBe(false)
     expect(paneTitles.aliasList).toBe("エイリアスリスト")
+    expect(paneTitles.map).toBe("mapエディター")
+    expect(contains(root, "map")).toBe(false)
   })
 
   it("隠すと残り、足すと既存の葉を割る", () => {

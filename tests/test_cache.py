@@ -38,6 +38,18 @@ class CacheMergeTest(unittest.TestCase):
             names = [item["name"] for item in raw["cache"]["files"]]
             self.assertEqual(names, ["あ.wav", "い.wav"])
 
+    def test_pitch_folder_cache_stays_apart_from_the_root(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            child = root / "G3"
+            child.mkdir()
+            project = root / "v.otoasobi"
+            save_cache(root, [_file("あ.wav", 0.0, 1.0)], str(project))
+            save_cache(child, [_file("あ.wav", 0.2, 0.8)], str(project))
+            raw = json.loads(project.read_text(encoding="utf-8"))
+            self.assertAlmostEqual(raw["cache"]["files"][0]["spans"][0]["start"], 0.0)
+            self.assertAlmostEqual(raw["voices"]["G3"]["cache"]["files"][0]["spans"][0]["start"], 0.2)
+
     def test_wav_without_cache_is_not_a_notice(self) -> None:
         from otoasobi.cache import read_cache
 

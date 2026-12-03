@@ -89,6 +89,32 @@ def _cache_payload(data: object) -> dict | None:
     return None
 
 
+def _voice_name(folder: Path, project: str | None) -> str | None:
+    """音階フォルダならその名前。音源フォルダ自身と、プロジェクトが無いときは None。"""
+    if not project:
+        return None
+    root = Path(project).resolve().parent
+    current = Path(folder).resolve()
+    if current == root:
+        return None
+    if current.parent == root and current.name.casefold() != "original":
+        return current.name
+    return None
+
+
+def _stored_cache(data: dict, voice: str | None) -> object | None:
+    if voice:
+        voices = data.get("voices")
+        if isinstance(voices, dict):
+            bucket = voices.get(voice)
+            if isinstance(bucket, dict) and "cache" in bucket:
+                return bucket.get("cache")
+        return None
+    if "cache" in data:
+        return data.get("cache")
+    return None
+
+
 def _cache_files_on_disk(folder: Path, project: str | None = None) -> list[AnalyzedFile]:
     path = _project_path(folder, project)
     data: object | None = None
@@ -97,7 +123,14 @@ def _cache_files_on_disk(folder: Path, project: str | None = None) -> list[Analy
             data = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, json.JSONDecodeError):
             data = None
-    payload = _cache_payload(data) if data is not None else None
+    voice = _voice_name(folder, project)
+    if isinstance(data, dict) and voice is None:
+        payload = _cache_payload(data)
+    elif isinstance(data, dict):
+        stored = _stored_cache(data, voice)
+        payload = stored if isinstance(stored, dict) else None
+    else:
+        payload = None
     if payload is None:
         legacy = _legacy_cache_path(folder)
         if legacy is None:
@@ -156,8 +189,21 @@ def save_cache(folder: str | Path, files: list[AnalyzedFile], project: str | Non
         "files": [file_to_mapping(item) for item in files],
     }
 
+    voice = _voice_name(folder, project)
+
     def change(document: dict) -> None:
-        document["cache"] = cache
+        if not voice:
+            document["cache"] = cache
+            return
+        voices = document.get("voices")
+        if not isinstance(voices, dict):
+            voices = {}
+            document["voices"] = voices
+        bucket = voices.get(voice)
+        if not isinstance(bucket, dict):
+            bucket = {}
+            voices[voice] = bucket
+        bucket["cache"] = cache
 
     _update_document(folder, change, project)
     for name in LEGACY_CACHE_NAMES:
@@ -170,6 +216,7 @@ def read_cache(folder: str | Path, project: str | None = None) -> CacheLoad | No
     folder = Path(folder)
     path = _project_path(folder, project)
     legacy = _legacy_cache_path(folder)
+    voice = _voice_name(folder, project)
     if path.is_file():
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -177,11 +224,11 @@ def read_cache(folder: str | Path, project: str | None = None) -> CacheLoad | No
             raise RuntimeError(
                 f"保存データ（{_FILE_LABEL}）を読めませんでした。削除してから、もう一度開いてください。"
             ) from exc
-        if isinstance(data, dict) and "cache" not in data:
+        payload = _stored_cache(data, voice) if isinstance(data, dict) else None
+        if payload is None:
             if legacy is not None:
                 return _read_cache_body(folder, json.loads(legacy.read_text(encoding="utf-8")))
             return None
-        payload = data.get("cache") if isinstance(data, dict) else None
     elif legacy is not None:
         try:
             payload = json.loads(legacy.read_text(encoding="utf-8"))
