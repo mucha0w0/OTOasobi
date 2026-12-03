@@ -2,7 +2,7 @@ using System.Text.Json.Serialization;
 
 namespace Otoasobi;
 
-// 設定スライダーの値。初期値は常にあり、それ以外は LocalAppData に残す。
+// 設定スライダーの値。初めは初期値があり、名前の変更と削除は LocalAppData に残す。
 sealed class OtoPreset : INamedPreset
 {
     public const string BuiltInName = "初期値";
@@ -29,16 +29,24 @@ static class OtoPresetStore
         JsonFiles.ReadList<OtoPreset>(FilePath, Normalize);
 
     public static List<NamedCatalog.Item> Catalog() =>
-        NamedCatalog.Arrange(NamedCatalog.ReadOrder(OrderPath), Load().Select(preset => preset.Name), BuiltInNames);
+        NamedCatalog.Arrange(NamedCatalog.ReadOrder(OrderPath), Load().Select(preset => preset.Name), BuiltInNames, keepFactory: false);
 
     public static string? Commit(Func<List<OtoPreset>, List<string>, string?> edit) =>
-        NamedCatalog.Commit(() => Load().ToList(), preset => preset.Name, Save, OrderPath, BuiltInNames, edit);
+        NamedCatalog.Commit(() => Load().ToList(), preset => preset.Name, Save, OrderPath, BuiltInNames, edit, keepFactory: false);
+
+    public static OtoPreset Factory() => new()
+    {
+        Name = OtoPreset.BuiltInName,
+        Offset = 0,
+        Consonant = 0.2,
+        Blank = 0,
+    };
 
     public static List<OtoPreset> Normalize(IEnumerable<OtoPreset>? list) =>
         NamedList.Collect(
             list,
             preset => preset.Name,
-            name => name == OtoPreset.BuiltInName,
+            null,
             (preset, name) =>
             {
                 preset.Name = name;

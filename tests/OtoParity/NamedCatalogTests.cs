@@ -36,6 +36,19 @@ public class NamedCatalogTests
         Assert.Equal(["まろやか"], NamedCatalog.InOrder(stored, order, item => item.Name).Select(item => item.Name));
     }
 
+    [Fact]
+    public void SavedOrderDropsAFactoryNameThatWasRemoved()
+    {
+        var listed = NamedCatalog.Arrange(["やわらか"], ["やわらか"], ["初期値"], keepFactory: false);
+        Assert.Equal(["やわらか"], listed.Select(item => item.Name));
+
+        var order = new List<string> { "初期値", "やわらか" };
+        var stored = new List<NamedValue> { new("やわらか", 1) };
+        Assert.Null(NamedCatalog.TryDelete(stored, order, item => item.Name, _ => false, "初期値"));
+        Assert.Equal(["やわらか"], order);
+        Assert.Single(stored);
+    }
+
     sealed class NamedValue(string name, int value)
     {
         public string Name { get; set; } = name;

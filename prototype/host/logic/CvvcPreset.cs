@@ -32,16 +32,25 @@ static class CvvcPresetStore
         JsonFiles.ReadList<CvvcPreset>(FilePath, Normalize);
 
     public static List<NamedCatalog.Item> Catalog() =>
-        NamedCatalog.Arrange(NamedCatalog.ReadOrder(OrderPath), Load().Select(preset => preset.Name), BuiltInNames);
+        NamedCatalog.Arrange(NamedCatalog.ReadOrder(OrderPath), Load().Select(preset => preset.Name), BuiltInNames, keepFactory: false);
 
     public static string? Commit(Func<List<CvvcPreset>, List<string>, string?> edit) =>
-        NamedCatalog.Commit(() => Load().ToList(), preset => preset.Name, Save, OrderPath, BuiltInNames, edit);
+        NamedCatalog.Commit(() => Load().ToList(), preset => preset.Name, Save, OrderPath, BuiltInNames, edit, keepFactory: false);
+
+    public static CvvcPreset Factory() => new()
+    {
+        Name = CvvcPreset.BuiltInName,
+        Consonant = 0.2,
+        Blank = 0,
+        VcOffset = 0,
+        VcOverlap = 50,
+    };
 
     public static List<CvvcPreset> Normalize(IEnumerable<CvvcPreset>? list) =>
         NamedList.Collect(
             list,
             preset => preset.Name,
-            name => name == CvvcPreset.BuiltInName,
+            null,
             (preset, name) =>
             {
                 preset.Name = name;

@@ -2977,20 +2977,31 @@ sealed class ProbeSession : IDisposable
 
     static string? EditEffectPresets(string? op, string? name, string? to) => op switch
     {
-        "rename" => EffectRackPresetStore.Commit((stored, order) => NamedCatalog.TryRename(
-            stored,
-            order,
-            preset => preset.Name,
-            (preset, next) => preset.Name = next,
-            EffectRackPresetStore.IsListedBuiltIn,
-            name,
-            to,
-            EffectRackPreset.IsReservedName)),
+        "rename" => EffectRackPresetStore.Commit((stored, order) =>
+        {
+            var from = (name ?? "").Trim();
+            if (stored.All(preset => preset.Name != from))
+            {
+                var factory = EffectRackPreset.BuiltIns.FirstOrDefault(preset => preset.Name == from);
+                if (factory != null && order.Contains(from))
+                    stored.Add(factory.CloneAsUser(from));
+            }
+
+            return NamedCatalog.TryRename(
+                stored,
+                order,
+                preset => preset.Name,
+                (preset, next) => preset.Name = next,
+                _ => false,
+                name,
+                to,
+                EffectRackPreset.IsReservedName);
+        }),
         "delete" => EffectRackPresetStore.Commit((stored, order) => NamedCatalog.TryDelete(
             stored,
             order,
             preset => preset.Name,
-            EffectRackPresetStore.IsListedBuiltIn,
+            _ => false,
             name)),
         "move" => EffectRackPresetStore.Commit((stored, order) => NamedCatalog.TryMove(order, name, to == "up" ? -1 : 1)),
         _ => "プリセットがありません。",

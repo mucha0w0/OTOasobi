@@ -22,7 +22,7 @@ sealed class EffectRackPreset : INamedPreset
     ];
 
     public static bool IsReservedName(string name) =>
-        name == CustomName || BuiltIns.Any(preset => preset.Name == name);
+        name == CustomName;
 
     public bool Matches(IReadOnlyList<StoredEffect> snapshot) =>
         StoredEffectSequence.Matches(Effects, snapshot);
@@ -204,13 +204,10 @@ static class EffectRackPresetStore
         JsonFiles.ReadList<EffectRackPreset>(FilePath, Normalize);
 
     public static List<NamedCatalog.Item> Catalog() =>
-        NamedCatalog.Arrange(NamedCatalog.ReadOrder(OrderPath), Load().Select(preset => preset.Name), BuiltInNames());
+        NamedCatalog.Arrange(NamedCatalog.ReadOrder(OrderPath), Load().Select(preset => preset.Name), BuiltInNames(), keepFactory: false);
 
     public static string? Commit(Func<List<EffectRackPreset>, List<string>, string?> edit) =>
-        NamedCatalog.Commit(() => Load().ToList(), preset => preset.Name, Save, OrderPath, BuiltInNames(), edit);
-
-    public static bool IsListedBuiltIn(string name) =>
-        EffectRackPreset.BuiltIns.Any(preset => preset.Name == name);
+        NamedCatalog.Commit(() => Load().ToList(), preset => preset.Name, Save, OrderPath, BuiltInNames(), edit, keepFactory: false);
 
     static string[] BuiltInNames() => EffectRackPreset.BuiltIns.Select(preset => preset.Name).ToArray();
 
@@ -218,7 +215,7 @@ static class EffectRackPresetStore
         NamedList.Collect(
             list,
             preset => preset.Name,
-            EffectRackPreset.IsReservedName,
+            name => name == EffectRackPreset.CustomName,
             (preset, name) =>
             {
                 preset.Name = name;

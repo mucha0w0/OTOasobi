@@ -242,7 +242,7 @@ sealed class ProbeOto
         {
             if (which == "cvvc")
                 return SaveCvvc(raw);
-            var error = PresetUi.ReservedNameError(raw ?? "", name => name == OtoPreset.BuiltInName, "初期値という名前は使えません。");
+            var error = PresetUi.BasicNameError(raw ?? "");
             if (error != null)
                 return error;
             var name = (raw ?? "").Trim();
@@ -382,8 +382,8 @@ sealed class ProbeOto
             aliasMonoLocked = _aliasRenzoku || _aliasCvvc,
             aliasRenzoku = _aliasRenzoku,
             aliasCvvc = _aliasCvvc,
-            presets = NamedCatalog.Arrange(_otoOrder, _presets.Select(preset => preset.Name), [OtoPreset.BuiltInName]).Select(preset => preset.Name).ToArray(),
-            cvvcPresets = NamedCatalog.Arrange(_cvvcOrder, _cvvcPresets.Select(preset => preset.Name), [CvvcPreset.BuiltInName]).Select(preset => preset.Name).ToArray(),
+            presets = NamedCatalog.Arrange(_otoOrder, _presets.Select(preset => preset.Name), [OtoPreset.BuiltInName], keepFactory: false).Select(preset => preset.Name).ToArray(),
+            cvvcPresets = NamedCatalog.Arrange(_cvvcOrder, _cvvcPresets.Select(preset => preset.Name), [CvvcPreset.BuiltInName], keepFactory: false).Select(preset => preset.Name).ToArray(),
             saves = Saves(),
             standalonePreset = _preset,
             standaloneDirty = MonoDirty(),
@@ -659,19 +659,35 @@ sealed class ProbeOto
 
     static string? EditOtoPresets(string? op, string? name, string? to) => op switch
     {
-        "rename" => OtoPresetStore.Commit((stored, order) => NamedCatalog.TryRename(stored, order, preset => preset.Name, (preset, next) => preset.Name = next, builtIn => builtIn == OtoPreset.BuiltInName, name, to)),
-        "delete" => OtoPresetStore.Commit((stored, order) => NamedCatalog.TryDelete(stored, order, preset => preset.Name, builtIn => builtIn == OtoPreset.BuiltInName, name)),
+        "rename" => OtoPresetStore.Commit((stored, order) =>
+        {
+            KeepFactory(stored, order, name, OtoPreset.BuiltInName, OtoPresetStore.Factory);
+            return NamedCatalog.TryRename(stored, order, preset => preset.Name, (preset, next) => preset.Name = next, _ => false, name, to);
+        }),
+        "delete" => OtoPresetStore.Commit((stored, order) => NamedCatalog.TryDelete(stored, order, preset => preset.Name, _ => false, name)),
         "move" => OtoPresetStore.Commit((stored, order) => NamedCatalog.TryMove(order, name, to == "up" ? -1 : 1)),
         _ => "プリセットがありません。",
     };
 
     static string? EditCvvcPresets(string? op, string? name, string? to) => op switch
     {
-        "rename" => CvvcPresetStore.Commit((stored, order) => NamedCatalog.TryRename(stored, order, preset => preset.Name, (preset, next) => preset.Name = next, builtIn => builtIn == CvvcPreset.BuiltInName, name, to)),
-        "delete" => CvvcPresetStore.Commit((stored, order) => NamedCatalog.TryDelete(stored, order, preset => preset.Name, builtIn => builtIn == CvvcPreset.BuiltInName, name)),
+        "rename" => CvvcPresetStore.Commit((stored, order) =>
+        {
+            KeepFactory(stored, order, name, CvvcPreset.BuiltInName, CvvcPresetStore.Factory);
+            return NamedCatalog.TryRename(stored, order, preset => preset.Name, (preset, next) => preset.Name = next, _ => false, name, to);
+        }),
+        "delete" => CvvcPresetStore.Commit((stored, order) => NamedCatalog.TryDelete(stored, order, preset => preset.Name, _ => false, name)),
         "move" => CvvcPresetStore.Commit((stored, order) => NamedCatalog.TryMove(order, name, to == "up" ? -1 : 1)),
         _ => "プリセットがありません。",
     };
+
+    static void KeepFactory<T>(List<T> stored, IReadOnlyList<string> order, string? raw, string factoryName, Func<T> create) where T : INamedPreset
+    {
+        var name = (raw ?? "").Trim();
+        if (name != factoryName || stored.Any(preset => preset.Name == name) || !order.Contains(name))
+            return;
+        stored.Add(create());
+    }
 
     void RetargetPreset(string? which, string? op, string? name, string? to)
     {
@@ -700,16 +716,17 @@ sealed class ProbeOto
         if (which == "cvvc")
         {
             if (_cvvcName == from)
-                _cvvcName = CvvcPreset.BuiltInName;
+                _cvvcName = CvvcPresetStore.Catalog().Select(preset => preset.Name).FirstOrDefault() ?? "";
             return;
         }
 
+        var fallback = OtoPresetStore.Catalog().Select(preset => preset.Name).FirstOrDefault() ?? "";
         if (_preset == from)
-            _preset = OtoPreset.BuiltInName;
+            _preset = fallback;
         if (_rest == from)
-            _rest = OtoPreset.BuiltInName;
+            _rest = fallback;
         if (_lead == from)
-            _lead = OtoPreset.BuiltInName;
+            _lead = fallback;
     }
 
     void Apply(OtoSaveFile file)
@@ -1013,7 +1030,7 @@ sealed class ProbeOto
 
     string? SaveCvvc(string? raw)
     {
-        var error = PresetUi.ReservedNameError(raw ?? "", name => name == CvvcPreset.BuiltInName, "初期値という名前は使えません。");
+        var error = PresetUi.BasicNameError(raw ?? "");
         if (error != null)
             return error;
         var name = (raw ?? "").Trim();
@@ -1085,16 +1102,22 @@ sealed class ProbeOto
 
     OtoPreset FindOto(string? name)
     {
+        var found = _presets.FirstOrDefault(preset => preset.Name == name);
+        if (found != null)
+            return found;
         if (string.IsNullOrEmpty(name) || name == OtoPreset.BuiltInName)
             return BuiltInOto();
-        return _presets.FirstOrDefault(preset => preset.Name == name) ?? BuiltInOto();
+        return BuiltInOto();
     }
 
     CvvcPreset FindCvvc(string? name)
     {
+        var found = _cvvcPresets.FirstOrDefault(preset => preset.Name == name);
+        if (found != null)
+            return found;
         if (string.IsNullOrEmpty(name) || name == CvvcPreset.BuiltInName)
             return BuiltInCvvc();
-        return _cvvcPresets.FirstOrDefault(preset => preset.Name == name) ?? BuiltInCvvc();
+        return BuiltInCvvc();
     }
 
     static OtoPreset BuiltInOto() => new()

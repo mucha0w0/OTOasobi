@@ -54,8 +54,8 @@ sealed class ProbeEffects
 
     public void ApplyPreset(string? name)
     {
-        var preset = EffectRackPreset.BuiltIns.FirstOrDefault(item => item.Name == name)
-            ?? EffectRackPresetStore.Load().FirstOrDefault(item => item.Name == name);
+        var preset = EffectRackPresetStore.Load().FirstOrDefault(item => item.Name == name)
+            ?? EffectRackPreset.BuiltIns.FirstOrDefault(item => item.Name == name);
         if (preset == null)
             return;
         ApplyList(preset.Effects);
@@ -451,8 +451,8 @@ sealed class ProbeEffects
             new() { Kind = CompressorEffect.KindId, Enabled = _compressor.Enabled, Ratio = _compressor.Ratio, Reduction = _compressor.ReductionDb },
             new() { Kind = NormalizeEffect.KindId, Enabled = _normalize.Enabled, Target = _normalize.TargetDb },
         };
-        var match = EffectRackPreset.BuiltIns.FirstOrDefault(preset => SameOrder(preset.Effects, snapshot))
-            ?? EffectRackPresetStore.Load().FirstOrDefault(preset => SameOrder(preset.Effects, snapshot));
+        var match = EffectRackPresetStore.Load().FirstOrDefault(preset => SameOrder(preset.Effects, snapshot))
+            ?? EffectRackPreset.BuiltIns.FirstOrDefault(preset => SameOrder(preset.Effects, snapshot));
         return match?.Name ?? EffectRackPreset.CustomName;
     }
 

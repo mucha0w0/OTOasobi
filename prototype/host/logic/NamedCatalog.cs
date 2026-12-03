@@ -7,14 +7,18 @@ static class NamedCatalog
 {
     public readonly record struct Item(string Name, bool BuiltIn);
 
-    public static List<Item> Arrange(IEnumerable<string>? order, IEnumerable<string> storedNames, IReadOnlyList<string> builtIns)
+    public static List<Item> Arrange(IEnumerable<string>? order, IEnumerable<string> storedNames, IReadOnlyList<string> builtIns) =>
+        Arrange(order, storedNames, builtIns, keepFactory: true);
+
+    // keepFactory が偽で並びが保存されているときは、並びから外した製品名を戻さない。
+    public static List<Item> Arrange(IEnumerable<string>? order, IEnumerable<string> storedNames, IReadOnlyList<string> builtIns, bool keepFactory)
     {
         var builtIn = new HashSet<string>(builtIns);
         var stored = new List<string>();
         var known = new HashSet<string>();
         foreach (var name in storedNames)
         {
-            if (string.IsNullOrEmpty(name) || builtIn.Contains(name) || !known.Add(name))
+            if (string.IsNullOrEmpty(name) || !known.Add(name))
                 continue;
             stored.Add(name);
         }
@@ -29,16 +33,19 @@ static class NamedCatalog
                 if (name.Length == 0 || name.Length > NamedList.MaxNameLength || name.Any(char.IsControl) || !seen.Add(name))
                     continue;
                 if (builtIn.Contains(name))
-                    result.Add(new Item(name, true));
+                    result.Add(new Item(name, !known.Contains(name)));
                 else if (known.Contains(name))
                     result.Add(new Item(name, false));
             }
         }
 
-        foreach (var name in builtIns)
+        if (keepFactory || order == null)
         {
-            if (seen.Add(name))
-                result.Add(new Item(name, true));
+            foreach (var name in builtIns)
+            {
+                if (seen.Add(name))
+                    result.Add(new Item(name, true));
+            }
         }
 
         foreach (var name in stored)
@@ -94,9 +101,10 @@ static class NamedCatalog
         if (isBuiltIn(name))
             return "そのプリセットは削除できません。";
         var index = stored.FindIndex(item => read(item) == name);
-        if (index < 0)
+        if (index < 0 && !order.Contains(name))
             return "プリセットがありません。";
-        stored.RemoveAt(index);
+        if (index >= 0)
+            stored.RemoveAt(index);
         order.Remove(name);
         return null;
     }
@@ -150,10 +158,11 @@ static class NamedCatalog
         Action<IEnumerable<T>> save,
         string orderPath,
         IReadOnlyList<string> builtIns,
-        Func<List<T>, List<string>, string?> edit)
+        Func<List<T>, List<string>, string?> edit,
+        bool keepFactory = true)
     {
         var stored = load();
-        var order = Arrange(ReadOrder(orderPath), stored.Select(read), builtIns).Select(item => item.Name).ToList();
+        var order = Arrange(ReadOrder(orderPath), stored.Select(read), builtIns, keepFactory).Select(item => item.Name).ToList();
         var error = edit(stored, order);
         if (error != null)
             return error;
