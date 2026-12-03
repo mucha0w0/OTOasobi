@@ -201,7 +201,11 @@ sealed class ProbeSession : IDisposable
         _drop?.Dispose();
         _timer.Stop();
         if (_recording)
-            WriteTake();
+        {
+            var pending = DetachTake();
+            if (pending != null)
+                StoreTake(pending);
+        }
         _pluginsRuntime.Dispose();
         _capture.Dispose();
         _player.Dispose();
@@ -1643,7 +1647,7 @@ sealed class ProbeSession : IDisposable
         _recordSession = true;
         Post(new { type = "recordSession", on = true });
         _player.Volume = Volume(root);
-        var played = await _player.PlayAsync(plan.Wav, loop: advance);
+        var played = await _player.PlayAsync(plan.Wav, loop: false);
         if (_disposed || schedule != _recordScheduleGen)
             return;
         if (!played)
@@ -1657,17 +1661,35 @@ sealed class ProbeSession : IDisposable
         try
         {
             var cursor = RecGuideCursor.Begin;
-            async Task<bool> AdvanceLapAsync()
+            var filter = Text(root, "filter");
+            async Task<bool> FinishLapAsync(bool replay)
             {
-                if (!CommitTake())
+                var pending = DetachTake();
+                PostCapture();
+                if (pending == null)
                     return false;
                 if (!advance)
+                {
+                    StoreTake(pending);
                     return false;
-                var next = _rec.NextSing(_recordStem, Text(root, "filter"));
+                }
+
+                var next = _rec.NextSing(_recordStem, filter);
                 if (string.IsNullOrEmpty(next))
+                {
+                    StoreTake(pending);
                     return false;
+                }
+
+                if (replay && !await ContinueGuideAsync(plan.Wav))
+                {
+                    StoreTake(pending);
+                    return false;
+                }
+
                 _recordStem = next;
                 Post(new { type = "recordCue", sing = next });
+                StoreTake(pending);
                 return true;
             }
 
@@ -1678,12 +1700,16 @@ sealed class ProbeSession : IDisposable
                     return;
                 var tick = RecGuideLap.Tick(cursor, position, plan.DurationSeconds, startAfter, endBefore, advance);
                 cursor = tick.Cursor;
-                if (tick.Finish && !await AdvanceLapAsync())
+                if (tick.Finish)
+                {
+                    if (!await FinishLapAsync(tick.Replay))
+                        return;
+                }
+                else if (tick.End)
                     return;
-                if (tick.End)
+                else if (tick.Replay && !await ContinueGuideAsync(plan.Wav))
                     return;
-                if (tick.Replay)
-                    await ReplayGuideAsync(plan.Wav, loop: true);
+
                 if (tick.Start)
                 {
                     if (!_capture.Running)
@@ -1697,7 +1723,7 @@ sealed class ProbeSession : IDisposable
                     }
                 }
 
-                await Task.Delay(20);
+                await Task.Delay(30);
             }
         }
         finally
@@ -1707,20 +1733,29 @@ sealed class ProbeSession : IDisposable
         }
     }
 
-    async Task ReplayGuideAsync(byte[] wav, bool loop)
+    async Task<bool> ContinueGuideAsync(byte[] wav)
     {
+        if (await RewindGuideAsync())
+            return true;
         var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!_queue.TryEnqueue(() => _ = ReplayGuideOnQueueAsync(wav, loop, done)))
+        if (!_queue.TryEnqueue(() => _ = PlayGuideAgainAsync(wav, done)))
             done.TrySetResult(false);
-        await done.Task;
+        return await done.Task;
     }
 
-    async Task ReplayGuideOnQueueAsync(byte[] wav, bool loop, TaskCompletionSource<bool> done)
+    async Task<bool> RewindGuideAsync()
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_queue.TryEnqueue(() => done.TrySetResult(_player.Rewind())))
+            done.TrySetResult(false);
+        return await done.Task;
+    }
+
+    async Task PlayGuideAgainAsync(byte[] wav, TaskCompletionSource<bool> done)
     {
         try
         {
-            var played = await _player.PlayAsync(wav, loop);
-            done.TrySetResult(played);
+            done.TrySetResult(await _player.PlayAsync(wav, loop: false));
         }
         catch (Exception)
         {
@@ -1749,14 +1784,79 @@ sealed class ProbeSession : IDisposable
 
     bool CommitTake()
     {
-        var saved = WriteTake();
+        var pending = DetachTake();
         PostCapture();
-        if (saved == null)
+        if (pending == null)
             return false;
-        PostFiles();
-        PostRec();
-        Post(saved);
-        return true;
+        return StoreTake(pending);
+    }
+
+    sealed record PendingTake(float[] Mono, int InputRate, double Elapsed, string Path);
+
+    PendingTake? DetachTake()
+    {
+        double elapsed;
+        lock (_takeGate)
+        {
+            if (!_recording)
+                return null;
+            elapsed = Math.Max(0, (DateTime.UtcNow - _recordStarted).TotalSeconds);
+            _recording = false;
+        }
+
+        var (samples, channels, rate) = _capture.EndTake();
+        var mono = RecTone.ToMono44100(samples, channels, rate);
+        if (mono.Length == 0)
+        {
+            Post(new { type = "failed", message = "音が入りませんでした。" });
+            return null;
+        }
+
+        if (string.IsNullOrEmpty(_folder))
+        {
+            Post(new { type = "failed", message = "フォルダを開いてください。" });
+            return null;
+        }
+
+        var file = string.IsNullOrEmpty(_recordStem) ? RecNames.DummyWav : RecNames.WavName(_recordStem);
+        return new PendingTake(mono, rate, elapsed, Path.Combine(_folder, file));
+    }
+
+    bool StoreTake(PendingTake pending)
+    {
+        try
+        {
+            WavAudio.Write(pending.Path, new WavAudio
+            {
+                SampleRate = RecTone.TargetRate,
+                Channels = 1,
+                BitsPerSample = 16,
+                Samples = pending.Mono,
+            });
+            var read = WavAudio.Read(pending.Path);
+            var seconds = read.Channels > 0 && read.SampleRate > 0
+                ? read.Samples.Length / (double)read.Channels / read.SampleRate
+                : 0;
+            PostFiles();
+            PostRec();
+            Post(new
+            {
+                type = "saved",
+                path = pending.Path,
+                inputRate = pending.InputRate,
+                headerRate = read.SampleRate,
+                bits = read.BitsPerSample,
+                channels = read.Channels,
+                seconds,
+                elapsed = pending.Elapsed,
+            });
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            Post(new { type = "failed", message = ex.Message });
+            return false;
+        }
     }
 
     sealed record RecordGuidePlan(byte[]? Wav, double DurationSeconds);
@@ -1811,64 +1911,6 @@ sealed class ProbeSession : IDisposable
         if (_disposed || !_recording)
             return;
         CommitTake();
-    }
-
-    object? WriteTake()
-    {
-        double elapsed;
-        lock (_takeGate)
-        {
-            if (!_recording)
-                return null;
-            elapsed = Math.Max(0, (DateTime.UtcNow - _recordStarted).TotalSeconds);
-            _recording = false;
-        }
-        var (samples, channels, rate) = _capture.EndTake();
-        var mono = RecTone.ToMono44100(samples, channels, rate);
-        if (mono.Length == 0)
-        {
-            Post(new { type = "failed", message = "音が入りませんでした。" });
-            return null;
-        }
-
-        try
-        {
-            if (string.IsNullOrEmpty(_folder))
-            {
-                Post(new { type = "failed", message = "フォルダを開いてください。" });
-                return null;
-            }
-
-            var file = string.IsNullOrEmpty(_recordStem) ? RecNames.DummyWav : RecNames.WavName(_recordStem);
-            var path = Path.Combine(_folder, file);
-            WavAudio.Write(path, new WavAudio
-            {
-                SampleRate = RecTone.TargetRate,
-                Channels = 1,
-                BitsPerSample = 16,
-                Samples = mono,
-            });
-            var read = WavAudio.Read(path);
-            var seconds = read.Channels > 0 && read.SampleRate > 0
-                ? read.Samples.Length / (double)read.Channels / read.SampleRate
-                : 0;
-            return new
-            {
-                type = "saved",
-                path,
-                inputRate = rate,
-                headerRate = read.SampleRate,
-                bits = read.BitsPerSample,
-                channels = read.Channels,
-                seconds,
-                elapsed,
-            };
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            Post(new { type = "failed", message = ex.Message });
-            return null;
-        }
     }
 
     void HandleOto(JsonElement root)

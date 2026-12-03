@@ -67,7 +67,7 @@ export function RecPanel({
         {capture?.listenError && <p className="text-[var(--danger)]">{capture.listenError}</p>}
         <label className="flex gap-2">
           <input type="checkbox" checked={advance} onChange={(event) => setAdvance(event.target.checked)} />
-          次の行に進む
+          自動で次の録音を開始する
         </label>
       </div>
       <div className="flex gap-2 border-t border-[var(--line)] p-3">

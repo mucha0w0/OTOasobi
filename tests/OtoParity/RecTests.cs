@@ -398,6 +398,24 @@ public class RecTests
     }
 
     [Fact]
+    public void SeamRewindsOnceAndDoesNotRepeatWhileThePositionStaysAtTheEnd()
+    {
+        var opened = RecGuideLap.Tick(RecGuideCursor.Begin, 0.2, duration: 5, startAfter: 0, endBefore: 0.5, advance: true);
+        var closed = RecGuideLap.Tick(opened.Cursor, 4.6, duration: 5, startAfter: 0, endBefore: 0.5, advance: true);
+        Assert.True(closed.Finish);
+        Assert.False(closed.Replay);
+        var seam = RecGuideLap.Tick(closed.Cursor, 4.97, duration: 5, startAfter: 0, endBefore: 0.5, advance: true);
+        Assert.True(seam.Replay);
+        Assert.False(seam.Finish);
+        var held = RecGuideLap.Tick(seam.Cursor, 4.97, duration: 5, startAfter: 0, endBefore: 0.5, advance: true);
+        Assert.False(held.Replay);
+        Assert.False(held.Start);
+        var restarted = RecGuideLap.Tick(held.Cursor, 0.2, duration: 5, startAfter: 0, endBefore: 0.5, advance: true);
+        Assert.True(restarted.Start);
+        Assert.Equal(1, restarted.Cursor.Lap);
+    }
+
+    [Fact]
     public void PlaybackStopWithoutAdvanceEnds()
     {
         var opened = RecGuideLap.Tick(RecGuideCursor.Begin, 0.2, duration: 5, startAfter: 0, endBefore: 0.5, advance: false);

@@ -200,7 +200,9 @@ sealed class RecCapture : IDisposable
     {
         lock (_gate)
         {
-            _take = [];
+            var rate = _rate > 0 ? _rate : RecTone.TargetRate;
+            var channels = Math.Max(1, _channels);
+            _take = new List<float>(rate * channels * 60);
             _recording = true;
             _live.Clear();
         }

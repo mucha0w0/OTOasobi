@@ -109,6 +109,27 @@ sealed class PreviewPlayer : IDisposable
         return token == _token && !_disposed;
     }
 
+    // 同じ音源のまま先頭へ戻す。ソースを作り直すと音が途切れる。
+    public bool Rewind()
+    {
+        if (_disposed || _source == null)
+            return false;
+        try
+        {
+            if (!_player.PlaybackSession.CanSeek)
+                return false;
+            _live = true;
+            _player.IsLoopingEnabled = false;
+            _player.PlaybackSession.Position = TimeSpan.Zero;
+            _player.Play();
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     public void Stop()
     {
         if (_disposed)
