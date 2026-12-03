@@ -43,26 +43,6 @@ sealed class PreviewPlayer : IDisposable
     public double PositionSeconds =>
         _live ? _player.PlaybackSession.Position.TotalSeconds : 0;
 
-    public Task RestartAsync()
-    {
-        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!_queue.TryEnqueue(() =>
-        {
-            if (_disposed || _source == null)
-            {
-                done.TrySetResult(false);
-                return;
-            }
-
-            _player.PlaybackSession.Position = TimeSpan.Zero;
-            _live = true;
-            _player.Play();
-            done.TrySetResult(true);
-        }))
-            done.TrySetResult(false);
-        return done.Task;
-    }
-
     public void SetOutput(string? deviceId) =>
         _outputId = string.IsNullOrWhiteSpace(deviceId) ? null : deviceId;
 

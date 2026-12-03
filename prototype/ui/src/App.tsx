@@ -267,7 +267,6 @@ export function App() {
   const advanceRef = useRef(false)
   const recFilterRef = useRef<"all" | "todo" | "done" | "extra">("all")
   const useGuideRef = useRef(true)
-  const guideChainRef = useRef(false)
   const recordNameRef = useRef<string | null>(null)
   const historyRef = useRef<History>(emptyHistory())
   const batchRef = useRef<PendingEdit[]>([])
@@ -1000,7 +999,6 @@ export function App() {
         setWaiting(event.waiting)
         break
       case "recordSession":
-        guideChainRef.current = event.on && advanceRef.current && useGuideRef.current
         setGuideSession(event.on)
         break
       case "recordCue": {
@@ -1264,14 +1262,16 @@ export function App() {
   function advanceAfterSave() {
     const name = recordNameRef.current
     recordNameRef.current = null
-    if (!advanceRef.current || !name || guideChainRef.current)
+    if (!advanceRef.current || !name)
       return
     const lines = recListRef.current?.lines ?? []
     const index = lines.findIndex((line) => line.sing === name)
     const next = nextShown(index)
     const line = lines[next]
-    if (line)
-      chooseRec(next, line.wav)
+    if (!line)
+      return
+    recordNameRef.current = line.sing
+    chooseRec(next, line.wav)
   }
 
   function sendRecord(name?: string) {

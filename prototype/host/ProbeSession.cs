@@ -1643,7 +1643,7 @@ sealed class ProbeSession : IDisposable
         _recordSession = true;
         Post(new { type = "recordSession", on = true });
         _player.Volume = Volume(root);
-        var played = await _player.PlayAsync(plan.Wav, advance);
+        var played = await _player.PlayAsync(plan.Wav, loop: false);
         if (_disposed || schedule != _recordScheduleGen)
             return;
         if (!played)
@@ -1656,11 +1656,25 @@ sealed class ProbeSession : IDisposable
         Post(new { type = "guide", playing = true });
         try
         {
-            var lap = 0;
             var phase = 0;
-            var previous = 0.0;
-            var wrapped = false;
-            var rewound = false;
+            var heardHead = false;
+            async Task<bool> AdvanceLapAsync()
+            {
+                if (!CommitTake())
+                    return false;
+                if (!advance)
+                    return false;
+                var next = _rec.NextSing(_recordStem, Text(root, "filter"));
+                if (string.IsNullOrEmpty(next))
+                    return false;
+                _recordStem = next;
+                Post(new { type = "recordCue", sing = next });
+                phase = 0;
+                heardHead = false;
+                await ReplayGuideAsync(plan.Wav);
+                return true;
+            }
+
             while (schedule == _recordScheduleGen && !_disposed)
             {
                 var position = await PlayerPositionAsync();
@@ -1668,7 +1682,14 @@ sealed class ProbeSession : IDisposable
                     return;
                 if (position < 0)
                 {
-                    if (phase == 0 && lap == 0)
+                    if (phase == 1 && _recording)
+                    {
+                        if (!await AdvanceLapAsync())
+                            return;
+                        continue;
+                    }
+
+                    if (!heardHead)
                     {
                         await Task.Delay(20);
                         continue;
@@ -1676,54 +1697,38 @@ sealed class ProbeSession : IDisposable
 
                     if (!advance)
                         return;
-                    await _player.RestartAsync();
-                    rewound = true;
-                    wrapped = true;
-                    previous = 0;
+                    heardHead = false;
+                    await ReplayGuideAsync(plan.Wav);
                     await Task.Delay(20);
                     continue;
                 }
 
-                if (advance && !rewound && previous + 0.05 < plan.DurationSeconds && position + 0.02 >= plan.DurationSeconds)
-                {
-                    await _player.RestartAsync();
-                    rewound = true;
-                }
-
-                if (position + 0.08 < previous || (rewound && position < 0.25))
-                {
-                    wrapped = true;
-                    rewound = false;
-                }
-
-                previous = position;
+                var recordEnd = plan.DurationSeconds - endBefore;
+                if (position + 0.05 < Math.Max(startAfter, 0.15))
+                    heardHead = true;
                 if (phase == 0)
                 {
-                    if ((lap == 0 || wrapped) && position + 0.03 >= startAfter)
+                    var inside = position + 0.03 >= startAfter && position + 0.03 < recordEnd;
+                    if (heardHead && inside)
                     {
-                        if (!_capture.Running || _recording)
+                        if (!_capture.Running)
                             return;
-                        _capture.BeginTake();
-                        _recording = true;
-                        _recordStarted = DateTime.UtcNow;
-                        PostCapture();
+                        if (!_recording)
+                        {
+                            _capture.BeginTake();
+                            _recording = true;
+                            _recordStarted = DateTime.UtcNow;
+                            PostCapture();
+                        }
+
                         phase = 1;
-                        wrapped = false;
+                        heardHead = false;
                     }
                 }
-                else if (_recording && (position + 0.03 >= plan.DurationSeconds - endBefore || wrapped))
+                else if (_recording && position + 0.03 >= recordEnd)
                 {
-                    if (!CommitTake())
+                    if (!await AdvanceLapAsync())
                         return;
-                    if (!advance)
-                        return;
-                    var next = _rec.NextSing(_recordStem, Text(root, "filter"));
-                    if (string.IsNullOrEmpty(next))
-                        return;
-                    _recordStem = next;
-                    Post(new { type = "recordCue", sing = next });
-                    lap++;
-                    phase = 0;
                 }
 
                 await Task.Delay(20);
@@ -1733,6 +1738,27 @@ sealed class ProbeSession : IDisposable
         {
             if (schedule == _recordScheduleGen)
                 EndGuideSession(schedule);
+        }
+    }
+
+    async Task ReplayGuideAsync(byte[] wav)
+    {
+        var done = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_queue.TryEnqueue(() => _ = ReplayGuideOnQueueAsync(wav, done)))
+            done.TrySetResult(false);
+        await done.Task;
+    }
+
+    async Task ReplayGuideOnQueueAsync(byte[] wav, TaskCompletionSource<bool> done)
+    {
+        try
+        {
+            var played = await _player.PlayAsync(wav, loop: false);
+            done.TrySetResult(played);
+        }
+        catch (Exception)
+        {
+            done.TrySetResult(false);
         }
     }
 
