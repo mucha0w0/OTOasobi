@@ -48,6 +48,7 @@ sealed partial class HostSession : IDisposable
     readonly Queue<Outbound> _outbound = new();
     int _draining;
     int _analyzeGen;
+    string _analyzingName = "";
     int _cacheGen;
     int _prepareGen;
     volatile bool _preparing;

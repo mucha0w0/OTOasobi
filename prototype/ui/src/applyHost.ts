@@ -106,6 +106,8 @@ export type HostApply = {
   createOpenRef: { current: boolean }
   setNotice: Dispatch<SetStateAction<{ message: string; tone: NoticeTone } | null>>
   setStatus: Dispatch<SetStateAction<string>>
+  analyzingRef: { current: string }
+  setAnalyzingFile: Dispatch<SetStateAction<string>>
   setWaiting: Dispatch<SetStateAction<boolean>>
   setGuideSession: Dispatch<SetStateAction<boolean>>
   recListRef: { current: RecListEvent | null }
@@ -422,6 +424,16 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
         break
       case "status":
         ctx.setStatus(event.message)
+        break
+      case "analyzing":
+        ctx.analyzingRef.current = event.name
+        ctx.setAnalyzingFile(event.name)
+        if (event.name && sameName(event.name, ctx.fileNameRef.current)) {
+          ctx.liveRef.current = null
+          ctx.draftRef.current = null
+        }
+        ctx.modelRef.current = ctx.viewModel()
+        ctx.redraw()
         break
       case "recordWait":
         ctx.setWaiting(event.waiting)

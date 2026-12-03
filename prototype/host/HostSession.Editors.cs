@@ -60,10 +60,14 @@ sealed partial class HostSession
                 _ = WriteOtoAsync();
                 break;
             case "tune":
+                if (FileIsAnalyzing(Text(root, "file")))
+                    break;
                 if (_oto.TunePoint(Text(root, "file"), (int)Math.Round(Number(root, "index")), (int)Math.Round(Number(root, "point")), Number(root, "time")))
                     RememberOto(true, syncIni: false);
                 break;
             case "spans":
+                if (FileIsAnalyzing(Text(root, "file")))
+                    break;
                 if (_oto.MoveSpans(Text(root, "file"), ReadSpanTimes(Property(root, "spans"))))
                 {
                     _ = SaveSpanCacheAsync();
@@ -71,14 +75,20 @@ sealed partial class HostSession
                 }
                 break;
             case "fields":
+                if (FileIsAnalyzing(Text(root, "file")))
+                    break;
                 if (_oto.TuneFields(Text(root, "file"), (int)Math.Round(Number(root, "index")), Text(root, "alias"), Number(root, "offset"), Number(root, "overlap"), Number(root, "preutter"), Number(root, "consonant"), Number(root, "blank"), Text(root, "mode")))
                     RememberOto(true);
                 break;
             case "aliasName":
+                if (FileIsAnalyzing(Text(root, "file")))
+                    break;
                 if (_oto.TuneAlias(Text(root, "file"), (int)Math.Round(Number(root, "index")), Text(root, "alias"), Text(root, "name"), Text(root, "mode")))
                     RememberOto(true);
                 break;
             case "comment":
+                if (FileIsAnalyzing(Text(root, "file")))
+                    break;
                 if (_oto.TuneComment(Text(root, "file"), (int)Math.Round(Number(root, "index")), Text(root, "alias"), Text(root, "comment"), Text(root, "mode")))
                     RememberOto(true);
                 break;
@@ -793,6 +803,11 @@ sealed partial class HostSession
     }
 
     string? CurrentWavName() => string.IsNullOrEmpty(_wavPath) ? null : Path.GetFileName(_wavPath);
+
+    bool FileIsAnalyzing(string? name) =>
+        !string.IsNullOrEmpty(name)
+        && !string.IsNullOrEmpty(_analyzingName)
+        && string.Equals(name, _analyzingName, StringComparison.OrdinalIgnoreCase);
 
     void PostOto()
     {

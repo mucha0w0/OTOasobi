@@ -181,6 +181,7 @@ def analyze_folder_files(
     on_progress: Callable[[int, int], None] | None = None,
     on_file: Callable[[str, float, str], None] | None = None,
     stop: Callable[[], bool] | None = None,
+    on_ready: Callable[[AnalyzedFile], None] | None = None,
 ) -> tuple[list[AnalyzedFile], list[str]]:
     """フォルダ内の WAV を解析する。ファイルはまだ書かない。stop が真なら、次のファイルの前で止める。"""
     folder = Path(folder)
@@ -206,15 +207,18 @@ def analyze_folder_files(
             analysis = analyze_wav(wav, on_step if on_file is not None else None)
         except Exception:
             skipped.append(wav.name)
+            if on_file is not None:
+                on_file("", 1.0, "")
         else:
-            files.append(
-                AnalyzedFile(
-                    name=wav.name,
-                    duration=analysis.duration,
-                    spans=analysis.spans,
-                    engine=analysis.engine,
-                )
+            item = AnalyzedFile(
+                name=wav.name,
+                duration=analysis.duration,
+                spans=analysis.spans,
+                engine=analysis.engine,
             )
+            files.append(item)
+            if on_ready is not None:
+                on_ready(item)
         if on_progress is not None:
             on_progress(index, total)
     return files, skipped

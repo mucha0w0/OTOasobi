@@ -165,6 +165,8 @@ export function App() {
   const [otoAllOpen, setOtoAllOpen] = useState(false)
   const [otoOneOpen, setOtoOneOpen] = useState(false)
   const [status, setStatus] = useState("")
+  const [analyzingFile, setAnalyzingFile] = useState("")
+  const analyzingRef = useRef("")
   const [waiting, setWaiting] = useState(false)
   const [frqCount, setFrqCount] = useState({ wavs: 0, frqs: 0, busy: false })
   const [frqView, setFrqView] = useState<FrqViewEvent | null>(null)
@@ -1151,6 +1153,8 @@ export function App() {
     createOpenRef,
     setNotice,
     setStatus,
+    analyzingRef,
+    setAnalyzingFile,
     setWaiting,
     setGuideSession,
     recListRef,
@@ -1345,6 +1349,7 @@ export function App() {
       recentFolders={recentFolders}
       notice={notice}
       status={status}
+      analyzingFile={analyzingFile}
       createOpen={createOpen}
       createMode={createMode}
       recordPlace={recordPlace}

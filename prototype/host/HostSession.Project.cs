@@ -119,6 +119,8 @@ sealed partial class HostSession
         }
 
         _analyzeGen++;
+        _analyzingName = "";
+        Post(new { type = "analyzing", name = "" });
         _cacheGen++;
         _prepareGen++;
         _preparing = false;
@@ -510,6 +512,8 @@ sealed partial class HostSession
         }
 
         _analyzeGen++;
+        _analyzingName = "";
+        Post(new { type = "analyzing", name = "" });
         _cacheGen++;
         _prepareGen++;
         _preparing = false;

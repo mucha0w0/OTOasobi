@@ -126,6 +126,7 @@ export type HostEvent =
   | { type: "files"; folder: string; voice: string; voices: string[]; names: string[]; tree: { name: string; files: string[] }[]; file: number }
   | { type: "opened"; name: string; missing?: boolean; file: number }
   | { type: "status"; message: string }
+  | { type: "analyzing"; name: string }
   | { type: "recordWait"; waiting: boolean }
   | { type: "recordSession"; on: boolean }
   | { type: "recordCue"; sing: string }
@@ -426,6 +427,8 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         : null
     case "status":
       return typeof value.message === "string" ? { type: "status", message: value.message } : null
+    case "analyzing":
+      return { type: "analyzing", name: typeof value.name === "string" ? value.name : "" }
     case "recordWait":
       return { type: "recordWait", waiting: value.waiting === true }
     case "recordSession":

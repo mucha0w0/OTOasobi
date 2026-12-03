@@ -176,6 +176,7 @@ export type EditorProps = {
   recentFolders: { path: string; name: string }[]
   notice: { message: string; tone: NoticeTone } | null
   status: string
+  analyzingFile: string
   createOpen: boolean
   createMode: "record" | "existing"
   recordPlace: string
@@ -354,6 +355,7 @@ export function EditorView(props: EditorProps) {
     recentFolders,
     notice,
     status,
+    analyzingFile,
     createOpen,
     createMode,
     recordPlace,
@@ -472,12 +474,15 @@ export function EditorView(props: EditorProps) {
                   <GraphBand
                     kind={graphKinds[id]!}
                     model={modelRef}
+                    held={Boolean(analyzingFile) && sameName(analyzingFile, fileName)}
                     appearance={appearance}
                     pointerBus={pointerBus}
                     register={register}
                     onRange={onRange}
                     onFileStep={stepGraph}
                     onTune={(index, point, time) => {
+                      if (analyzingFile && sameName(analyzingFile, fileNameRef.current))
+                        return
                       const key = (["offset", "overlap", "preutter", "consonant", "blank"] as const)[point]
                       if (key)
                         marksRef.current = marksRef.current.map((mark) => mark.index === index ? { ...mark, [key]: time } : mark)
@@ -498,6 +503,8 @@ export function EditorView(props: EditorProps) {
                       redraw()
                     }}
                     onSpans={(spans) => {
+                      if (analyzingFile && sameName(analyzingFile, fileNameRef.current))
+                        return
                       spansRef.current = spans
                       draftRef.current = null
                       modelRef.current = viewModel()
@@ -594,7 +601,7 @@ export function EditorView(props: EditorProps) {
               if (id === "frqEdit")
                 return <FrqEditor view={frqView} appearance={appearance} send={(command) => sendRef.current(command)} />
               if (id === "otoParams")
-                return <OtoTable rows={oto?.rows ?? []} send={(command) => sendRef.current(command)} />
+                return <OtoTable rows={oto?.rows ?? []} lockedFile={analyzingFile} send={(command) => sendRef.current(command)} />
               if (id === "level")
                 return <LevelPanel bus={bus} />
               if (id === "monitor")

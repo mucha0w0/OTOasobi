@@ -35,6 +35,7 @@ export type GraphModel = {
 type Props = {
   kind: BandKind
   model: RefObject<GraphModel>
+  held: boolean
   appearance: string
   register: (handle: BandHandle) => () => void
   onRange: (range: Range, commit: boolean) => void
@@ -50,7 +51,7 @@ type Props = {
 const markColors = ["--mark-offset", "--mark-overlap", "--mark-preutter", "--mark-consonant", "--mark-blank"]
 const markLabels = ["フ", "オ", "先", "子", "ブ"]
 
-export function GraphBand({ kind, model, appearance, register, onRange, onFileStep, onTune, onFocus, onLive, onDraft, onSpans, pointerBus }: Props) {
+export function GraphBand({ kind, model, held, appearance, register, onRange, onFileStep, onTune, onFocus, onLive, onDraft, onSpans, pointerBus }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictureRef = useRef<HTMLCanvasElement>(null)
   const paintedRef = useRef<PreviewEvent | null>(null)
@@ -91,8 +92,10 @@ export function GraphBand({ kind, model, appearance, register, onRange, onFileSt
   const wheelRef = useRef(0)
   const onRangeRef = useRef(onRange)
   const onFileStepRef = useRef(onFileStep)
+  const heldRef = useRef(held)
   onRangeRef.current = onRange
   onFileStepRef.current = onFileStep
+  heldRef.current = held
 
   useEffect(() => {
     const handle: BandHandle = {
@@ -349,6 +352,15 @@ export function GraphBand({ kind, model, appearance, register, onRange, onFileSt
   }
 
   function endPointer() {
+    if (heldRef.current) {
+      pressRef.current = null
+      boundaryRef.current = null
+      if (dragRef.current) {
+        dragRef.current = null
+        onRangeRef.current(model.current.range, true)
+      }
+      return
+    }
     const press = pressRef.current
     if (press) {
       pressRef.current = null
@@ -405,6 +417,8 @@ export function GraphBand({ kind, model, appearance, register, onRange, onFileSt
       className="absolute inset-0 h-full w-full touch-none"
       onContextMenu={(event) => event.preventDefault()}
       onPointerDown={(event) => {
+        if (heldRef.current && event.button === 0)
+          return
         const current = model.current
         if (!current.picture)
           return
@@ -446,6 +460,19 @@ export function GraphBand({ kind, model, appearance, register, onRange, onFileSt
         event.currentTarget.setPointerCapture(event.pointerId)
       }}
       onPointerMove={(event) => {
+        if (heldRef.current) {
+          if (!dragRef.current)
+            event.currentTarget.style.cursor = "default"
+          const drag = dragRef.current
+          const current = model.current
+          if (!drag || !current.picture)
+            return
+          const width = event.currentTarget.getBoundingClientRect().width
+          const span = drag.range.t1 - drag.range.t0
+          const fraction = -(event.clientX - drag.x) / Math.max(1, width)
+          onRangeRef.current(panRange(drag.range, fraction * (span / Math.max(span, 1e-12)), current.picture.duration), false)
+          return
+        }
         const current = model.current
         const boundary = boundaryRef.current
         if (boundary && current.picture) {
@@ -487,6 +514,9 @@ export function GraphBand({ kind, model, appearance, register, onRange, onFileSt
       onPointerUp={() => endPointer()}
       onLostPointerCapture={() => endPointer()}
     />
+      {held && (
+        <div className="analysis-veil">解析中です</div>
+      )}
       </div>
     </div>
   )

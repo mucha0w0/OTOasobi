@@ -114,13 +114,15 @@ sealed partial class HostSession
         _oto.SetBusy(true);
         PostOto();
         PostStatus("解析しています");
+        var noted = new string[] { "" };
         try
         {
             var data = await Analysis().AnalyzeFolderAsync(
                 _folder!,
                 (done, total) => PostStatus($"解析しています　{done} / {total} ファイル"),
                 force,
-                (name, _, label) => PostStatus(string.IsNullOrEmpty(label) ? name : $"{name}　{label}"));
+                (name, _, label) => NoteAnalyzing(gen, noted, name, label),
+                file => AcceptAnalyzed(gen, file));
             if (gen != _analyzeGen || _disposed || data.Cancelled)
                 return;
             if (!data.Ok)
@@ -139,11 +141,7 @@ sealed partial class HostSession
         finally
         {
             if (gen == _analyzeGen && !_disposed)
-            {
-                _oto.SetBusy(false);
-                PostStatus("");
-                PostOto();
-            }
+                FinishAnalyzing();
         }
     }
 
@@ -152,13 +150,15 @@ sealed partial class HostSession
         _oto.SetBusy(true);
         PostOto();
         PostStatus(names.Count == 1 ? $"{names[0]} を解析しています" : "解析しています");
+        var noted = new string[] { "" };
         try
         {
             var data = await Analysis().AnalyzeFilesAsync(
                 _folder!,
                 names,
                 (done, total) => PostStatus($"解析しています　{done} / {total} ファイル"),
-                (name, _, label) => PostStatus(string.IsNullOrEmpty(label) ? name : $"{name}　{label}"));
+                (name, _, label) => NoteAnalyzing(gen, noted, name, label),
+                file => AcceptAnalyzed(gen, file));
             if (gen != _analyzeGen || _disposed || data.Cancelled)
                 return;
             if (!data.Ok)
@@ -182,12 +182,56 @@ sealed partial class HostSession
         finally
         {
             if (gen == _analyzeGen && !_disposed)
-            {
-                _oto.SetBusy(false);
-                PostStatus("");
-                PostOto();
-            }
+                FinishAnalyzing();
         }
+    }
+
+    void NoteAnalyzing(int gen, string[] noted, string name, string label)
+    {
+        if (gen != _analyzeGen || _disposed)
+            return;
+        if (!string.IsNullOrEmpty(name))
+            PostStatus(string.IsNullOrEmpty(label) ? name : $"{name}　{label}");
+        if (string.Equals(noted[0], name, StringComparison.OrdinalIgnoreCase))
+            return;
+        noted[0] = name;
+        var shown = name;
+        if (!_queue.TryEnqueue(() =>
+        {
+            if (gen != _analyzeGen || _disposed || !_oto.IsBusy)
+                return;
+            _analyzingName = shown;
+            Post(new { type = "analyzing", name = shown });
+        }))
+            return;
+    }
+
+    void AcceptAnalyzed(int gen, WavFile file)
+    {
+        if (!_queue.TryEnqueue(() =>
+        {
+            if (gen != _analyzeGen || _disposed || !_oto.IsBusy)
+                return;
+            _oto.MergeFile(file);
+            var open = string.Equals(Path.GetFileName(_wavPath ?? ""), file.Name, StringComparison.OrdinalIgnoreCase);
+            if (open)
+                PostOto();
+            if (string.Equals(_analyzingName, file.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                _analyzingName = "";
+                Post(new { type = "analyzing", name = "" });
+            }
+        }))
+            return;
+    }
+
+    void FinishAnalyzing()
+    {
+        _oto.SetBusy(false);
+        _analyzingName = "";
+        Post(new { type = "analyzing", name = "" });
+        PostStatus("");
+        PostOto();
     }
 
     void BeginSpansFromOto(IReadOnlyList<string>? names)

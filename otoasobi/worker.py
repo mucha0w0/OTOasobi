@@ -4,7 +4,9 @@
 要求: {"id": 1, "cmd": "analyze", "path": "C:/音声フォルダ"}
 途中: {"id": 1, "event": "progress", "done": 1, "total": 4}
       {"id": 1, "event": "file", "name": "あ.wav", "done": 0.4, "label": "特徴を計算しています"}
-file の done は、いま解析しているファイルの 0 から 1。
+      {"id": 1, "event": "ready", "file": {"name": "あ.wav", "duration": 1.2, "engine": "acoustic", "spans": []}}
+file の done は、いま解析しているファイルの 0 から 1。name が空のときは、そのファイルを終えたが結果は無い。
+ready は、1 ファイルの解析が終わったとき。応答の files より先に出る。
 応答: {"id": 1, "ok": true, "files": [...], "notice": "..."}
       {"id": 1, "ok": false, "error": "..."}
 
@@ -226,15 +228,16 @@ def _analyze_only(request_id: object, folder: str, only: object) -> dict:
             analysis = analyze_wav(wav, on_step)
         except Exception as exc:
             failed.append(f"{wav.name}（{exc}）")
+            _note_file(request_id, shown, "", 1.0, "")
             continue
-        files.append(
-            AnalyzedFile(
-                name=wav.name,
-                duration=analysis.duration,
-                spans=analysis.spans,
-                engine=analysis.engine,
-            )
+        item = AnalyzedFile(
+            name=wav.name,
+            duration=analysis.duration,
+            spans=analysis.spans,
+            engine=analysis.engine,
         )
+        files.append(item)
+        _respond({"id": request_id, "event": "ready", "file": file_to_mapping(item)})
     on_progress(total, total)
     if not files:
         return {
@@ -274,8 +277,17 @@ def _analyze(request_id: object, path: str, force: bool) -> dict:
     def on_file(name: str, fraction: float, label: str) -> None:
         _note_file(request_id, shown, name, fraction, label)
 
+    def on_ready(item: AnalyzedFile) -> None:
+        _respond({"id": request_id, "event": "ready", "file": file_to_mapping(item)})
+
     try:
-        files, skipped = analyze_folder_files(path, on_progress=on_progress, on_file=on_file, stop=_pull_cancels)
+        files, skipped = analyze_folder_files(
+            path,
+            on_progress=on_progress,
+            on_file=on_file,
+            on_ready=on_ready,
+            stop=_pull_cancels,
+        )
     except AnalysisCancelled:
         return {"id": request_id, "ok": True, "cancelled": True}
     if not files:

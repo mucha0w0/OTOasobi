@@ -15,13 +15,16 @@ import {
   tabCell,
   type CellPos,
 } from "./otoSheet"
+import { sameName } from "./filePick"
 import type { OtoMark, PageCommand } from "./protocol"
 
 export function OtoTable({
   rows,
+  lockedFile,
   send,
 }: {
   rows: OtoMark[]
+  lockedFile: string
   send: (command: PageCommand) => void
 }) {
   const [active, setActive] = useState<CellPos>({ row: 0, col: 0 })
@@ -39,7 +42,9 @@ export function OtoTable({
   const scrollRef = useRef(false)
   const skipCommit = useRef(false)
   const caretRef = useRef(false)
+  const lockedRef = useRef(lockedFile)
   rowsRef.current = rows
+  lockedRef.current = lockedFile
   activeRef.current = active
   extentRef.current = extent
   draftRef.current = draft
@@ -107,9 +112,21 @@ export function OtoTable({
     gridRef.current?.focus({ preventScroll: true })
   }
 
-  function sendText(text: string, origin = activeRef.current, selection = normalizeRect(activeRef.current, extentRef.current)) {
-    for (const command of pasteCommands(rowsRef.current, origin, selection, text))
+  function rowLocked(row: number) {
+    const mark = rowsRef.current[row]
+    return Boolean(lockedRef.current && mark && sameName(mark.file, lockedRef.current))
+  }
+
+  function sendKept(commands: PageCommand[]) {
+    for (const command of commands) {
+      if (command.type === "oto" && "file" in command && lockedRef.current && sameName(command.file, lockedRef.current))
+        continue
       send(command)
+    }
+  }
+
+  function sendText(text: string, origin = activeRef.current, selection = normalizeRect(activeRef.current, extentRef.current)) {
+    sendKept(pasteCommands(rowsRef.current, origin, selection, text))
   }
 
   function commitEdit() {
@@ -119,11 +136,14 @@ export function OtoTable({
     const text = draftRef.current
     editRef.current = null
     setEditAt(null)
-    for (const command of commitCommands(rowsRef.current, pos, text))
-      send(command)
+    if (rowLocked(pos.row))
+      return
+    sendKept(commitCommands(rowsRef.current, pos, text))
   }
 
   function beginEdit(initial: string, caret: boolean) {
+    if (rowLocked(activeRef.current.row))
+      return
     const col = sheetColumns[activeRef.current.col]
     if (!col || col.kind === "file")
       return
@@ -263,7 +283,7 @@ export function OtoTable({
           </thead>
           <tbody>
             {rows.map((mark, row) => (
-              <tr key={`${mark.file}:${mark.mode ?? ""}:${mark.index}:${mark.autoAlias}`}>
+              <tr key={`${mark.file}:${mark.mode ?? ""}:${mark.index}:${mark.autoAlias}`} className={lockedFile && sameName(mark.file, lockedFile) ? "is-analyzing" : ""}>
                 {sheetColumns.map((item, col) => {
                   const here = active.row === row && active.col === col
                   const inside = rectContains(rect, row, col)

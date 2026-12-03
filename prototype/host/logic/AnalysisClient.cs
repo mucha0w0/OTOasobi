@@ -11,6 +11,7 @@ sealed class AnalysisClient : IDisposable
     readonly ConcurrentDictionary<int, TaskCompletionSource<string>> _pending = new();
     readonly ConcurrentDictionary<int, Action<int, int>> _progress = new();
     readonly ConcurrentDictionary<int, Action<string, double, string>> _fileProgress = new();
+    readonly ConcurrentDictionary<int, Action<WavFile>> _ready = new();
     readonly object _writeLock = new();
     int _nextId;
     bool _disposed;
@@ -59,12 +60,14 @@ sealed class AnalysisClient : IDisposable
         string path,
         Action<int, int>? onProgress = null,
         bool force = false,
-        Action<string, double, string>? onFile = null)
+        Action<string, double, string>? onFile = null,
+        Action<WavFile>? onReady = null)
     {
         using var doc = await SendAsync(
             id => JsonSerializer.Serialize(new { id, cmd = "analyze", path, force }),
             onProgress,
-            onFile).ConfigureAwait(true);
+            onFile,
+            onReady).ConfigureAwait(true);
         return ReadFolder(doc.RootElement);
     }
 
@@ -72,12 +75,14 @@ sealed class AnalysisClient : IDisposable
         string folder,
         IReadOnlyList<string> names,
         Action<int, int>? onProgress = null,
-        Action<string, double, string>? onFile = null)
+        Action<string, double, string>? onFile = null,
+        Action<WavFile>? onReady = null)
     {
         using var doc = await SendAsync(
             id => JsonSerializer.Serialize(new { id, cmd = "analyze", path = folder, only = names }),
             onProgress,
-            onFile).ConfigureAwait(true);
+            onFile,
+            onReady).ConfigureAwait(true);
         return ReadFolder(doc.RootElement);
     }
 
@@ -197,7 +202,8 @@ sealed class AnalysisClient : IDisposable
     async Task<JsonDocument> SendAsync(
         Func<int, string> build,
         Action<int, int>? onProgress,
-        Action<string, double, string>? onFile = null)
+        Action<string, double, string>? onFile = null,
+        Action<WavFile>? onReady = null)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_process.HasExited)
@@ -210,6 +216,8 @@ sealed class AnalysisClient : IDisposable
             _progress[id] = onProgress;
         if (onFile != null)
             _fileProgress[id] = onFile;
+        if (onReady != null)
+            _ready[id] = onReady;
         var request = build(id);
         lock (_writeLock)
         {
@@ -226,6 +234,7 @@ sealed class AnalysisClient : IDisposable
         {
             _progress.TryRemove(id, out _);
             _fileProgress.TryRemove(id, out _);
+            _ready.TryRemove(id, out _);
         }
     }
 
@@ -239,33 +248,43 @@ sealed class AnalysisClient : IDisposable
         {
             foreach (var item in filesValue.EnumerateArray())
             {
-                var file = new WavFile
-                {
-                    Name = item.TryGetProperty("name", out var name) ? name.GetString() ?? "" : "",
-                    Duration = item.TryGetProperty("duration", out var duration) ? duration.GetDouble() : 0,
-                    Engine = item.TryGetProperty("engine", out var engine) ? engine.GetString() ?? "" : "",
-                };
-                if (item.TryGetProperty("spans", out var spans) && spans.ValueKind == JsonValueKind.Array)
-                {
-                    foreach (var span in spans.EnumerateArray())
-                    {
-                        file.Spans.Add(new PhoneSpan
-                        {
-                            Start = span.TryGetProperty("start", out var start) ? start.GetDouble() : 0,
-                            End = span.TryGetProperty("end", out var end) ? end.GetDouble() : 0,
-                            Label = span.TryGetProperty("label", out var label) ? label.GetString() ?? "" : "",
-                            Token = span.TryGetProperty("token", out var token) ? token.GetString() ?? "" : "",
-                        });
-                    }
-                }
-
-                files.Add(file);
+                var file = ReadWav(item);
+                if (file != null)
+                    files.Add(file);
             }
         }
 
         var cached = root.TryGetProperty("cached", out var cachedValue) && cachedValue.ValueKind == JsonValueKind.True;
         var cancelled = root.TryGetProperty("cancelled", out var cancelledValue) && cancelledValue.ValueKind == JsonValueKind.True;
         return new FolderData(ok, error, notice, files, cached, cancelled);
+    }
+
+    static WavFile? ReadWav(JsonElement item)
+    {
+        var name = item.TryGetProperty("name", out var nameValue) ? nameValue.GetString() ?? "" : "";
+        if (string.IsNullOrEmpty(name))
+            return null;
+        var file = new WavFile
+        {
+            Name = name,
+            Duration = item.TryGetProperty("duration", out var duration) && duration.TryGetDouble(out var seconds) ? seconds : 0,
+            Engine = item.TryGetProperty("engine", out var engine) ? engine.GetString() ?? "" : "",
+        };
+        if (item.TryGetProperty("spans", out var spans) && spans.ValueKind == JsonValueKind.Array)
+        {
+            foreach (var span in spans.EnumerateArray())
+            {
+                file.Spans.Add(new PhoneSpan
+                {
+                    Start = span.TryGetProperty("start", out var start) && start.TryGetDouble(out var startSeconds) ? startSeconds : 0,
+                    End = span.TryGetProperty("end", out var end) && end.TryGetDouble(out var endSeconds) ? endSeconds : 0,
+                    Label = span.TryGetProperty("label", out var label) ? label.GetString() ?? "" : "",
+                    Token = span.TryGetProperty("token", out var token) ? token.GetString() ?? "" : "",
+                });
+            }
+        }
+
+        return file;
     }
 
     static object ConfigPayload(OtoExport config) => new
@@ -416,6 +435,28 @@ sealed class AnalysisClient : IDisposable
                                 }
                                 catch (Exception)
                                 {
+                                }
+                            }
+
+                            continue;
+                        }
+
+                        if (eventName == "ready")
+                        {
+                            if (root.TryGetProperty("file", out var readyValue)
+                                && readyValue.ValueKind == JsonValueKind.Object
+                                && _ready.TryGetValue(id, out var ready))
+                            {
+                                var file = ReadWav(readyValue);
+                                if (file != null)
+                                {
+                                    try
+                                    {
+                                        ready(file);
+                                    }
+                                    catch (Exception)
+                                    {
+                                    }
                                 }
                             }
 
