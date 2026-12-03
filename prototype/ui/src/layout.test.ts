@@ -160,6 +160,28 @@ describe("パネルの移動", () => {
     expect(after.spec.height).toBeCloseTo(before.spec.height + before.wave.height - 40, 4)
   })
 
+  it("レベルメーターの幅は、160 より狭くても下限まで受け取らない", () => {
+    const tree = h(0.2, leaf("wave"), h(0.25, leaf("spec"), h(0.8, leaf("monitor"), leaf("level"))))
+    const before = boxes(tree, 1000, 800)
+    expect(before.level.width).toBeCloseTo(120, 4)
+    const lifted = liftPane(tree, "wave", { width: 1000, height: 800 })
+    const after = boxes(lifted!, 1000, 800)
+    expect(after.level.width).toBeCloseTo(120, 4)
+    expect(after.monitor.width).toBeCloseTo(before.monitor.width, 4)
+    expect(after.spec.width).toBeCloseTo(before.spec.width + before.wave.width, 4)
+  })
+
+  it("レベルメーターの幅がメーターより狭いときだけ、36 まで受け取る", () => {
+    const tree = h(0.2, leaf("wave"), h(0.25, leaf("spec"), h(0.97, leaf("monitor"), leaf("level"))))
+    const before = boxes(tree, 1000, 800)
+    expect(before.level.width).toBeCloseTo(18, 4)
+    const lifted = liftPane(tree, "wave", { width: 1000, height: 800 })
+    const after = boxes(lifted!, 1000, 800)
+    expect(after.level.width).toBeCloseTo(36, 4)
+    expect(after.monitor.width).toBeCloseTo(before.monitor.width, 4)
+    expect(after.spec.width).toBeCloseTo(before.spec.width + before.wave.width - 18, 4)
+  })
+
   it("横に挿入しても、並んでいたパネルの幅は残る", () => {
     const tree = h(0.3, leaf("file"), v(0.6, leaf("wave"), leaf("spec")))
     const before = boxes(tree, 1000, 800)

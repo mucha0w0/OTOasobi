@@ -141,6 +141,15 @@ describe("境界のドラッグ", () => {
     expect(now.get("1.0")).toBeCloseTo(210, 0)
     expect(now.get("")).toBeCloseTo(160, 0)
   })
+
+  it("レベルメーターの幅はメーター幅まで縮む", () => {
+    const root = h(0.5, leaf("level"), leaf("monitor"))
+    const wide = 800
+    const frozen = measureSplitters(root, wide, height)
+    const next = moveSplitter(root, [], 0, frozen, wide, height)
+    const now = measureSplitters(next, wide, height)
+    expect(now.get("")).toBeCloseTo(36, 0)
+  })
 })
 
 function move(root: LayoutNode, path: number[], proposed: number, frozen: ReadonlyMap<string, number>) {

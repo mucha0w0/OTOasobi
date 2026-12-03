@@ -24,7 +24,7 @@
 
 1. `EditorLayout.PaneIds` に短い id を足す。ここに無い id は開く操作が無視します。保存済みの `editor-layout.json` に新しい id が無くても、そのファイルは無効になりません。単にそのパネルが出ないだけです。
 2. 初期画面に出すかは `CreateDefault()` だけが決めます。頼まれない限りここへは入れません。初期で閉じているのは、エフェクター `source`、oto数値表 `otoParams`、エイリアスリスト `aliasList`、`.frq生成` `frq`、frqエディター `frqEdit`、音源の各種設定 `bank`、録音リスト `recList`、録音スクリプト `recScript`、録音コントローラ `rec`、ガイドBGM設定 `guide`、レベルメーター `level`、波形モニター `monitor` です。配置テンプレートの「録音」は `EditorLayout.CreateRecording` です。
-3. 開くときは、面積がいちばん大きいパネルを、長い辺の向きに半分にします。最小の一辺は `EditorLayout.MinPane`（160）。
+3. 開くときは、面積がいちばん大きいパネルを、長い辺の向きに半分にします。下限は `paneMin` です。書いていない軸は 160 で、領域がその 2 倍より狭いときはその軸の 8% まで下げます。レベルメーター `level` の幅は 36 です。
 
 ## グラフのホイール
 

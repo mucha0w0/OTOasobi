@@ -1,4 +1,4 @@
-import { minPane } from "./splitter"
+import { axisFloor } from "./paneMin"
 
 export type LayoutNode =
   | { id: string }
@@ -205,7 +205,7 @@ function fitGroupInsert(
   const originalMain = horizontal ? drag.width : drag.height
   if (!(hostMain > 1))
     return lifted
-  const floor = Math.min(paneLimit(hostMain), hostMain / 2)
+  const floor = Math.min(axisFloor(dragged.id, horizontal ? "h" : "v", hostMain), hostMain / 2)
   const size = Math.min(Math.max(Math.min(originalMain, hostMain / 2), floor), hostMain - floor)
   const share = size / hostMain
   const ratio = edge === "left" || edge === "top" ? share : 1 - share
@@ -450,7 +450,7 @@ function wantWidth(node: LayoutNode, desired: Map<string, number>, flex: Set<str
 function minWidth(node: LayoutNode, desired: Map<string, number>, flex: Set<string>, dock: number): number {
   if ("id" in node) {
     const width = desired.get(node.id) ?? 0
-    return flex.has(node.id) ? Math.min(width, paneLimit(dock)) : width
+    return flex.has(node.id) ? Math.min(width, axisFloor(node.id, "h", dock)) : width
   }
   const first = minWidth(node.first, desired, flex, dock)
   const second = minWidth(node.second, desired, flex, dock)
@@ -734,11 +734,11 @@ function expandTo(
   const nearPx = parentPx - farPx
   const farNode = farIsSecond ? second : first
   const nearNode = farIsSecond ? first : second
-  const deficit = shortfall(farNode, axis, farPx, paneLimit(parentPx))
+  const deficit = shortfall(farNode, axis, farPx, parentPx)
   const shrunk = shrinkEdge(nearNode, axis, nearPx, !growAtStart, parentPx, deficit)
   if (shrunk.shrunk < 0.5)
     return { axis, ratio: firstNew / newShare, first, second }
-  const grown = growShort(farNode, axis, farPx, farPx + shrunk.shrunk, paneLimit(parentPx))
+  const grown = growShort(farNode, axis, farPx, farPx + shrunk.shrunk, parentPx)
   const nearPxNext = nearPx - shrunk.shrunk
   const farPxNext = farPx + shrunk.shrunk
   return {
@@ -749,38 +749,34 @@ function expandTo(
   }
 }
 
-function paneLimit(span: number) {
-  return span <= minPane * 2 ? Math.max(1, span * 0.08) : minPane
-}
-
-function shortfall(node: LayoutNode, axis: "h" | "v", px: number, limit: number): number {
+function shortfall(node: LayoutNode, axis: "h" | "v", px: number, span: number): number {
   if ("id" in node)
-    return Math.max(0, limit - px)
+    return Math.max(0, axisFloor(node.id, axis, span) - px)
   if (node.axis !== axis) {
     return Math.max(
-      shortfall(node.first, axis, px, limit),
-      shortfall(node.second, axis, px, limit),
+      shortfall(node.first, axis, px, span),
+      shortfall(node.second, axis, px, span),
     )
   }
   const firstPx = px * node.ratio
-  return shortfall(node.first, axis, firstPx, limit) + shortfall(node.second, axis, px - firstPx, limit)
+  return shortfall(node.first, axis, firstPx, span) + shortfall(node.second, axis, px - firstPx, span)
 }
 
-function growShort(node: LayoutNode, axis: "h" | "v", oldPx: number, newPx: number, limit: number): LayoutNode {
+function growShort(node: LayoutNode, axis: "h" | "v", oldPx: number, newPx: number, span: number): LayoutNode {
   const extra = newPx - oldPx
   if (!(extra > 0.5) || "id" in node)
     return node
   if (node.axis !== axis) {
-    const first = growShort(node.first, axis, oldPx, newPx, limit)
-    const second = growShort(node.second, axis, oldPx, newPx, limit)
+    const first = growShort(node.first, axis, oldPx, newPx, span)
+    const second = growShort(node.second, axis, oldPx, newPx, span)
     if (first === node.first && second === node.second)
       return node
     return { axis: node.axis, ratio: node.ratio, first, second }
   }
   const firstPx = oldPx * node.ratio
   const secondPx = oldPx - firstPx
-  const firstShort = shortfall(node.first, axis, firstPx, limit)
-  const secondShort = shortfall(node.second, axis, secondPx, limit)
+  const firstShort = shortfall(node.first, axis, firstPx, span)
+  const secondShort = shortfall(node.second, axis, secondPx, span)
   const total = firstShort + secondShort
   const firstGain = total > 0 ? extra * (firstShort / total) : 0
   const secondGain = extra - firstGain
@@ -789,8 +785,8 @@ function growShort(node: LayoutNode, axis: "h" | "v", oldPx: number, newPx: numb
   return {
     axis,
     ratio: firstNew / newPx,
-    first: growShort(node.first, axis, firstPx, firstNew, limit),
-    second: growShort(node.second, axis, secondPx, secondNew, limit),
+    first: growShort(node.first, axis, firstPx, firstNew, span),
+    second: growShort(node.second, axis, secondPx, secondNew, span),
   }
 }
 
@@ -804,9 +800,8 @@ function shrinkEdge(
 ): { node: LayoutNode; shrunk: number } {
   if (!(want > 0.5))
     return { node, shrunk: 0 }
-  const limit = paneLimit(span)
   if ("id" in node)
-    return { node, shrunk: Math.min(want, Math.max(0, oldPx - limit)) }
+    return { node, shrunk: Math.min(want, Math.max(0, oldPx - axisFloor(node.id, axis, span))) }
   if (node.axis !== axis) {
     const spare = Math.min(
       edgeSpare(node.first, axis, oldPx, fromEnd, span),

@@ -1,7 +1,7 @@
 import type { LayoutNode, PaneBox } from "./layout"
+import { axisFloor } from "./paneMin"
 
-/** 画面に出ていた下限。領域が 2 枚分より狭いときは 8%。広いときは 160px。 */
-export const minPane = 160
+export { minPane } from "./paneMin"
 
 // 押し始めの座標にほかの境目を固定したまま、dragged だけを proposed へ進める。
 // 固定した境目が動く位置は採用しない。途中にその区間があっても飛び越さない。
@@ -163,7 +163,10 @@ function collectFloors(
   floors: Map<string, PaneBox>,
 ) {
   if ("id" in node) {
-    floors.set(pathKey(path), { width: shrinkFloor(width, widthSpan), height: shrinkFloor(height, heightSpan) })
+    floors.set(pathKey(path), {
+      width: shrinkFloor(width, axisFloor(node.id, "h", widthSpan)),
+      height: shrinkFloor(height, axisFloor(node.id, "v", heightSpan)),
+    })
     return
   }
   const span = trySpan(node, width, height)
@@ -202,8 +205,7 @@ function panesAboveFloors(
     && panesAboveFloors(node.second, [...path, 1], floors, width, Math.max(0, height - span.size))
 }
 
-function shrinkFloor(current: number, axisSpan: number): number {
-  const limit = axisSpan <= minPane * 2 ? Math.max(1, axisSpan * 0.08) : minPane
+function shrinkFloor(current: number, limit: number): number {
   return Math.min(Math.max(0, current), limit)
 }
 

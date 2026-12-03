@@ -29,6 +29,7 @@ public sealed class LayoutFile
 
 static class EditorLayout
 {
+    // 既定の下限。パネルごとの値は prototype/ui/src/paneMin.ts。
     public const double MinPane = 160;
 
     public static readonly string[] PaneIds = ["file", "aliasList", "wave", "spec", "loud", "otoBand", "source", "oto", "otoParams", "otoIni", "frq", "frqEdit", "bank", "analyze", "recList", "recScript", "rec", "guide", "level", "monitor"];
