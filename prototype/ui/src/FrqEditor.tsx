@@ -49,8 +49,6 @@ export function FrqEditor({
   const dragRef = useRef<{ x: number; y: number; points: { frame: number; midi: number; unvoiced: boolean }[] } | null>(null)
   const spanRef = useRef({ name: "", high: 0 })
   const frequency = view?.frequency ?? []
-  const hop = view?.hop ?? 0
-  const rate = view?.sampleRate || 44100
   const pixels = frequency.length === 0 ? 4 : Math.max(2, Math.min(4, 3600 / frequency.length))
   const span = pitchSpan(frequency)
   const width = Math.max(1, frequency.length) * pixels
@@ -259,7 +257,6 @@ export function FrqEditor({
         <button type="button" className="ghost-button" disabled={selected.length === 0} onClick={() => send({ type: "frq", op: "clear", frames: selected })}>
           −
         </button>
-        {hop > 0 && <span className="num text-[var(--muted)]">{(hop / rate).toFixed(4)} 秒 / 点</span>}
       </div>
       {message && <p className="p-3 pt-12 text-[var(--muted)]">{message}</p>}
       {frequency.length > 0 && (
