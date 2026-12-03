@@ -39,6 +39,7 @@ sealed class ProbeSession : IDisposable
     readonly DispatcherQueueTimer _otoRows;
     readonly DispatcherQueueTimer _prefixReload;
     FileSystemWatcher? _prefixWatch;
+    FileSystemWatcher? _prefixYamlWatch;
     string? _prefixWatchDir;
     string? _prefixStamp;
     int _prefixWatchGen;
@@ -346,6 +347,9 @@ sealed class ProbeSession : IDisposable
                     break;
                 case "prefix":
                     HandlePrefix(root);
+                    break;
+                case "prefixColor":
+                    HandlePrefixColor(root);
                     break;
                 case "bankPick":
                     _ = PickBankAsync(Text(root, "which"));
@@ -2791,21 +2795,21 @@ sealed class ProbeSession : IDisposable
         if (string.IsNullOrEmpty(_project))
             return;
         EnsurePrefixWatch();
-        if (!TryReadPrefix(out var rows, out var error))
+        if (!TryReadPrefix(out var book, out var error))
         {
             if (error != null)
                 Post(new { type = "failed", message = error });
             return;
         }
 
-        SendPrefix(rows, onlyIfChanged: false);
+        SendPrefix(book!, onlyIfChanged: false);
     }
 
     void ReloadPrefixFromDisk()
     {
         if (_disposed || string.IsNullOrEmpty(_project))
             return;
-        if (!TryReadPrefix(out var rows, out var error))
+        if (!TryReadPrefix(out var book, out var error))
         {
             if (error != null && ++_prefixReloadTries <= 8)
             {
@@ -2820,18 +2824,18 @@ sealed class ProbeSession : IDisposable
         }
 
         _prefixReloadTries = 0;
-        SendPrefix(rows, onlyIfChanged: true);
+        SendPrefix(book!, onlyIfChanged: true);
     }
 
-    bool TryReadPrefix(out PrefixRow[] rows, out string? error)
+    bool TryReadPrefix(out VoiceBook? book, out string? error)
     {
-        rows = [];
+        book = null;
         error = null;
         if (string.IsNullOrEmpty(_project))
             return false;
         try
         {
-            rows = PrefixMap.Read(_project);
+            book = PrefixColors.Read(_project);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -2841,16 +2845,33 @@ sealed class ProbeSession : IDisposable
         }
     }
 
-    void SendPrefix(PrefixRow[] rows, bool onlyIfChanged)
+    void SendPrefix(VoiceBook book, bool onlyIfChanged)
     {
-        var stamp = string.Join('\n', rows.Select(row => row.Prefix + "\t" + row.Suffix));
-        if (onlyIfChanged && stamp == _prefixStamp)
+        var main = book.Colors[0];
+        var stamp = new StringBuilder();
+        foreach (var color in book.Colors)
+        {
+            stamp.Append(color.Name).Append('\n');
+            for (var i = 0; i < color.Set.Length; i++)
+                stamp.Append(color.Set[i] ? '1' : '0').Append(color.Prefix[i]).Append('\t').Append(color.Suffix[i]).Append('\n');
+        }
+
+        var text = stamp.ToString();
+        if (onlyIfChanged && text == _prefixStamp)
             return;
-        _prefixStamp = stamp;
+        _prefixStamp = text;
         Post(new
         {
             type = "prefix",
-            rows = rows.Select(row => new { note = row.Note, prefix = row.Prefix, suffix = row.Suffix }).ToArray(),
+            colors = book.Colors.Select(color => new
+            {
+                name = color.Name,
+                rows = PrefixMap.Notes.Select((note, index) =>
+                {
+                    var shown = PrefixColors.Shown(color, index, main);
+                    return new { note, prefix = shown.Prefix, suffix = shown.Suffix, set = color.Name.Length == 0 || color.Set[index] };
+                }).ToArray(),
+            }).ToArray(),
         });
     }
 
@@ -2891,6 +2912,17 @@ sealed class ProbeSession : IDisposable
         };
         watcher.EnableRaisingEvents = true;
         _prefixWatch = watcher;
+        var yaml = new FileSystemWatcher(_project, PrefixColors.YamlName)
+        {
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.CreationTime,
+            IncludeSubdirectories = false,
+        };
+        yaml.Changed += (_, _) => SchedulePrefixReload();
+        yaml.Created += (_, _) => SchedulePrefixReload();
+        yaml.Deleted += (_, _) => SchedulePrefixReload();
+        yaml.Renamed += (_, _) => SchedulePrefixReload();
+        yaml.EnableRaisingEvents = true;
+        _prefixYamlWatch = yaml;
     }
 
     void SchedulePrefixReload()
@@ -2917,10 +2949,18 @@ sealed class ProbeSession : IDisposable
         _prefixWatchDir = null;
         var watch = _prefixWatch;
         _prefixWatch = null;
-        if (watch == null)
+        var yaml = _prefixYamlWatch;
+        _prefixYamlWatch = null;
+        if (watch != null)
+        {
+            watch.EnableRaisingEvents = false;
+            watch.Dispose();
+        }
+
+        if (yaml == null)
             return;
-        watch.EnableRaisingEvents = false;
-        watch.Dispose();
+        yaml.EnableRaisingEvents = false;
+        yaml.Dispose();
     }
 
     void HandlePrefix(JsonElement root)
@@ -2933,7 +2973,8 @@ sealed class ProbeSession : IDisposable
 
         try
         {
-            var error = PrefixMap.Write(_project, Text(root, "note"), Text(root, "prefix"), Text(root, "suffix"));
+            var set = !root.TryGetProperty("set", out var flag) || flag.ValueKind != JsonValueKind.False;
+            var error = PrefixColors.SetCell(_project, Text(root, "color"), Text(root, "note"), Text(root, "prefix"), Text(root, "suffix"), set);
             if (error != null)
                 Post(new { type = "failed", message = error });
         }
@@ -2943,6 +2984,55 @@ sealed class ProbeSession : IDisposable
         }
 
         PostPrefix();
+    }
+
+    void HandlePrefixColor(JsonElement root)
+    {
+        if (string.IsNullOrEmpty(_project))
+        {
+            Post(new { type = "failed", message = "フォルダを開いてください。" });
+            return;
+        }
+
+        try
+        {
+            var op = Text(root, "op");
+            string? error;
+            if (op == "delete")
+                error = PrefixColors.DeleteColor(_project, Text(root, "name"));
+            else if (op == "add")
+                error = PrefixColors.AddColor(_project, Text(root, "name"), PrefixRows(root));
+            else
+                error = "操作が違います。";
+            if (error != null)
+                Post(new { type = "failed", message = error });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Post(new { type = "failed", message = ex.Message });
+        }
+
+        PostPrefix();
+    }
+
+    static List<PrefixRow>? PrefixRows(JsonElement root)
+    {
+        if (!root.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array)
+            return null;
+        var list = new List<PrefixRow>();
+        foreach (var item in rows.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+                continue;
+            if (item.TryGetProperty("set", out var flag) && flag.ValueKind == JsonValueKind.False)
+                continue;
+            var note = Text(item, "note");
+            if (note == null)
+                continue;
+            list.Add(new PrefixRow(note, Text(item, "prefix") ?? "", Text(item, "suffix") ?? ""));
+        }
+
+        return list;
     }
 
     void OpenVoice(string folder)

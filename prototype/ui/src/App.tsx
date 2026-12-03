@@ -1565,8 +1565,8 @@ export function App() {
       setEffects(snap.effects)
     if (commands.some((command) => command.type === "bank") && snap.bank)
       setBank((current) => current ? { ...current, ...snap.bank, type: "bank" } : current)
-    if (commands.some((command) => command.type === "prefix"))
-      setPrefixMap({ type: "prefix", rows: snap.prefix })
+    if (commands.some((command) => command.type === "prefix" || command.type === "prefixColor"))
+      setPrefixMap({ type: "prefix", colors: snap.prefix.map((color) => ({ name: color.name, rows: color.rows.map((row) => ({ ...row })) })) })
     if (commands.some((command) => command.type === "appearance")) {
       const next = snap.appearance
       setTheme(next.theme)

@@ -306,6 +306,25 @@ static class VoicebankText
         return yaml;
     }
 
+    public static string QuoteYaml(string value) => Quote(value);
+
+    // block はキー行から始まる本文。null のときはそのキーを消す。
+    public static string ReplaceTopBlock(string? existing, string key, string? block)
+    {
+        var pieces = string.IsNullOrEmpty(existing) ? [] : ParsePieces(existing);
+        if (string.IsNullOrEmpty(block))
+            RemoveKey(pieces, key);
+        else
+        {
+            var raw = block.Replace("\r\n", "\n", StringComparison.Ordinal).Replace('\r', '\n');
+            if (!raw.EndsWith('\n'))
+                raw += "\n";
+            Replace(pieces, key, new YamlPiece { Kind = "block", Key = key, Raw = raw });
+        }
+
+        return Emit(pieces);
+    }
+
     public static string ApplyYaml(string? existing, VoicebankYaml yaml)
     {
         var pieces = string.IsNullOrEmpty(existing) ? [] : ParsePieces(existing);

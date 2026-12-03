@@ -35,7 +35,7 @@ export function mapCopyText(rows: PrefixRow[], rect: CellRect): string {
   return lines.join("\n")
 }
 
-export function mapPasteCommands(rows: PrefixRow[], active: CellPos, selection: CellRect, text: string): PageCommand[] {
+export function mapPasteCommands(rows: PrefixRow[], active: CellPos, selection: CellRect, text: string, color = ""): PageCommand[] {
   const grid = parseGrid(text)
   const one = grid.length === 1 && (grid[0]?.length ?? 0) === 1
   const wide = selection.r0 !== selection.r1 || selection.c0 !== selection.c1
@@ -61,13 +61,13 @@ export function mapPasteCommands(rows: PrefixRow[], active: CellPos, selection: 
     const source = rows[row]
     if (!source || (draft.prefix === source.prefix && draft.suffix === source.suffix))
       continue
-    commands.push({ type: "prefix", note: source.note, prefix: draft.prefix, suffix: draft.suffix })
+    commands.push({ type: "prefix", color, note: source.note, prefix: draft.prefix, suffix: draft.suffix })
   }
   return commands
 }
 
-export function mapCommitCommands(rows: PrefixRow[], pos: CellPos, text: string): PageCommand[] {
-  return mapPasteCommands(rows, pos, normalizeRect(pos, pos), text)
+export function mapCommitCommands(rows: PrefixRow[], pos: CellPos, text: string, color = ""): PageCommand[] {
+  return mapPasteCommands(rows, pos, normalizeRect(pos, pos), text, color)
 }
 
 function writeCell(drafts: Map<number, { prefix: string; suffix: string }>, rows: PrefixRow[], row: number, col: number, text: string): void {

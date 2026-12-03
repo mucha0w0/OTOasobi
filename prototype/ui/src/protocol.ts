@@ -29,7 +29,9 @@ export type PageCommand =
   | { type: "frq"; op: "clear"; frames: number[] }
   | { type: "bank"; generation: number; name: string; image: string; sample: string; author: string; web: string; profile: BankRow[]; extra: string; readme: string; voice: string; version: string; locales: BankLocale[]; portrait: string; opacity: number; height: number }
   | { type: "voice"; name: string; op?: "create" }
-  | { type: "prefix"; note: string; prefix: string; suffix: string }
+  | { type: "prefix"; color?: string; note: string; prefix: string; suffix: string; set?: boolean }
+  | { type: "prefixColor"; op: "add"; name: string; rows?: PrefixRow[] }
+  | { type: "prefixColor"; op: "delete"; name: string }
   | { type: "bankPick"; which: "icon" | "portrait" }
   | { type: "effects"; op: "set"; noiseEnabled: boolean; noiseReduction: number; highpassEnabled: boolean; highpassHz: number; highpassSlope: number; eqEnabled: boolean; gains: number[]; compressorEnabled: boolean; compressorRatio: number; compressorReduction: number; normalizeEnabled: boolean; normalizeTarget: number }
   | { type: "effects"; op: "preset"; name: string }
@@ -210,11 +212,13 @@ export type BankRow = { label: string; value: string; fullwidth: boolean }
 
 export type BankLocale = { code: string; name: string }
 
-export type PrefixRow = { note: string; prefix: string; suffix: string }
+export type PrefixRow = { note: string; prefix: string; suffix: string; set?: boolean }
+
+export type PrefixColor = { name: string; rows: PrefixRow[] }
 
 export type PrefixEvent = {
   type: "prefix"
-  rows: PrefixRow[]
+  colors: PrefixColor[]
 }
 
 export type BankEvent = {
@@ -741,18 +745,33 @@ function parseMarks(value: unknown): OtoMark[] {
 }
 
 function parsePrefix(value: Record<string, unknown>): PrefixEvent | null {
-  if (!Array.isArray(value.rows))
+  const colors = Array.isArray(value.colors)
+    ? value.colors.flatMap((item) => {
+        if (!isRecord(item) || typeof item.name !== "string" || !Array.isArray(item.rows))
+          return []
+        return [{ name: item.name, rows: parsePrefixRows(item.rows) }]
+      })
+    : []
+  if (colors.length === 0 && Array.isArray(value.rows))
+    colors.push({ name: "", rows: parsePrefixRows(value.rows) })
+  if (colors.length === 0)
     return null
-  const rows = value.rows.flatMap((item) => {
+  if (!colors.some((color) => color.name === ""))
+    colors.unshift({ name: "", rows: [] })
+  return { type: "prefix", colors }
+}
+
+function parsePrefixRows(value: unknown[]): PrefixRow[] {
+  return value.flatMap((item) => {
     if (!isRecord(item) || typeof item.note !== "string")
       return []
     return [{
       note: item.note,
       prefix: typeof item.prefix === "string" ? item.prefix : "",
       suffix: typeof item.suffix === "string" ? item.suffix : "",
+      set: item.set !== false,
     }]
   })
-  return { type: "prefix", rows }
 }
 
 function parseBank(value: Record<string, unknown>): BankEvent | null {

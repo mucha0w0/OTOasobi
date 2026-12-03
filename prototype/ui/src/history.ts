@@ -1,6 +1,6 @@
 import { sameName } from "./filePick"
 import { otoField } from "./otoFields"
-import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand, PrefixEvent, PrefixRow } from "./protocol"
+import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand, PrefixColor, PrefixEvent } from "./protocol"
 import type { PhoneSpan } from "./spans"
 import type { ThemeChoice } from "./theme"
 
@@ -59,7 +59,7 @@ export type EditSnapshot = {
   spans: PhoneSpan[]
   effects: EffectsEvent | null
   bank: BankSnapshot | null
-  prefix: PrefixRow[]
+  prefix: PrefixColor[]
   appearance: AppearanceSnapshot
   devices: { inputId: string; outputId: string }
   monitor: boolean
@@ -233,7 +233,10 @@ export function absorbBank(snapshot: EditSnapshot, event: BankEvent): EditSnapsh
 }
 
 export function absorbPrefix(snapshot: EditSnapshot, event: PrefixEvent): EditSnapshot {
-  return { ...snapshot, prefix: event.rows.map((row) => ({ ...row })) }
+  return {
+    ...snapshot,
+    prefix: event.colors.map((color) => ({ name: color.name, rows: color.rows.map((row) => ({ ...row, set: row.set !== false })) })),
+  }
 }
 
 export function describeEdit(command: PageCommand, snapshot: EditSnapshot): PendingEdit | null {
@@ -246,6 +249,8 @@ export function describeEdit(command: PageCommand, snapshot: EditSnapshot): Pend
       return describeBank(command, snapshot)
     case "prefix":
       return describePrefix(command, snapshot)
+    case "prefixColor":
+      return describePrefixColor(command, snapshot)
     case "appearance":
       return describeAppearance(command, snapshot)
     case "setDevices":
@@ -272,7 +277,24 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
     case "prefix":
       return {
         ...snapshot,
-        prefix: snapshot.prefix.map((row) => row.note === command.note ? { note: command.note, prefix: command.prefix, suffix: command.suffix } : row),
+        prefix: snapshot.prefix.map((color) => color.name !== (command.color ?? "") ? color : {
+          ...color,
+          rows: color.rows.map((row) => row.note === command.note
+            ? { note: command.note, prefix: command.set === false ? row.prefix : command.prefix, suffix: command.set === false ? row.suffix : command.suffix, set: command.set !== false }
+            : row),
+        }),
+      }
+    case "prefixColor":
+      if (command.op === "delete")
+        return { ...snapshot, prefix: snapshot.prefix.filter((color) => color.name !== command.name) }
+      if (snapshot.prefix.some((color) => color.name === command.name))
+        return snapshot
+      return {
+        ...snapshot,
+        prefix: [...snapshot.prefix, {
+          name: command.name,
+          rows: (command.rows ?? snapshot.prefix.find((color) => color.name === "")?.rows ?? []).map((row) => ({ ...row, set: row.set !== false })),
+        }],
       }
     case "bank":
       return {
@@ -898,10 +920,29 @@ function bankCommand(bank: BankSnapshot): PageCommand {
 }
 
 function describePrefix(command: Extract<PageCommand, { type: "prefix" }>, snapshot: EditSnapshot): PendingEdit | null {
-  const row = snapshot.prefix.find((item) => item.note === command.note)
-  if (!row || (row.prefix === command.prefix && row.suffix === command.suffix))
+  const colorName = command.color ?? ""
+  const row = snapshot.prefix.find((item) => item.name === colorName)?.rows.find((item) => item.note === command.note)
+  if (!row)
     return null
-  return edit(`prefix.${command.note}`, true, [{ type: "prefix", note: row.note, prefix: row.prefix, suffix: row.suffix }], [command])
+  const same = row.prefix === command.prefix && row.suffix === command.suffix
+  if (same && row.set !== false)
+    return null
+  const undo: PageCommand = row.set === false
+    ? { type: "prefix", color: colorName, note: row.note, prefix: row.prefix, suffix: row.suffix, set: false }
+    : { type: "prefix", color: colorName, note: row.note, prefix: row.prefix, suffix: row.suffix }
+  return edit(`prefix.${colorName}.${command.note}`, true, [undo], [command])
+}
+
+function describePrefixColor(command: Extract<PageCommand, { type: "prefixColor" }>, snapshot: EditSnapshot): PendingEdit | null {
+  if (command.op === "add") {
+    if (command.name.length === 0 || snapshot.prefix.some((color) => color.name === command.name))
+      return null
+    return edit(`prefixColor.${command.name}`, false, [{ type: "prefixColor", op: "delete", name: command.name }], [command])
+  }
+  const color = snapshot.prefix.find((item) => item.name === command.name)
+  if (!color || command.name.length === 0)
+    return null
+  return edit(`prefixColor.${command.name}`, false, [{ type: "prefixColor", op: "add", name: command.name, rows: color.rows.map((row) => ({ ...row })) }], [command])
 }
 
 function describeBank(command: Extract<PageCommand, { type: "bank" }>, snapshot: EditSnapshot): PendingEdit | null {

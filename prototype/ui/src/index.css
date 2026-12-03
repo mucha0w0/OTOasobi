@@ -224,6 +224,28 @@ html[data-panels-locked="1"] .split-y.is-hot > .split-line {
   cursor: cell;
 }
 
+.map-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.map-editor .sheet-wrap {
+  height: auto;
+  flex: 1;
+}
+
+.map-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  cursor: default;
+  border-bottom: 1px solid var(--line);
+}
+
 .sheet-wrap:focus {
   outline: none;
 }

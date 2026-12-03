@@ -16,12 +16,21 @@ import {
   tabCell,
   type CellPos,
 } from "./otoSheet"
-import type { PageCommand, PrefixEvent } from "./protocol"
+import type { PageCommand, PrefixEvent, PrefixRow } from "./protocol"
 
 const cols = mapColumns.length
 
 export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (command: PageCommand) => void }) {
-  const rows = map ? [...map.rows].reverse() : []
+  const colors = map?.colors ?? []
+  const named = colors.filter((color) => color.name !== "")
+  const [byColor, setByColor] = useState(false)
+  const [color, setColor] = useState("")
+  const [colorName, setColorName] = useState("")
+  const [removing, setRemoving] = useState(false)
+  const opened = useRef(false)
+  const rows = shownRows(colors, byColor ? color : "")
+  const colorRef = useRef("")
+  colorRef.current = byColor ? color : ""
   const [active, setActive] = useState<CellPos>({ row: 0, col: 0 })
   const [extent, setExtent] = useState<CellPos>({ row: 0, col: 0 })
   const [draft, setDraft] = useState("")
@@ -115,6 +124,18 @@ export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (comman
     }
   }, [])
 
+  useEffect(() => {
+    if (!map) {
+      opened.current = false
+      return
+    }
+    if (opened.current)
+      return
+    opened.current = true
+    setByColor(map.colors.some((item) => item.name !== ""))
+    setColor("")
+  }, [map])
+
   if (rows.length === 0)
     return null
 
@@ -127,7 +148,7 @@ export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (comman
   }
 
   function sendText(text: string, origin = activeRef.current, selection = normalizeRect(activeRef.current, extentRef.current)) {
-    for (const command of mapPasteCommands(rowsRef.current, origin, selection, text))
+    for (const command of mapPasteCommands(rowsRef.current, origin, selection, text, colorRef.current))
       send(command)
   }
 
@@ -138,7 +159,7 @@ export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (comman
     const text = draftRef.current
     editRef.current = null
     setEditAt(null)
-    for (const command of mapCommitCommands(rowsRef.current, pos, text))
+    for (const command of mapCommitCommands(rowsRef.current, pos, text, colorRef.current))
       send(command)
   }
 
@@ -178,8 +199,48 @@ export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (comman
     focusGrid()
   }
 
+  function addColor() {
+    const name = colorName.trim()
+    if (name.length === 0)
+      return
+    send({ type: "prefixColor", op: "add", name })
+    setColorName("")
+    setColor(name)
+    setByColor(true)
+  }
+
   return (
-    <div
+    <div className="map-editor">
+      <div className="map-colors">
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={byColor} onChange={(event) => setByColor(event.target.checked)} />
+          ボイスカラーごとに設定する
+        </label>
+        {byColor && (
+          <>
+            <select className="field" aria-label="ボイスカラー" value={named.some((item) => item.name === color) ? color : ""} onChange={(event) => setColor(event.target.value)}>
+              <option value="">通常</option>
+              {named.map((item) => <option key={item.name} value={item.name}>{item.name}</option>)}
+            </select>
+            <input
+              className="field w-28"
+              aria-label="ボイスカラーの名前"
+              value={colorName}
+              spellCheck={false}
+              onChange={(event) => setColorName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter")
+                  return
+                event.preventDefault()
+                addColor()
+              }}
+            />
+            <button type="button" className="ghost-button" onClick={addColor}>追加</button>
+            {color !== "" && <button type="button" className="ghost-button" onClick={() => setRemoving(true)}>削除</button>}
+          </>
+        )}
+      </div>
+      <div
       ref={gridRef}
       tabIndex={0}
       aria-label="mapエディター"
@@ -364,7 +425,28 @@ export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (comman
         </table>
       </div>
     </div>
+      {removing && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
+            <h2 className="text-base font-semibold">{color} を削除しますか？</h2>
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="ghost-button flex-1" onClick={() => setRemoving(false)}>いいえ</button>
+              <button type="button" className="accent-button flex-1" onClick={() => {
+                setRemoving(false)
+                send({ type: "prefixColor", op: "delete", name: color })
+                setColor("")
+              }}>はい</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
   )
+}
+
+function shownRows(colors: { name: string; rows: PrefixRow[] }[], name: string): PrefixRow[] {
+  const color = colors.find((item) => item.name === name) ?? colors.find((item) => item.name === "")
+  return color ? [...color.rows].reverse() : []
 }
 
 function onEditorKey(

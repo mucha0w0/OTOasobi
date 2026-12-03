@@ -346,11 +346,30 @@ describe("frq のラジオ", () => {
 
 describe("prefix.map", () => {
   it("変えた音の前と後だけを戻す", () => {
-    const current = { ...emptySnapshot(), prefix: [{ note: "D4", prefix: "", suffix: "D4" }] }
-    const command = { type: "prefix" as const, note: "D4", prefix: "A4\\", suffix: "D4" }
+    const current = { ...emptySnapshot(), prefix: [{ name: "", rows: [{ note: "D4", prefix: "", suffix: "D4", set: true }] }] }
+    const command = { type: "prefix" as const, color: "", note: "D4", prefix: "A4\\", suffix: "D4" }
     const edit = describeEdit(command, current)
-    expect(edit?.undo).toEqual([{ type: "prefix", note: "D4", prefix: "", suffix: "D4" }])
-    expect(applySnapshot(current, command).prefix[0]).toEqual({ note: "D4", prefix: "A4\\", suffix: "D4" })
+    expect(edit?.undo).toEqual([{ type: "prefix", color: "", note: "D4", prefix: "", suffix: "D4" }])
+    expect(applySnapshot(current, command).prefix[0]?.rows[0]).toEqual({ note: "D4", prefix: "A4\\", suffix: "D4", set: true })
+  })
+
+  it("色の付いていない音を戻すときは、その色の音域から外す", () => {
+    const current = {
+      ...emptySnapshot(),
+      prefix: [{ name: "Clear", rows: [{ note: "C4", prefix: "", suffix: "A3", set: false }] }],
+    }
+    const command = { type: "prefix" as const, color: "Clear", note: "C4", prefix: "", suffix: "X" }
+    const edit = describeEdit(command, current)
+    expect(edit?.undo).toEqual([{ type: "prefix", color: "Clear", note: "C4", prefix: "", suffix: "A3", set: false }])
+  })
+
+  it("消した色は、その前と後を戻す", () => {
+    const rows = [{ note: "C4", prefix: "", suffix: "C", set: true }]
+    const current = { ...emptySnapshot(), prefix: [{ name: "", rows: [] }, { name: "Clear", rows }] }
+    const command = { type: "prefixColor" as const, op: "delete" as const, name: "Clear" }
+    const edit = describeEdit(command, current)
+    expect(edit?.undo).toEqual([{ type: "prefixColor", op: "add", name: "Clear", rows }])
+    expect(applySnapshot(current, command).prefix.map((color) => color.name)).toEqual([""])
   })
 })
 

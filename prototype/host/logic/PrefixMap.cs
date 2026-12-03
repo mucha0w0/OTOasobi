@@ -31,13 +31,19 @@ static class PrefixMap
         return rows;
     }
 
+    public static bool TryNote(string? note, out int index) => NoteIndex().TryGetValue(note ?? "", out index);
+
     public static string? Write(string folder, string? note, string? prefix, string? suffix)
     {
-        var index = NoteIndex();
-        if (note == null || !index.TryGetValue(note, out var at))
+        if (!TryNote(note, out var at))
             return "音名が違います。";
         var rows = Read(folder);
         rows[at] = new PrefixRow(Notes[at], Clean(prefix), Clean(suffix));
+        return WriteAll(folder, rows);
+    }
+
+    public static string? WriteAll(string folder, IReadOnlyList<PrefixRow> rows)
+    {
         var text = Format(rows);
         var encoding = VoicebankText.Resolve(VoicebankText.CollectVotes(folder), text);
         if (!VoicebankText.CanEncode(text, encoding))
@@ -90,7 +96,7 @@ static class PrefixMap
         return notes;
     }
 
-    static string Clean(string? value)
+    public static string Clean(string? value)
     {
         if (string.IsNullOrEmpty(value))
             return "";
