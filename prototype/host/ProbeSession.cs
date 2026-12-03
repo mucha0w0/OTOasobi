@@ -1660,6 +1660,7 @@ sealed class ProbeSession : IDisposable
             var phase = 0;
             var previous = 0.0;
             var wrapped = false;
+            var rewound = false;
             while (schedule == _recordScheduleGen && !_disposed)
             {
                 var position = await PlayerPositionAsync();
@@ -1667,14 +1668,34 @@ sealed class ProbeSession : IDisposable
                     return;
                 if (position < 0)
                 {
-                    if (!(phase == 0 && lap == 0))
+                    if (phase == 0 && lap == 0)
+                    {
+                        await Task.Delay(20);
+                        continue;
+                    }
+
+                    if (!advance)
                         return;
+                    await _player.RestartAsync();
+                    rewound = true;
+                    wrapped = true;
+                    previous = 0;
                     await Task.Delay(20);
                     continue;
                 }
 
-                if (position + 0.08 < previous)
+                if (advance && !rewound && previous + 0.05 < plan.DurationSeconds && position + 0.02 >= plan.DurationSeconds)
+                {
+                    await _player.RestartAsync();
+                    rewound = true;
+                }
+
+                if (position + 0.08 < previous || (rewound && position < 0.25))
+                {
                     wrapped = true;
+                    rewound = false;
+                }
+
                 previous = position;
                 if (phase == 0)
                 {
