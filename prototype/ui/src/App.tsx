@@ -42,7 +42,7 @@ import { RecListPanel, RecScriptPanel } from "./RecPanels"
 import { LogBar, noticeTone, ToneRow, type NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
 import { PaneSlots } from "./paneSlots"
-import { SettingsDialog, settingsTabs } from "./settings"
+import { SettingsDialog, settingsTabs, type TemplateGroup } from "./settings"
 import { GuidePanel, LevelPanel, MonitorPanel, RecPanel, type GuideFileState } from "./SidePanels"
 import type { PhoneSpan } from "./spans"
 import { buttonColors, correctAccent, defaultAccent, resolveTheme, type ThemeChoice } from "./theme"
@@ -60,6 +60,26 @@ function applyPanelsLocked(locked: boolean) {
 }
 
 const pictureKeep = 12
+
+const presetListFallback = {
+  oto: [{ name: "初期値", builtIn: true }],
+  cvvc: [{ name: "初期値", builtIn: true }],
+  effects: [
+    { name: "標準", builtIn: true },
+    { name: "明るく整える", builtIn: true },
+    { name: "暖かく整える", builtIn: true },
+    { name: "明瞭に整える", builtIn: true },
+  ],
+}
+
+function templateGroups(layout: LayoutTemplateItem[], presets: typeof presetListFallback): TemplateGroup[] {
+  return [
+    { id: "layout", title: "配置", items: layout },
+    { id: "oto", title: "単独音", items: presets.oto },
+    { id: "cvvc", title: "CVVC", items: presets.cvvc },
+    { id: "effects", title: "エフェクター", items: presets.effects },
+  ]
+}
 
 type KeptPicture = { picture: PreviewEvent; columns: number }
 
@@ -248,6 +268,7 @@ export function App() {
   const [creating, setCreating] = useState(false)
   const createOpenRef = useRef(false)
   const [templates, setTemplates] = useState<LayoutTemplateItem[]>([])
+  const [presetLists, setPresetLists] = useState(presetListFallback)
   const [templateOpen, setTemplateOpen] = useState(false)
   const [templateName, setTemplateName] = useState("")
   const [plugins, setPlugins] = useState<PluginItem[]>([])
@@ -1016,6 +1037,14 @@ export function App() {
       case "templates":
         setTemplates(event.items)
         break
+      case "presetLists":
+        setPresetLists((current) => {
+          const next = { ...current }
+          for (const group of event.groups)
+            next[group.id] = group.items
+          return next
+        })
+        break
       case "appearance":
         snapRef.current = {
           ...(snapRef.current ?? emptySnapshot()),
@@ -1244,6 +1273,26 @@ export function App() {
     keepRatios.current = keep
     setLayout(next)
     sendRef.current({ type: "layout", root: next, keepRatios: keep })
+  }
+
+  function sendCatalog(group: string, command: { op: "rename"; name: string; to: string } | { op: "delete"; name: string } | { op: "move"; name: string; to: "up" | "down" }) {
+    if (group === "layout") {
+      if (command.op === "rename")
+        sendRef.current({ type: "template", op: "rename", name: command.name, to: command.to })
+      else if (command.op === "move")
+        sendRef.current({ type: "template", op: "move", name: command.name, to: command.to })
+      else
+        sendRef.current({ type: "template", op: "delete", name: command.name })
+      return
+    }
+    if (group !== "oto" && group !== "cvvc" && group !== "effects")
+      return
+    if (command.op === "rename")
+      sendRef.current({ type: "presetList", group, op: "rename", name: command.name, to: command.to })
+    else if (command.op === "move")
+      sendRef.current({ type: "presetList", group, op: "move", name: command.name, to: command.to })
+    else
+      sendRef.current({ type: "presetList", group, op: "delete", name: command.name })
   }
 
   function applyTemplate(name: string) {
@@ -2151,10 +2200,10 @@ export function App() {
               },
             },
             {
-              items: layoutTemplates,
-              onRename: (name, to) => sendRef.current({ type: "template", op: "rename", name, to }),
-              onDelete: (name) => sendRef.current({ type: "template", op: "delete", name }),
-              onMove: (name, to) => sendRef.current({ type: "template", op: "move", name, to }),
+              groups: templateGroups(layoutTemplates, presetLists),
+              onRename: (group, name, to) => sendCatalog(group, { op: "rename", name, to }),
+              onDelete: (group, name) => sendCatalog(group, { op: "delete", name }),
+              onMove: (group, name, to) => sendCatalog(group, { op: "move", name, to }),
             },
           )}
           onClose={() => setSettings(false)}

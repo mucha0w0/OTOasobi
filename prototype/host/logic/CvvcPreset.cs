@@ -24,8 +24,18 @@ static class CvvcPresetStore
 {
     public static string FilePath { get; } = NamedList.DataFile("cvvc-presets.json");
 
+    public static string OrderPath { get; } = NamedList.DataFile("cvvc-presets-order.json");
+
+    static readonly string[] BuiltInNames = [CvvcPreset.BuiltInName];
+
     public static IReadOnlyList<CvvcPreset> Load() =>
         JsonFiles.ReadList<CvvcPreset>(FilePath, Normalize);
+
+    public static List<NamedCatalog.Item> Catalog() =>
+        NamedCatalog.Arrange(NamedCatalog.ReadOrder(OrderPath), Load().Select(preset => preset.Name), BuiltInNames);
+
+    public static string? Commit(Func<List<CvvcPreset>, List<string>, string?> edit) =>
+        NamedCatalog.Commit(() => Load().ToList(), preset => preset.Name, Save, OrderPath, BuiltInNames, edit);
 
     public static List<CvvcPreset> Normalize(IEnumerable<CvvcPreset>? list) =>
         NamedList.Collect(

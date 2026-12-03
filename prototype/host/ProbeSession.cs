@@ -350,6 +350,9 @@ sealed class ProbeSession : IDisposable
                 case "template":
                     ApplyTemplate(Text(root, "op"), Text(root, "name"), Text(root, "to"));
                     break;
+                case "presetList":
+                    EditPresetList(Text(root, "group"), Text(root, "op"), Text(root, "name"), Text(root, "to"));
+                    break;
                 case "appearance":
                     SaveAppearance(root);
                     break;
@@ -457,6 +460,7 @@ sealed class ProbeSession : IDisposable
         PostEffects(wave: true);
         PostRecent();
         PostTemplates();
+        PostPresetLists();
         PostAppearance();
     }
 
@@ -492,6 +496,7 @@ sealed class ProbeSession : IDisposable
             _rec.OpenFolder(_folder);
             OpenVoice(_folder);
             PostOto();
+            PostPresetLists();
             PostRec();
             PostFrqCount();
             EnsureWorkSessionFile();
@@ -735,6 +740,7 @@ sealed class ProbeSession : IDisposable
         _rec.OpenFolder(folder);
         OpenVoice(folder);
         PostOto();
+        PostPresetLists();
         PostRec();
         PostFrqCount();
         EnsureWorkSessionFile();
@@ -1951,6 +1957,7 @@ sealed class ProbeSession : IDisposable
                 if (presetError != null)
                     Post(new { type = "failed", message = presetError });
                 RememberOto(true);
+                PostPresetLists();
                 break;
             case "alias":
                 _oto.SetAlias(Text(root, "which"), root.TryGetProperty("on", out var aliasOn) && aliasOn.ValueKind == JsonValueKind.True);
@@ -2101,6 +2108,7 @@ sealed class ProbeSession : IDisposable
         else
             Post(new { type = "notice", message = "設定を保存しました。" });
         PostOto();
+        PostPresetLists();
     }
 
     void LoadSettings(string? name)
@@ -2111,6 +2119,7 @@ sealed class ProbeSession : IDisposable
         else
             Post(new { type = "notice", message = "設定を読み込みました。" });
         PostOto();
+        PostPresetLists();
     }
 
     void BeginAnalyze(bool force)
@@ -2948,6 +2957,64 @@ sealed class ProbeSession : IDisposable
             return fallback;
         }
     }
+
+    void EditPresetList(string? group, string? op, string? name, string? to)
+    {
+        var error = group switch
+        {
+            "oto" or "cvvc" => _oto.EditPresets(group, op, name, to),
+            "effects" => EditEffectPresets(op, name, to),
+            _ => "プリセットがありません。",
+        };
+        if (error != null)
+            Post(new { type = "failed", message = error });
+        PostPresetLists();
+        if (group is "oto" or "cvvc")
+            PostOto();
+        if (group == "effects")
+            PostEffects(false);
+    }
+
+    static string? EditEffectPresets(string? op, string? name, string? to) => op switch
+    {
+        "rename" => EffectRackPresetStore.Commit((stored, order) => NamedCatalog.TryRename(
+            stored,
+            order,
+            preset => preset.Name,
+            (preset, next) => preset.Name = next,
+            EffectRackPresetStore.IsListedBuiltIn,
+            name,
+            to,
+            EffectRackPreset.IsReservedName)),
+        "delete" => EffectRackPresetStore.Commit((stored, order) => NamedCatalog.TryDelete(
+            stored,
+            order,
+            preset => preset.Name,
+            EffectRackPresetStore.IsListedBuiltIn,
+            name)),
+        "move" => EffectRackPresetStore.Commit((stored, order) => NamedCatalog.TryMove(order, name, to == "up" ? -1 : 1)),
+        _ => "プリセットがありません。",
+    };
+
+    void PostPresetLists()
+    {
+        Post(new
+        {
+            type = "presetLists",
+            groups = new object[]
+            {
+                PresetGroup("oto", OtoPresetStore.Catalog()),
+                PresetGroup("cvvc", CvvcPresetStore.Catalog()),
+                PresetGroup("effects", EffectRackPresetStore.Catalog()),
+            },
+        });
+    }
+
+    static object PresetGroup(string id, IEnumerable<NamedCatalog.Item> items) => new
+    {
+        id,
+        items = items.Select(item => new { name = item.Name, builtIn = item.BuiltIn }).ToArray(),
+    };
 
     void PostTemplates()
     {

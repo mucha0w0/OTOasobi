@@ -43,6 +43,9 @@ export type PageCommand =
   | { type: "template"; op: "apply" | "save" | "delete"; name: string }
   | { type: "template"; op: "rename"; name: string; to: string }
   | { type: "template"; op: "move"; name: string; to: "up" | "down" }
+  | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "rename"; name: string; to: string }
+  | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "delete"; name: string }
+  | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "move"; name: string; to: "up" | "down" }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
   | { type: "update"; op: "check" | "apply" | "file" | "folder" }
   | { type: "oto"; op: "mode"; mode: string }
@@ -135,6 +138,7 @@ export type HostEvent =
   | { type: "recent"; folders: { path: string; name: string }[] }
   | { type: "projectPlace"; path: string }
   | { type: "templates"; items: LayoutTemplateItem[] }
+  | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
   | { type: "update"; phase: "prompt" | "current" | "unavailable" | "progress" | "done" | "failed"; title: string; body: string }
   | SavedEvent
@@ -580,6 +584,22 @@ export function parseHostEvent(value: unknown): HostEvent | null {
             ? [{ name: item.name, builtIn: item.builtIn === true }]
             : [])
           : strings(value.names).map((name) => ({ name, builtIn: false })),
+      }
+    case "presetLists":
+      return {
+        type: "presetLists",
+        groups: Array.isArray(value.groups)
+          ? value.groups.flatMap((group) => {
+            if (!isRecord(group) || (group.id !== "oto" && group.id !== "cvvc" && group.id !== "effects"))
+              return []
+            const items = Array.isArray(group.items)
+              ? group.items.flatMap((item) => isRecord(item) && typeof item.name === "string"
+                ? [{ name: item.name, builtIn: item.builtIn === true }]
+                : [])
+              : []
+            return [{ id: group.id, items }]
+          })
+          : [],
       }
     case "appearance":
       return {

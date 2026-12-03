@@ -168,6 +168,13 @@ describe("ホストのメッセージ", () => {
       type: "templates",
       items: [{ name: "初期配置", builtIn: true }, { name: "原音", builtIn: false }],
     })
+    expect(parseHostEvent({
+      type: "presetLists",
+      groups: [{ id: "oto", items: [{ name: "初期値", builtIn: true }, { name: "やわらか" }] }, { id: "other", items: [] }],
+    })).toEqual({
+      type: "presetLists",
+      groups: [{ id: "oto", items: [{ name: "初期値", builtIn: true }, { name: "やわらか", builtIn: false }] }],
+    })
     expect(parseHostEvent({ type: "projectPlace", path: "C:/voice" })).toEqual({
       type: "projectPlace",
       path: "C:/voice",

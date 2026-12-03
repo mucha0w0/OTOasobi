@@ -17,6 +17,8 @@ sealed class ProbeOto
     readonly CvvcSliderState _cvvc = new();
     readonly List<OtoPreset> _presets = [];
     readonly List<CvvcPreset> _cvvcPresets = [];
+    List<string> _otoOrder = [];
+    List<string> _cvvcOrder = [];
     string? _folder;
     bool _locked;
     string _mode = "mono";
@@ -380,8 +382,8 @@ sealed class ProbeOto
             aliasMonoLocked = _aliasRenzoku || _aliasCvvc,
             aliasRenzoku = _aliasRenzoku,
             aliasCvvc = _aliasCvvc,
-            presets = new[] { OtoPreset.BuiltInName }.Concat(_presets.Select(preset => preset.Name)).ToArray(),
-            cvvcPresets = new[] { CvvcPreset.BuiltInName }.Concat(_cvvcPresets.Select(preset => preset.Name)).ToArray(),
+            presets = NamedCatalog.Arrange(_otoOrder, _presets.Select(preset => preset.Name), [OtoPreset.BuiltInName]).Select(preset => preset.Name).ToArray(),
+            cvvcPresets = NamedCatalog.Arrange(_cvvcOrder, _cvvcPresets.Select(preset => preset.Name), [CvvcPreset.BuiltInName]).Select(preset => preset.Name).ToArray(),
             saves = Saves(),
             standalonePreset = _preset,
             standaloneDirty = MonoDirty(),
@@ -631,8 +633,83 @@ sealed class ProbeOto
     {
         _presets.Clear();
         _presets.AddRange(OtoPresetStore.Load());
+        _otoOrder = OtoPresetStore.Catalog().Select(preset => preset.Name).ToList();
         _cvvcPresets.Clear();
         _cvvcPresets.AddRange(CvvcPresetStore.Load());
+        _cvvcOrder = CvvcPresetStore.Catalog().Select(preset => preset.Name).ToList();
+    }
+
+    public string? EditPresets(string? which, string? op, string? name, string? to)
+    {
+        lock (_gate)
+        {
+            var error = which switch
+            {
+                "oto" => EditOtoPresets(op, name, to),
+                "cvvc" => EditCvvcPresets(op, name, to),
+                _ => "プリセットがありません。",
+            };
+            if (error != null)
+                return error;
+            RetargetPreset(which, op, name, to);
+            ReloadLibraries();
+            return null;
+        }
+    }
+
+    static string? EditOtoPresets(string? op, string? name, string? to) => op switch
+    {
+        "rename" => OtoPresetStore.Commit((stored, order) => NamedCatalog.TryRename(stored, order, preset => preset.Name, (preset, next) => preset.Name = next, builtIn => builtIn == OtoPreset.BuiltInName, name, to)),
+        "delete" => OtoPresetStore.Commit((stored, order) => NamedCatalog.TryDelete(stored, order, preset => preset.Name, builtIn => builtIn == OtoPreset.BuiltInName, name)),
+        "move" => OtoPresetStore.Commit((stored, order) => NamedCatalog.TryMove(order, name, to == "up" ? -1 : 1)),
+        _ => "プリセットがありません。",
+    };
+
+    static string? EditCvvcPresets(string? op, string? name, string? to) => op switch
+    {
+        "rename" => CvvcPresetStore.Commit((stored, order) => NamedCatalog.TryRename(stored, order, preset => preset.Name, (preset, next) => preset.Name = next, builtIn => builtIn == CvvcPreset.BuiltInName, name, to)),
+        "delete" => CvvcPresetStore.Commit((stored, order) => NamedCatalog.TryDelete(stored, order, preset => preset.Name, builtIn => builtIn == CvvcPreset.BuiltInName, name)),
+        "move" => CvvcPresetStore.Commit((stored, order) => NamedCatalog.TryMove(order, name, to == "up" ? -1 : 1)),
+        _ => "プリセットがありません。",
+    };
+
+    void RetargetPreset(string? which, string? op, string? name, string? to)
+    {
+        var from = (name ?? "").Trim();
+        if (op == "rename")
+        {
+            var next = (to ?? "").Trim();
+            if (which == "cvvc")
+            {
+                if (_cvvcName == from)
+                    _cvvcName = next;
+                return;
+            }
+
+            if (_preset == from)
+                _preset = next;
+            if (_rest == from)
+                _rest = next;
+            if (_lead == from)
+                _lead = next;
+            return;
+        }
+
+        if (op != "delete")
+            return;
+        if (which == "cvvc")
+        {
+            if (_cvvcName == from)
+                _cvvcName = CvvcPreset.BuiltInName;
+            return;
+        }
+
+        if (_preset == from)
+            _preset = OtoPreset.BuiltInName;
+        if (_rest == from)
+            _rest = OtoPreset.BuiltInName;
+        if (_lead == from)
+            _lead = OtoPreset.BuiltInName;
     }
 
     void Apply(OtoSaveFile file)

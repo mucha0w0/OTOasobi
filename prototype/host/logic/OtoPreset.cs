@@ -21,8 +21,18 @@ static class OtoPresetStore
 {
     public static string FilePath { get; } = NamedList.DataFile("presets.json");
 
+    public static string OrderPath { get; } = NamedList.DataFile("presets-order.json");
+
+    static readonly string[] BuiltInNames = [OtoPreset.BuiltInName];
+
     public static IReadOnlyList<OtoPreset> Load() =>
         JsonFiles.ReadList<OtoPreset>(FilePath, Normalize);
+
+    public static List<NamedCatalog.Item> Catalog() =>
+        NamedCatalog.Arrange(NamedCatalog.ReadOrder(OrderPath), Load().Select(preset => preset.Name), BuiltInNames);
+
+    public static string? Commit(Func<List<OtoPreset>, List<string>, string?> edit) =>
+        NamedCatalog.Commit(() => Load().ToList(), preset => preset.Name, Save, OrderPath, BuiltInNames, edit);
 
     public static List<OtoPreset> Normalize(IEnumerable<OtoPreset>? list) =>
         NamedList.Collect(

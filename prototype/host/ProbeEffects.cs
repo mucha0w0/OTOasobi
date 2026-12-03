@@ -124,7 +124,7 @@ sealed class ProbeEffects
         {
             type = "effects",
             preset = selected,
-            presets = EffectRackPreset.BuiltIns.Select(item => item.Name).Concat(EffectRackPresetStore.Load().Select(item => item.Name)).ToArray(),
+            presets = EffectRackPresetStore.Catalog().Select(item => item.Name).ToArray(),
             noiseEnabled = _noise.Enabled,
             noiseReduction = _noise.ReductionDb,
             noiseFiles = files,

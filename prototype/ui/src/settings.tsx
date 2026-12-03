@@ -30,11 +30,17 @@ type IoModel = {
   onOutput: (id: string) => void
 }
 
-type TemplateModel = {
+export type TemplateGroup = {
+  id: string
+  title: string
   items: LayoutTemplateItem[]
-  onRename: (name: string, to: string) => void
-  onDelete: (name: string) => void
-  onMove: (name: string, to: "up" | "down") => void
+}
+
+type TemplateModel = {
+  groups: TemplateGroup[]
+  onRename: (group: string, name: string, to: string) => void
+  onDelete: (group: string, name: string) => void
+  onMove: (group: string, name: string, to: "up" | "down") => void
 }
 
 const themes = [
@@ -176,17 +182,20 @@ function IoSettings({ inputs, outputs, inputId, outputId, onInput, onOutput }: I
   )
 }
 
-function TemplateSettings({ items, onRename, onDelete, onMove }: TemplateModel) {
-  const [editing, setEditing] = useState<string | null>(null)
+function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel) {
+  const [editing, setEditing] = useState<{ group: string; name: string } | null>(null)
   const [draft, setDraft] = useState("")
-  const [pendingDelete, setPendingDelete] = useState<string | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{ group: string; title: string; name: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const closed = useRef(false)
 
   useEffect(() => {
-    if (editing && !items.some((item) => item.name === editing && !item.builtIn))
+    if (!editing)
+      return
+    const group = groups.find((item) => item.id === editing.group)
+    if (!group?.items.some((item) => item.name === editing.name && !item.builtIn))
       setEditing(null)
-  }, [items, editing])
+  }, [groups, editing])
 
   useEffect(() => {
     closed.current = false
@@ -194,81 +203,83 @@ function TemplateSettings({ items, onRename, onDelete, onMove }: TemplateModel) 
     inputRef.current?.select()
   }, [editing])
 
-  function finish(name: string, value: string, cancel: boolean) {
+  function finish(group: string, name: string, value: string, cancel: boolean) {
     if (closed.current)
       return
     closed.current = true
     setEditing(null)
     const next = value.trim()
     if (!cancel && next.length > 0 && next !== name)
-      onRename(name, next)
+      onRename(group, name, next)
   }
 
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <Setting label="配置">
-        <ul className="grid gap-1">
-          {items.map((item, index) => editing === item.name ? (
-            <li key={item.name}>
-              <input
-                ref={inputRef}
-                className="field w-full"
-                aria-label="テンプレート名"
-                value={draft}
-                onChange={(event) => setDraft(event.target.value)}
-                onBlur={() => finish(item.name, draft, false)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault()
-                    finish(item.name, draft, false)
-                  } else if (event.key === "Escape") {
-                    event.preventDefault()
-                    finish(item.name, draft, true)
-                  }
-                }}
-              />
-            </li>
-          ) : (
-            <li key={item.name} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] items-center gap-1">
-              <span className="min-w-0 truncate">{item.name}</span>
-              <button type="button" className="ghost-button" disabled={index === 0} onClick={() => onMove(item.name, "up")}>上へ</button>
-              <button type="button" className="ghost-button" disabled={index === items.length - 1} onClick={() => onMove(item.name, "down")}>下へ</button>
-              {item.builtIn ? (
-                <>
-                  <span className="invisible" aria-hidden="true"><span className="ghost-button inline-flex">名前を変える</span></span>
-                  <span className="invisible" aria-hidden="true"><span className="ghost-button inline-flex">削除</span></span>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="ghost-button"
-                    onClick={() => {
-                      setDraft(item.name)
-                      setEditing(item.name)
-                    }}
-                  >
-                    名前を変える
-                  </button>
-                  <button type="button" className="ghost-button" onClick={() => setPendingDelete(item.name)}>削除</button>
-                </>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Setting>
+      {groups.map((group) => (
+        <Setting key={group.id} label={group.title}>
+          <ul className="grid gap-1">
+            {group.items.map((item, index) => editing?.group === group.id && editing.name === item.name ? (
+              <li key={item.name}>
+                <input
+                  ref={inputRef}
+                  className="field w-full"
+                  aria-label={`${group.title}の名前`}
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                  onBlur={() => finish(group.id, item.name, draft, false)}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault()
+                      finish(group.id, item.name, draft, false)
+                    } else if (event.key === "Escape") {
+                      event.preventDefault()
+                      finish(group.id, item.name, draft, true)
+                    }
+                  }}
+                />
+              </li>
+            ) : (
+              <li key={item.name} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] items-center gap-1">
+                <span className="min-w-0 truncate">{item.name}</span>
+                <button type="button" className="ghost-button" disabled={index === 0} onClick={() => onMove(group.id, item.name, "up")}>上へ</button>
+                <button type="button" className="ghost-button" disabled={index === group.items.length - 1} onClick={() => onMove(group.id, item.name, "down")}>下へ</button>
+                {item.builtIn ? (
+                  <>
+                    <span className="invisible" aria-hidden="true"><span className="ghost-button inline-flex">名前を変える</span></span>
+                    <span className="invisible" aria-hidden="true"><span className="ghost-button inline-flex">削除</span></span>
+                  </>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      className="ghost-button"
+                      onClick={() => {
+                        setDraft(item.name)
+                        setEditing({ group: group.id, name: item.name })
+                      }}
+                    >
+                      名前を変える
+                    </button>
+                    <button type="button" className="ghost-button" onClick={() => setPendingDelete({ group: group.id, title: group.title, name: item.name })}>削除</button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        </Setting>
+      ))}
       {pendingDelete && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div role="dialog" aria-modal="true" aria-label="配置テンプレートを削除" className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">配置テンプレートを削除</h2>
-            <p className="mt-2 text-sm">{pendingDelete}を削除しますか？</p>
+          <div role="dialog" aria-modal="true" aria-label={pendingDelete.group === "layout" ? "配置テンプレートを削除" : `${pendingDelete.title}のプリセットを削除`} className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
+            <h2 className="text-base font-semibold">{pendingDelete.group === "layout" ? "配置テンプレートを削除" : `${pendingDelete.title}のプリセットを削除`}</h2>
+            <p className="mt-2 text-sm">{pendingDelete.name}を削除しますか？</p>
             <div className="mt-4 flex gap-2">
               <button type="button" className="ghost-button flex-1" onClick={() => setPendingDelete(null)}>キャンセル</button>
               <button
                 type="button"
                 className="accent-button flex-1"
                 onClick={() => {
-                  onDelete(pendingDelete)
+                  onDelete(pendingDelete.group, pendingDelete.name)
                   setPendingDelete(null)
                 }}
               >

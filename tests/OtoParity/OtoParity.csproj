@@ -24,6 +24,7 @@
     <Compile Include="..\..\prototype\host\logic\PresetUi.cs" Link="Logic\PresetUi.cs" />
     <Compile Include="..\..\prototype\host\logic\JsonFiles.cs" Link="Logic\JsonFiles.cs" />
     <Compile Include="..\..\prototype\host\logic\NamedList.cs" Link="Logic\NamedList.cs" />
+    <Compile Include="..\..\prototype\host\logic\NamedCatalog.cs" Link="Logic\NamedCatalog.cs" />
     <Compile Include="..\..\prototype\host\logic\ConsonantOverlap.cs" Link="Logic\ConsonantOverlap.cs" />
     <Compile Include="..\..\prototype\host\logic\OtoExport.cs" Link="Logic\OtoExport.cs" />
     <Compile Include="..\..\prototype\host\logic\OtoIni.cs" Link="Logic\OtoIni.cs" />

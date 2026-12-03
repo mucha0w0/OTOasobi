@@ -198,8 +198,21 @@ static class EffectRackPresetStore
 {
     public static string FilePath { get; } = NamedList.DataFile("effect-rack-presets.json");
 
+    public static string OrderPath { get; } = NamedList.DataFile("effect-rack-presets-order.json");
+
     public static IReadOnlyList<EffectRackPreset> Load() =>
         JsonFiles.ReadList<EffectRackPreset>(FilePath, Normalize);
+
+    public static List<NamedCatalog.Item> Catalog() =>
+        NamedCatalog.Arrange(NamedCatalog.ReadOrder(OrderPath), Load().Select(preset => preset.Name), BuiltInNames());
+
+    public static string? Commit(Func<List<EffectRackPreset>, List<string>, string?> edit) =>
+        NamedCatalog.Commit(() => Load().ToList(), preset => preset.Name, Save, OrderPath, BuiltInNames(), edit);
+
+    public static bool IsListedBuiltIn(string name) =>
+        EffectRackPreset.BuiltIns.Any(preset => preset.Name == name);
+
+    static string[] BuiltInNames() => EffectRackPreset.BuiltIns.Select(preset => preset.Name).ToArray();
 
     public static List<EffectRackPreset> Normalize(IEnumerable<EffectRackPreset>? list) =>
         NamedList.Collect(
