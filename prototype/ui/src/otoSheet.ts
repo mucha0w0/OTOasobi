@@ -50,26 +50,27 @@ export function rectContains(rect: CellRect, row: number, col: number): boolean 
   return row >= rect.r0 && row <= rect.r1 && col >= rect.c0 && col <= rect.c1
 }
 
-export function clampPos(pos: CellPos, rowCount: number): CellPos {
+export function clampPos(pos: CellPos, rowCount: number, colCount = sheetColumns.length): CellPos {
   const lastRow = Math.max(0, rowCount - 1)
+  const lastCol = Math.max(0, colCount - 1)
   return {
     row: Math.min(Math.max(pos.row, 0), lastRow),
-    col: Math.min(Math.max(pos.col, 0), sheetColumns.length - 1),
+    col: Math.min(Math.max(pos.col, 0), lastCol),
   }
 }
 
-export function moveCell(pos: CellPos, rowDelta: number, colDelta: number, rowCount: number): CellPos {
-  return clampPos({ row: pos.row + rowDelta, col: pos.col + colDelta }, rowCount)
+export function moveCell(pos: CellPos, rowDelta: number, colDelta: number, rowCount: number, colCount = sheetColumns.length): CellPos {
+  return clampPos({ row: pos.row + rowDelta, col: pos.col + colDelta }, rowCount, colCount)
 }
 
-export function tabCell(pos: CellPos, backward: boolean, rowCount: number): CellPos {
+export function tabCell(pos: CellPos, backward: boolean, rowCount: number, colCount = sheetColumns.length): CellPos {
   let row = pos.row
   let col = pos.col + (backward ? -1 : 1)
-  if (col >= sheetColumns.length) {
+  if (col >= colCount) {
     col = 0
     row += 1
   } else if (col < 0) {
-    col = sheetColumns.length - 1
+    col = colCount - 1
     row -= 1
   }
   if (row < 0 || row >= rowCount)
@@ -77,9 +78,9 @@ export function tabCell(pos: CellPos, backward: boolean, rowCount: number): Cell
   return { row, col }
 }
 
-export function edgeCell(pos: CellPos, rowDelta: number, colDelta: number, rowCount: number): CellPos {
+export function edgeCell(pos: CellPos, rowDelta: number, colDelta: number, rowCount: number, colCount = sheetColumns.length): CellPos {
   if (colDelta !== 0)
-    return { row: pos.row, col: colDelta > 0 ? sheetColumns.length - 1 : 0 }
+    return { row: pos.row, col: colDelta > 0 ? colCount - 1 : 0 }
   if (rowDelta !== 0)
     return { row: rowDelta > 0 ? Math.max(0, rowCount - 1) : 0, col: pos.col }
   return pos
