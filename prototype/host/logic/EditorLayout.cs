@@ -269,14 +269,14 @@ static class LayoutTemplateStore
         return Arrange(ReadOrder(), stored.Select(template => template.Name));
     }
 
-    // 並びが無いときは初期配置、録音、保存した順。並びにある名前を先に使い、欠けた製品テンプレートと保存分は後ろへ足す。
+    // 並びが無いときは初期配置、録音、保存した順。並びを保存したあとは、そこから外した初期配置と録音は戻さない。
     public static List<Listed> Arrange(IEnumerable<string>? order, IEnumerable<string> storedNames)
     {
         var stored = new List<string>();
         var known = new HashSet<string>();
         foreach (var name in storedNames)
         {
-            if (string.IsNullOrEmpty(name) || IsBuiltIn(name) || !known.Add(name))
+            if (string.IsNullOrEmpty(name) || !known.Add(name))
                 continue;
             stored.Add(name);
         }
@@ -291,16 +291,19 @@ static class LayoutTemplateStore
                 if (name.Length == 0 || name.Length > NamedList.MaxNameLength || name.Any(char.IsControl) || !seen.Add(name))
                     continue;
                 if (IsBuiltIn(name))
-                    result.Add(new Listed(name, true));
+                    result.Add(new Listed(name, !known.Contains(name)));
                 else if (known.Contains(name))
                     result.Add(new Listed(name, false));
             }
         }
 
-        foreach (var name in new[] { LayoutTemplate.BuiltInName, LayoutTemplate.RecordingName })
+        if (order == null)
         {
-            if (seen.Add(name))
-                result.Add(new Listed(name, true));
+            foreach (var name in new[] { LayoutTemplate.BuiltInName, LayoutTemplate.RecordingName })
+            {
+                if (seen.Add(name))
+                    result.Add(new Listed(name, true));
+            }
         }
 
         foreach (var name in stored)
@@ -315,12 +318,16 @@ static class LayoutTemplateStore
     public static string? TryRename(List<LayoutTemplate> stored, List<string> order, string? fromRaw, string? toRaw)
     {
         var from = (fromRaw ?? "").Trim();
-        if (IsBuiltIn(from))
-            return "そのテンプレートは変更できません。";
         var index = stored.FindIndex(template => template.Name == from);
+        if (index < 0 && IsBuiltIn(from) && order.Contains(from))
+        {
+            stored.Add(Factory(from));
+            index = stored.Count - 1;
+        }
+
         if (index < 0)
             return "配置テンプレートがありません。";
-        var error = PresetUi.ReservedNameError(toRaw ?? "", IsBuiltIn);
+        var error = PresetUi.BasicNameError(toRaw ?? "");
         if (error != null)
             return error;
         var to = (toRaw ?? "").Trim();
@@ -340,14 +347,22 @@ static class LayoutTemplateStore
     public static string? TryDelete(List<LayoutTemplate> stored, List<string> order, string? raw)
     {
         var name = (raw ?? "").Trim();
-        if (IsBuiltIn(name))
-            return "そのテンプレートは削除できません。";
         var index = stored.FindIndex(template => template.Name == name);
-        if (index < 0)
+        if (index < 0 && !order.Contains(name))
             return "配置テンプレートがありません。";
-        stored.RemoveAt(index);
+        if (index >= 0)
+            stored.RemoveAt(index);
         order.Remove(name);
         return null;
+    }
+
+    public static LayoutTemplate Factory(string name)
+    {
+        var template = name == LayoutTemplate.RecordingName
+            ? LayoutTemplate.CreateRecording()
+            : LayoutTemplate.CreateBuiltIn();
+        template.BuiltIn = false;
+        return template;
     }
 
     public static string? TryMove(IList<string> order, string? raw, int step)
@@ -401,7 +416,7 @@ static class LayoutTemplateStore
         NamedList.Collect(
             list,
             template => template.Name ?? "",
-            name => name is LayoutTemplate.BuiltInName or LayoutTemplate.RecordingName,
+            null,
             (template, name) =>
             {
                 template.Root = EditorLayout.ReplaceRetired(template.Root);

@@ -267,7 +267,7 @@ export function App() {
   const [createError, setCreateError] = useState("")
   const [creating, setCreating] = useState(false)
   const createOpenRef = useRef(false)
-  const [templates, setTemplates] = useState<LayoutTemplateItem[]>([])
+  const [templates, setTemplates] = useState<LayoutTemplateItem[] | null>(null)
   const [presetLists, setPresetLists] = useState(presetListFallback)
   const [templateOpen, setTemplateOpen] = useState(false)
   const [templateName, setTemplateName] = useState("")
@@ -1635,7 +1635,7 @@ export function App() {
   const recNext = recLine && recIndex != null ? recList?.lines[nextShown(recIndex)]?.sing ?? "" : ""
   const recOutside = !recLine && (recList?.outside.some((name) => sameName(name, fileName)) ?? false) ? fileName : ""
   const appearance = `${resolved}-${accentPaint.fill}-${scale}`
-  const layoutTemplates = templates.length > 0 ? templates : [
+  const layoutTemplates = templates ?? [
     { name: "初期配置", builtIn: true },
     { name: "録音", builtIn: true },
   ]

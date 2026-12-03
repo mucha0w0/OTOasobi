@@ -3052,23 +3052,28 @@ sealed class ProbeSession : IDisposable
             return;
         }
 
-        LayoutNode? root = null;
-        var keep = false;
-        if (name == LayoutTemplate.BuiltInName)
-            root = EditorLayout.CreateDefault();
-        else if (name == LayoutTemplate.RecordingName)
-            root = EditorLayout.CreateRecording();
-        else
+        var found = LayoutTemplateStore.Load().FirstOrDefault(template => template.Name == name);
+        LayoutNode? root;
+        bool keep;
+        if (found != null)
         {
-            var found = LayoutTemplateStore.Load().FirstOrDefault(template => template.Name == name);
-            if (found == null)
-            {
-                Post(new { type = "failed", message = "配置テンプレートがありません。" });
-                return;
-            }
-
             root = EditorLayout.Clone(found.Root);
             keep = found.KeepRatios;
+        }
+        else if (name == LayoutTemplate.BuiltInName && LayoutTemplateStore.Catalog().Any(template => template.Name == name))
+        {
+            root = EditorLayout.CreateDefault();
+            keep = false;
+        }
+        else if (name == LayoutTemplate.RecordingName && LayoutTemplateStore.Catalog().Any(template => template.Name == name))
+        {
+            root = EditorLayout.CreateRecording();
+            keep = false;
+        }
+        else
+        {
+            Post(new { type = "failed", message = "配置テンプレートがありません。" });
+            return;
         }
 
         _keepRatios = keep;
@@ -3097,7 +3102,7 @@ sealed class ProbeSession : IDisposable
 
     string? SaveTemplate(string? name)
     {
-        var error = PresetUi.ReservedNameError(name ?? "", LayoutTemplateStore.IsBuiltIn);
+        var error = PresetUi.BasicNameError(name ?? "");
         if (error != null)
             return error;
         var trimmed = (name ?? "").Trim();
@@ -3116,7 +3121,8 @@ sealed class ProbeSession : IDisposable
             else
             {
                 stored.Add(next);
-                order.Add(trimmed);
+                if (!order.Contains(trimmed))
+                    order.Add(trimmed);
             }
 
             return null;

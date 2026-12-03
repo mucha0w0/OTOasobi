@@ -43,14 +43,16 @@ public class LayoutTemplateTests
             new LayoutTemplate { Name = " 波形だけ ", Root = wave, KeepRatios = true },
         ]);
 
-        Assert.Equal(2, list.Count);
-        Assert.Equal("空", list[0].Name);
-        Assert.Null(list[0].Root);
-        Assert.True(list[0].KeepRatios);
+        Assert.Equal(3, list.Count);
+        Assert.Equal("初期配置", list[0].Name);
         Assert.False(list[0].BuiltIn);
-        Assert.Equal("波形だけ", list[1].Name);
-        Assert.True(list[1].Matches(wave, true));
-        list[1].Root!.Id = "oto";
+        Assert.Equal("空", list[1].Name);
+        Assert.Null(list[1].Root);
+        Assert.True(list[1].KeepRatios);
+        Assert.False(list[1].BuiltIn);
+        Assert.Equal("波形だけ", list[2].Name);
+        Assert.True(list[2].Matches(wave, true));
+        list[2].Root!.Id = "oto";
         Assert.Equal("wave", wave.Id);
     }
 
@@ -98,6 +100,14 @@ public class LayoutTemplateTests
     }
 
     [Fact]
+    public void SavedOrderDoesNotRestoreARemovedFactory()
+    {
+        var list = LayoutTemplateStore.Arrange(["録音", "原音"], ["原音"]);
+        Assert.Equal(["録音", "原音"], list.Select(item => item.Name));
+        Assert.True(list[0].BuiltIn);
+    }
+
+    [Fact]
     public void ArrangeKeepsASavedOrderAndAppendsWhatIsMissing()
     {
         var list = LayoutTemplateStore.Arrange(["録音", "原音", "初期配置"], ["原音", "追加"]);
@@ -117,7 +127,11 @@ public class LayoutTemplateTests
             .Select(item => item.Name)
             .ToList();
 
-        Assert.Equal("そのテンプレートは変更できません。", LayoutTemplateStore.TryRename(stored, order, "初期配置", "標準"));
+        Assert.Null(LayoutTemplateStore.TryRename(stored, order, "初期配置", "標準"));
+        Assert.Equal("標準", stored[^1].Name);
+        Assert.True(stored[^1].Matches(EditorLayout.CreateDefault(), false));
+        Assert.Contains("標準", order);
+        Assert.DoesNotContain("初期配置", order);
         Assert.Equal("その名前は既にあります。", LayoutTemplateStore.TryRename(stored, order, "原音", "録音用"));
         Assert.Null(LayoutTemplateStore.TryRename(stored, order, "原音", " 推定 "));
         Assert.Equal("推定", stored[0].Name);
@@ -125,13 +139,13 @@ public class LayoutTemplateTests
         Assert.Contains("推定", order);
         Assert.DoesNotContain("原音", order);
 
-        Assert.Equal("そのテンプレートは削除できません。", LayoutTemplateStore.TryDelete(stored, order, "録音"));
+        Assert.Null(LayoutTemplateStore.TryDelete(stored, order, "録音"));
         Assert.Null(LayoutTemplateStore.TryDelete(stored, order, "録音用"));
-        Assert.Equal(["初期配置", "録音", "推定"], order);
-        Assert.Single(stored);
+        Assert.Equal(["標準", "推定"], order);
+        Assert.Equal(["推定", "標準"], stored.Select(template => template.Name));
 
         Assert.Null(LayoutTemplateStore.TryMove(order, "推定", -1));
-        Assert.Equal(["初期配置", "推定", "録音"], order);
-        Assert.Equal(["推定"], LayoutTemplateStore.InOrder(stored, order).Select(template => template.Name));
+        Assert.Equal(["推定", "標準"], order);
+        Assert.Equal(["推定", "標準"], LayoutTemplateStore.InOrder(stored, order).Select(template => template.Name));
     }
 }

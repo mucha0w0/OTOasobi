@@ -194,7 +194,7 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
     if (!editing)
       return
     const group = groups.find((item) => item.id === editing.group)
-    const editable = group?.items.some((item) => item.name === editing.name && (group.id !== "layout" || !item.builtIn))
+    const editable = group?.items.some((item) => item.name === editing.name)
     if (!editable)
       setEditing(null)
   }, [groups, editing])
@@ -245,27 +245,18 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
                 <span className="min-w-0 truncate">{item.name}</span>
                 <IconButton label="上へ" disabled={index === 0} onClick={() => onMove(group.id, item.name, "up")}><IconUp /></IconButton>
                 <IconButton label="下へ" disabled={index === group.items.length - 1} onClick={() => onMove(group.id, item.name, "down")}><IconDown /></IconButton>
-                {group.id === "layout" && item.builtIn ? (
-                  <>
-                    <span className="icon-button invisible" aria-hidden="true" />
-                    <span className="icon-button invisible" aria-hidden="true" />
-                  </>
-                ) : (
-                  <>
-                    <IconButton
-                      label="名前を変える"
-                      onClick={() => {
-                        setDraft(item.name)
-                        setEditing({ group: group.id, name: item.name })
-                      }}
-                    >
-                      <IconPen />
-                    </IconButton>
-                    <IconButton label="削除" onClick={() => setPendingDelete({ group: group.id, title: group.title, name: item.name })}>
-                      <IconTrash />
-                    </IconButton>
-                  </>
-                )}
+                <IconButton
+                  label="名前を変える"
+                  onClick={() => {
+                    setDraft(item.name)
+                    setEditing({ group: group.id, name: item.name })
+                  }}
+                >
+                  <IconPen />
+                </IconButton>
+                <IconButton label="削除" onClick={() => setPendingDelete({ group: group.id, title: group.title, name: item.name })}>
+                  <IconTrash />
+                </IconButton>
               </li>
             ))}
           </ul>
