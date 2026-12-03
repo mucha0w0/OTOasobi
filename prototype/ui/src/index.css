@@ -487,6 +487,31 @@ select.field {
   padding: 0;
 }
 
+.monitor-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 22px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.monitor-play {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  min-height: 18px;
+  place-items: center;
+  padding: 0;
+}
+
+.monitor-play svg {
+  width: 11px;
+  height: 11px;
+}
+
 button:focus-visible,
 select:focus-visible,
 textarea:focus-visible,
@@ -507,4 +532,98 @@ canvas:focus-visible {
 .sheet-wrap:focus-visible,
 .sheet-wrap :focus-visible {
   outline: none;
+}
+
+.level-meter {
+  container-type: size;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  gap: clamp(2px, 1.2cqi, 8px);
+  padding: clamp(2px, 2.4cqi, 14px);
+  background: #000;
+  color: #d4d4d8;
+}
+
+.level-meter-readout {
+  display: none;
+  flex: none;
+  margin: 0;
+  font-size: clamp(13px, 7.5cqi, 28px);
+  line-height: 1;
+  text-align: right;
+}
+
+.level-meter-unit {
+  margin-left: 0.35em;
+  color: #a3a3a3;
+  font-size: 0.55em;
+}
+
+.level-meter-range {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: clamp(3px, 1.4cqi, 10px);
+  padding-block: 0.55em;
+  font-size: clamp(9px, min(4.4cqi, 5.4cqb), 14px);
+  line-height: 1;
+}
+
+.level-meter-bar {
+  position: relative;
+  flex: none;
+  width: clamp(4px, 18cqi, 72px);
+}
+
+.level-meter-scale {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.level-meter-mark {
+  position: absolute;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: clamp(3px, 1cqi, 8px);
+  transform: translateY(-50%);
+  white-space: nowrap;
+}
+
+.level-meter-rule {
+  flex: 1;
+  height: 1px;
+  background: #3f3f46;
+}
+
+@container (max-width: 72px) {
+  .level-meter-rule {
+    display: none;
+  }
+
+  .level-meter-scale {
+    flex: none;
+  }
+}
+
+@container (min-width: 112px) {
+  .level-meter-readout {
+    display: block;
+  }
+}
+
+@container (max-height: 132px) {
+  .level-meter-mark.is-minor {
+    display: none;
+  }
+}
+
+@container (max-height: 210px) and (min-width: 112px) {
+  .level-meter-mark.is-minor {
+    display: none;
+  }
 }

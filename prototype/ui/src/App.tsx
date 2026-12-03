@@ -1572,7 +1572,11 @@ export function App() {
   const aliasRows = oto?.rows ?? []
   const aliasSelected = selectedAliasIds(aliasRows, pick.selected)
   const aliasCurrent = shownAliasId(aliasRows, pick.active, focusIndex, oto?.mode, pinnedAlias, aliasStepTarget.current)
+  const takeName = useRef("")
   useEffect(() => {
+    if (takeName.current && !sameName(takeName.current, fileName))
+      sendRef.current({ type: "take", op: "stop" })
+    takeName.current = fileName
     if (!fileName || missingRef.current) {
       setTakeWave(null)
       return
@@ -1780,8 +1784,10 @@ export function App() {
                     appearance={appearance}
                     unrecorded={Boolean(recLine && !recLine.recorded && !recLine.error)}
                     wave={takeWave && sameName(takeWave.name, fileName) ? takeWave : null}
-                    playing={takePlay.playing}
+                    name={fileName}
+                    playing={takePlay.playing && Boolean(takeWave && sameName(takeWave.name, fileName))}
                     position={takePlay.position}
+                    send={(command) => sendRef.current(command)}
                   />
                 )
               if (id === "source")

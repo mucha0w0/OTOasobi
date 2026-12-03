@@ -285,11 +285,7 @@ export function GuidePanel({
 
 export function LevelPanel({ bus }: { bus: LiveBus }) {
   const capture = useCapture(bus)
-  return (
-    <div className="h-full min-h-0 bg-black">
-      <LevelMeter peak={capture?.peak ?? 0} />
-    </div>
-  )
+  return <LevelMeter peak={capture?.peak ?? 0} />
 }
 
 export function MonitorPanel({
@@ -297,15 +293,19 @@ export function MonitorPanel({
   appearance,
   unrecorded,
   wave,
+  name,
   playing,
   position,
+  send,
 }: {
   bus: LiveBus
   appearance: string
   unrecorded: boolean
   wave: { lo: number[]; hi: number[]; duration: number } | null
+  name: string
   playing: boolean
   position: number
+  send: (command: PageCommand) => void
 }) {
   const capture = useCapture(bus)
   const canvasRef = useRef<HTMLCanvasElement>(null)
@@ -317,6 +317,7 @@ export function MonitorPanel({
   const live = capture?.recording ?? false
   const shown = live ? null : wave
   const missing = !live && shown == null && unrecorded
+  const canPlay = !live && shown != null && shown.duration > 0 && shown.lo.length > 0
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -351,16 +352,31 @@ export function MonitorPanel({
   }, [capture, appearance, shown, live, missing, playing, position])
 
   return (
-    <div className="relative h-full min-h-0 bg-[var(--canvas)]">
-      <canvas ref={bindCanvas} className="h-full w-full" />
-      {missing && (
-        <p className="absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">録音されていません</p>
-      )}
+    <div className="flex h-full min-h-0 flex-col bg-[var(--canvas)]">
+      <div className="monitor-bar">
+        <button
+          type="button"
+          className="ghost-button monitor-play"
+          aria-label={playing ? "停止" : "再生"}
+          title={playing ? "停止" : "再生"}
+          disabled={!canPlay}
+          onClick={() => send(playing ? { type: "take", op: "stop" } : { type: "take", op: "play", name })}
+        >
+          {playing ? <IconStop /> : <IconPlay />}
+        </button>
+      </div>
+      <div className="relative min-h-0 flex-1">
+        <canvas ref={bindCanvas} className="h-full w-full" />
+        {missing && (
+          <p className="absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">録音されていません</p>
+        )}
+      </div>
     </div>
   )
 }
 
 const meterMarks = [0, -3, -6, -9, -12, -15, -18, -20, -24, -30, -36, -42, -48]
+const meterMinor = new Set([-3, -9, -15, -20, -30, -42])
 
 function meterTop(db: number): number {
   if (db >= 0)
@@ -376,32 +392,49 @@ function meterTop(db: number): number {
   return 1
 }
 
+function formatMeter(db: number): { text: string; color: string } {
+  if (db <= -96)
+    return { text: "-∞", color: "#737373" }
+  const text = (Math.round(db * 10) / 10).toFixed(1)
+  const color = db >= -6 ? "#fca5a5" : db >= -18 ? "#fdba74" : "#86efac"
+  return { text, color }
+}
+
 function LevelMeter({ peak }: { peak: number }) {
   const db = peak > 0 ? Math.max(-96, 20 * Math.log10(Math.min(1, peak))) : -96
   const level = db <= -48 ? 0 : db >= 0 ? 1 : 1 - meterTop(db)
   const red = meterTop(-6)
   const brown = meterTop(-18) - red
+  const readout = formatMeter(db)
   return (
-    <div className="flex h-full w-9 shrink-0 gap-0.5 bg-black py-1 pl-1 text-[9px] leading-none text-neutral-300">
-      <div className="relative w-1 shrink-0">
-        <MeterBar level={level} red={red} brown={brown} />
-      </div>
-      <div className="relative min-h-0 flex-1">
-        {meterMarks.map((mark) => (
-          <span
-            key={mark}
-            className="absolute left-0 -translate-y-1/2"
-            style={{ top: `${meterTop(mark) * 100}%` }}
-          >
-            {mark === 0 ? "0" : mark}
-          </span>
-        ))}
+    <div className="level-meter">
+      <p className="level-meter-readout num" style={{ color: readout.color }}>
+        {readout.text}
+        {db > -96 && <span className="level-meter-unit">dB</span>}
+      </p>
+      <div className="level-meter-range">
+        <div className="level-meter-bar">
+          <MeterBar level={level} red={red} brown={brown} />
+        </div>
+        <div className="level-meter-scale">
+          {meterMarks.map((mark) => (
+            <span
+              key={mark}
+              className={meterMinor.has(mark) ? "level-meter-mark is-minor" : "level-meter-mark"}
+              style={{ top: `${meterTop(mark) * 100}%` }}
+            >
+              <span className="num">{mark === 0 ? "0" : mark}</span>
+              <i className="level-meter-rule" aria-hidden="true" />
+            </span>
+          ))}
+        </div>
       </div>
     </div>
   )
 }
 
 function MeterBar({ level, red, brown }: { level: number; red: number; brown: number }) {
+  const covered = (1 - level) * 100
   return (
     <div className="absolute inset-0">
       <div className="absolute inset-0 flex flex-col">
@@ -409,7 +442,9 @@ function MeterBar({ level, red, brown }: { level: number; red: number; brown: nu
         <div className="bg-[#92400e]" style={{ height: `${brown * 100}%` }} />
         <div className="min-h-0 flex-1 bg-[#166534]" />
       </div>
-      <div className="absolute inset-x-0 top-0 bg-black" style={{ height: `${(1 - level) * 100}%` }} />
+      <div className="absolute inset-x-0 top-0 bg-black" style={{ height: `${covered}%` }}>
+        {level > 0 && level < 1 && <div className="absolute inset-x-0 bottom-0 h-px bg-neutral-200" />}
+      </div>
     </div>
   )
 }
