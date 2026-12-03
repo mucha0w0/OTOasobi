@@ -2888,11 +2888,33 @@ sealed class ProbeSession : IDisposable
                 continue;
             }
 
-            var name = Path.GetFileNameWithoutExtension(project);
-            folders.Add(new { path = project, name = name.Length == 0 ? project : name });
+            var name = CharacterName(project);
+            folders.Add(new { path = project, name });
         }
 
         Post(new { type = "recent", folders });
+    }
+
+    static string CharacterName(string project)
+    {
+        var folder = Path.GetDirectoryName(project);
+        var fallback = Path.GetFileNameWithoutExtension(project);
+        if (fallback.Length == 0)
+            fallback = project;
+        if (string.IsNullOrEmpty(folder))
+            return fallback;
+        var path = Path.Combine(folder, "character.txt");
+        try
+        {
+            if (!File.Exists(path))
+                return fallback;
+            var name = VoicebankText.ParseCharacter(VoicebankText.Decode(File.ReadAllBytes(path))).Name.Trim();
+            return name.Length == 0 ? fallback : name;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return fallback;
+        }
     }
 
     void PostTemplates()
