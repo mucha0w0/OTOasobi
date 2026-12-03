@@ -496,7 +496,7 @@ sealed class ProbeSession : IDisposable
             PostFrqCount();
             EnsureWorkSessionFile();
             BeginPrepareFolder();
-            RecentFolders.Remember(_folder);
+            RememberRecent(_folder);
             PostRecent();
         }
     }
@@ -740,8 +740,24 @@ sealed class ProbeSession : IDisposable
         EnsureWorkSessionFile();
         BeginLoadCache();
         BeginPrepareFolder();
-        RecentFolders.Remember(_projectFile);
+        RememberRecent(_projectFile);
         PostRecent();
+    }
+
+    void RememberRecent(string? path)
+    {
+        var project = ResolveProject(path);
+        if (!string.IsNullOrEmpty(project) && File.Exists(project))
+        {
+            RecentFolders.Remember(project);
+            var folder = Path.GetDirectoryName(Path.GetFullPath(project));
+            if (!string.IsNullOrEmpty(folder))
+                RecentFolders.Forget(folder);
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(path))
+            RecentFolders.Remember(path);
     }
 
     static string? ResolveProject(string? path)
@@ -2879,6 +2895,7 @@ sealed class ProbeSession : IDisposable
     void PostRecent()
     {
         var folders = new List<object>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var path in RecentFolders.Load())
         {
             var project = ResolveProject(path);
@@ -2889,8 +2906,22 @@ sealed class ProbeSession : IDisposable
                 continue;
             }
 
-            var name = CharacterName(project);
-            folders.Add(new { path = project, name });
+            try
+            {
+                project = Path.GetFullPath(project);
+            }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+            {
+                continue;
+            }
+
+            if (!seen.Add(project))
+            {
+                RecentFolders.Forget(path);
+                continue;
+            }
+
+            folders.Add(new { path = project, name = CharacterName(project) });
         }
 
         Post(new { type = "recent", folders });
