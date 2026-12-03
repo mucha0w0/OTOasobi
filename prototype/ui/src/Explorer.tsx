@@ -16,7 +16,7 @@ const currentClass = `${rowClass} file-current`
 const idleClass = `${rowClass} text-[var(--text)] hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]`
 
 export function Explorer({ folder, voice, tree, current, onFile }: Props) {
-  const rootName = folder.split(/[\\/]/).filter(Boolean).at(-1) || "直下"
+  const rootName = "root"
   const [open, setOpen] = useState<Set<string>>(() => new Set([""]))
   const voiceNow = useRef(voice)
   voiceNow.current = voice
