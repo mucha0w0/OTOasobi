@@ -10,7 +10,6 @@ const notes = ["C3", "D3", "E3", "F3", "G3", "A3", "B3", "C4", "D4", "E4", "F4",
 
 export function RecPanel({
   bus,
-  status,
   waiting,
   session,
   advance,
@@ -27,7 +26,6 @@ export function RecPanel({
   send,
 }: {
   bus: LiveBus
-  status: string
   waiting: boolean
   session: boolean
   advance: boolean
@@ -48,7 +46,6 @@ export function RecPanel({
   return (
     <div className="flex h-full flex-col text-sm">
       <div className="flex flex-1 flex-col gap-3 overflow-auto p-3">
-        {status && <p className="text-[var(--muted)]">{status}</p>}
         <label className="flex gap-2">
           <input type="checkbox" checked={useGuide} onChange={(event) => setUseGuide(event.target.checked)} />
           ガイドBGMを使用する
