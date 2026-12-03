@@ -5,6 +5,7 @@ import { EffectsPanel } from "./EffectsPanel"
 import { aliasId, aliasPanelMode, aliasStepIndex, aliasWheelIndex, findAlias, markIndexForAlias, pendingAliasReady, selectedAliasIds, shownAliasId } from "./aliasList"
 import { AliasList, FileList, type FileListHandle } from "./FileList"
 import { applyFileClick, emptyFilePick, pruneFilePick, sameName, type FilePick } from "./filePick"
+import { activeListPane, firstRecRow, isListPane, type ListPane } from "./listSelect"
 import { nextFileIndex } from "./fileStep"
 import { FrqEditor } from "./FrqEditor"
 import { FrqPanel } from "./FrqPanel"
@@ -215,6 +216,9 @@ export function App() {
   const [notice, setNotice] = useState<{ message: string; tone: NoticeTone } | null>(null)
   const [settings, setSettings] = useState(false)
   const [layout, setLayout] = useState<LayoutNode | null>(() => createDefault())
+  const layoutRef = useRef(layout)
+  const activeListRef = useRef<ListPane | null>(null)
+  const autoSelect = useRef<ListPane | null>(null)
   const [oto, setOto] = useState<OtoState | null>(null)
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveName, setSaveName] = useState("")
@@ -295,6 +299,7 @@ export function App() {
   fileNameRef.current = fileName
   folderRef.current = folder
   namesRef.current = names
+  layoutRef.current = layout
   recListRef.current = recList
   recIndexRef.current = recIndex
   advanceRef.current = advance
@@ -326,8 +331,20 @@ export function App() {
         return
       target.dataset.history = target.value
     }
+    const markList = (event: Event) => {
+      const target = event.target
+      if (!(target instanceof Element))
+        return
+      const pane = target.closest("[data-pane]")?.getAttribute("data-pane")
+      if (pane && isListPane(pane))
+        activeListRef.current = pane
+    }
     window.addEventListener("focusin", focus)
-    return () => window.removeEventListener("focusin", focus)
+    window.addEventListener("pointerdown", markList, true)
+    return () => {
+      window.removeEventListener("focusin", focus)
+      window.removeEventListener("pointerdown", markList, true)
+    }
   }, [])
 
   useEffect(() => {
@@ -760,6 +777,37 @@ export function App() {
     }, 200)
   }
 
+  function fillEmptyPick(wait: boolean) {
+    if (pickRef.current.selected.length > 0)
+      return
+    const pane = activeListPane(layoutRef.current ? idsOf(layoutRef.current) : [], activeListRef.current)
+    if (pane === "aliasList") {
+      if (wait) {
+        autoSelect.current = "aliasList"
+        return
+      }
+      const row = otoRef.current?.rows?.[0]
+      if (row) {
+        clickAlias(aliasId(row), false, false)
+        return
+      }
+    } else if (pane === "recList") {
+      if (wait) {
+        autoSelect.current = "recList"
+        return
+      }
+      const list = recListRef.current
+      const hit = firstRecRow(list?.lines ?? [], list?.outside ?? [], recFilterRef.current)
+      if (hit) {
+        chooseRec(hit.index, hit.wav)
+        return
+      }
+    }
+    const name = namesRef.current[0]
+    if (name)
+      focusFile(name)
+  }
+
   function applyHost(event: HostEvent) {
     switch (event.type) {
       case "devices":
@@ -802,6 +850,7 @@ export function App() {
         }
         setFolder(event.folder)
         setNames(event.names)
+        namesRef.current = event.names
         if (folderChanged)
           commitPick(keep ? { selected: [fileNameRef.current], active: fileNameRef.current, anchor: fileNameRef.current } : emptyFilePick)
         else if (!keep)
@@ -831,6 +880,15 @@ export function App() {
           draftRef.current = null
           modelRef.current = viewModel()
           redraw()
+        }
+        if (!event.folder)
+          autoSelect.current = null
+        else if (pickRef.current.selected.length === 0)
+          fillEmptyPick(folderChanged)
+        else if (folderChanged) {
+          const kept = event.names.find((name) => sameName(name, fileNameRef.current))
+          if (kept)
+            chooseFile(kept)
         }
         break
       }
@@ -1058,6 +1116,19 @@ export function App() {
         setOto(next)
         for (const band of bands.current)
           band.redraw()
+        if (autoSelect.current === "aliasList" && rowsFresh) {
+          const row = rows[0]
+          if (pickRef.current.selected.length > 0)
+            autoSelect.current = null
+          else if (row && namesRef.current.some((name) => sameName(name, row.file))) {
+            autoSelect.current = null
+            clickAlias(aliasId(row), false, false)
+          } else if (rows.length === 0) {
+            autoSelect.current = null
+            if (namesRef.current[0])
+              focusFile(namesRef.current[0])
+          }
+        }
         break
       }
       case "frq":
@@ -1084,6 +1155,9 @@ export function App() {
           setCanRedo(historyRef.current.redo.length > 0)
         }
         setRecList(event)
+        const takeRec = autoSelect.current === "recList"
+        if (takeRec)
+          autoSelect.current = null
         setRecIndex((index) => {
           const previous = recListRef.current?.lines[index ?? -1]
           if (!previous)
@@ -1091,6 +1165,13 @@ export function App() {
           const next = event.lines.findIndex((line) => sameName(line.wav, previous.wav))
           return next >= 0 ? next : null
         })
+        if (takeRec && pickRef.current.selected.length === 0) {
+          const hit = firstRecRow(event.lines, event.outside, recFilterRef.current)
+          if (hit)
+            chooseRec(hit.index, hit.wav)
+          else if (namesRef.current[0])
+            focusFile(namesRef.current[0])
+        }
         break
       }
       case "bank":
