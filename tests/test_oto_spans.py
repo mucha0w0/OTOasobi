@@ -12,12 +12,18 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from otoasobi.oto_spans import oto_span_files, spans_from_oto
+from otoasobi.oto_spans import alias_affixes, oto_span_files, spans_from_oto
 from otoasobi.phones import SILENCE_LABEL
 
 
-def _shown(lines: list[str], duration: float = 1.0, filename: str = "あ.wav"):
-    spans = spans_from_oto(lines, filename, duration)
+def _shown(
+    lines: list[str],
+    duration: float = 1.0,
+    filename: str = "あ.wav",
+    prefixes: tuple[str, ...] = (),
+    suffixes: tuple[str, ...] = (),
+):
+    spans = spans_from_oto(lines, filename, duration, prefixes, suffixes)
     return [(round(span.start, 6), round(span.end, 6), span.label, span.token) for span in spans]
 
 
@@ -117,6 +123,44 @@ class OtoSpanTests(unittest.TestCase):
                 (0.6, 1.0, SILENCE_LABEL, ""),
             ],
         )
+
+    def test_pitch_and_color_suffix_leave_the_kana(self) -> None:
+        shown = _shown(
+            ["い.wav=a い_C4#,0.000,200.000,-400.000,100.000,0.000"],
+            filename="い.wav",
+            suffixes=("_C4", "#"),
+        )
+        self.assertEqual(shown[0], (0.0, 0.1, SILENCE_LABEL, ""))
+        self.assertEqual(shown[1], (0.1, 0.4, "i", "い"))
+
+    def test_plain_alias_stays_when_a_suffix_matches_its_kana(self) -> None:
+        shown = _shown(
+            ["あ.wav=あ,100.000,200.000,-400.000,80.000,10.000"],
+            suffixes=("あ", "#"),
+        )
+        self.assertEqual(shown[1], (0.18, 0.5, "a", "あ"))
+
+    def test_bank_map_and_subbank_adjust_the_alias(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            bank = Path(tmp)
+            folder = bank / "C4"
+            folder.mkdir()
+            _wav(folder / "い.wav")
+            (folder / "oto.ini").write_bytes("い.wav=a い_C4#,0.000,200.000,-400.000,100.000,0.000\n".encode("cp932"))
+            (bank / "prefix.map").write_bytes("C4\t\t_C4\r\n".encode("cp932"))
+            (bank / "character.yaml").write_text(
+                "subbanks:\n- color: \"#\"\n  prefix: \"\"\n  suffix: \"#\"\n  tone_ranges:\n  - \"C1-B7\"\n",
+                encoding="utf-8",
+            )
+            prefixes, suffixes = alias_affixes(folder, bank)
+            self.assertIn("_C4", suffixes)
+            self.assertIn("#", suffixes)
+            files, skipped, cancelled = oto_span_files(folder, bank=bank)
+            self.assertFalse(cancelled)
+            self.assertEqual(skipped, [])
+            vowel = next(span for span in files[0].spans if span.token == "い")
+            self.assertEqual(vowel.label, "i")
+            self.assertEqual(round(vowel.start, 6), 0.1)
 
     def test_folder_keeps_files_without_a_line(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

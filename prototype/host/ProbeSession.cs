@@ -2546,9 +2546,11 @@ sealed class ProbeSession : IDisposable
         PostStatus(names == null ? "区間を作っています" : names.Count == 1 ? $"{names[0]} の区間を作っています" : "区間を作っています");
         try
         {
+            var bank = string.IsNullOrEmpty(_project) ? _folder! : _project;
             var data = await Analysis().SpansFromOtoAsync(
                 _folder!,
                 names,
+                bank,
                 (done, total) => PostStatus($"区間を作っています　{done} / {total} ファイル"),
                 (name, _, label) => PostStatus(string.IsNullOrEmpty(label) ? name : $"{name}　{label}"));
             if (gen != _analyzeGen || _disposed || data.Cancelled)

@@ -147,7 +147,7 @@ def _only_names(only: object) -> list[str]:
     return names
 
 
-def _oto_spans(request_id: object, folder: str, only: object) -> dict:
+def _oto_spans(request_id: object, folder: str, only: object, bank: object) -> dict:
     """oto.ini の行から区間を作る。音は読まない。"""
     root = Path(folder)
     if not root.is_dir():
@@ -173,6 +173,7 @@ def _oto_spans(request_id: object, folder: str, only: object) -> dict:
         folder,
         wavs,
         missing_line=missing,
+        bank=bank if isinstance(bank, str) and bank else None,
         on_progress=on_progress,
         stop=_pull_cancels,
     )
@@ -570,7 +571,7 @@ def _dispatch(request: dict) -> None:
             path = request.get("path")
             if not isinstance(path, str) or not path:
                 raise RuntimeError("path がありません")
-            payload = _oto_spans(request_id, path, request.get("only"))
+            payload = _oto_spans(request_id, path, request.get("only"), request.get("bank"))
         elif command == "analyze":
             path = request.get("path")
             if not isinstance(path, str) or not path:

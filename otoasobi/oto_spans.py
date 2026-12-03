@@ -24,11 +24,17 @@ _TRAILING_DIGITS = re.compile(r"\d+$")
 _MIN_SPAN = 1e-4
 
 
-def spans_from_oto(lines: list[str], filename: str, duration: float) -> list[Span]:
+def spans_from_oto(
+    lines: list[str],
+    filename: str,
+    duration: float,
+    prefixes: tuple[str, ...] = (),
+    suffixes: tuple[str, ...] = (),
+) -> list[Span]:
     """1 ファイル分の行を、無音・子音・母音の区間にする。作れないときは空。"""
     if duration <= 0:
         return []
-    notes = _notes(lines, filename, duration)
+    notes = _notes(lines, filename, duration, prefixes, suffixes)
     if not notes:
         return []
     notes.sort(key=lambda note: (note[0], note[1], note[2]))
@@ -57,6 +63,7 @@ def oto_span_files(
     wavs: list[Path] | None = None,
     *,
     missing_line: bool = False,
+    bank: str | Path | None = None,
     on_progress=None,
     stop=None,
 ) -> tuple[list[AnalyzedFile], list[str], bool]:
@@ -65,6 +72,7 @@ def oto_span_files(
     if not folder.is_dir():
         raise RuntimeError("フォルダが見つかりません。")
     targets = list(wavs) if wavs is not None else list_wavs(folder)
+    prefixes, suffixes = alias_affixes(folder, bank)
     grouped = _group_lines(read_oto_ini_lines(folder / "oto.ini"))
     files: list[AnalyzedFile] = []
     skipped: list[str] = []
@@ -87,7 +95,7 @@ def oto_span_files(
         except Exception as exc:
             skipped.append(f"{wav.name}（{exc}）")
             continue
-        spans = spans_from_oto(rows, wav.name, duration)
+        spans = spans_from_oto(rows, wav.name, duration, prefixes, suffixes)
         if not spans:
             skipped.append(f"{wav.name}（区間を作れませんでした）")
             continue
@@ -97,10 +105,35 @@ def oto_span_files(
     return files, skipped, cancelled
 
 
+def alias_affixes(*folders: str | Path | None) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """prefix.map と subbanks にある、空でない前と後。"""
+    prefixes: set[str] = set()
+    suffixes: set[str] = set()
+    seen: set[Path] = set()
+    for folder in folders:
+        if folder is None:
+            continue
+        root = Path(folder)
+        if not root.is_dir():
+            continue
+        try:
+            key = root.resolve()
+        except OSError:
+            key = root
+        if key in seen:
+            continue
+        seen.add(key)
+        _read_prefix_map(root / "prefix.map", prefixes, suffixes)
+        _read_subbanks(root / "character.yaml", prefixes, suffixes)
+    return tuple(prefixes), tuple(suffixes)
+
+
 def _notes(
     lines: list[str],
     filename: str,
     duration: float,
+    prefixes: tuple[str, ...] = (),
+    suffixes: tuple[str, ...] = (),
 ) -> list[tuple[float, float, float, Token | None, Token | None]]:
     key = Path(filename).name.casefold()
     notes: list[tuple[float, float, float, Token | None, Token | None]] = []
@@ -111,7 +144,7 @@ def _notes(
         name, alias, offset_ms, _consonant, blank_ms, preutter_ms, _overlap = parsed
         if Path(name.strip()).name.casefold() != key:
             continue
-        kana = _kana(alias)
+        kana = _kana(alias, prefixes, suffixes)
         if kana is None:
             continue
         try:
@@ -157,8 +190,49 @@ def _pieces(
     return pieces
 
 
-def _kana(alias: str) -> str | None:
+def _kana(alias: str, prefixes: tuple[str, ...] = (), suffixes: tuple[str, ...] = ()) -> str | None:
+    """かなだけにする。prefix.map と subbanks の前と後は、端から外す。"""
     text = alias.replace("*", "").strip()
+    if not text:
+        return None
+    plain = _usable(text)
+    if plain is not None:
+        return plain
+    best: tuple[int, str] | None = None
+    seen = {text}
+    queue = [(text, 0)]
+    while queue:
+        current, removed = queue.pop(0)
+        if removed >= 48:
+            continue
+        for end, affix in _matching_affixes(current, prefixes, suffixes):
+            nxt = (current[: -len(affix)] if end else current[len(affix) :]).strip()
+            if not nxt or nxt in seen:
+                continue
+            seen.add(nxt)
+            taken = removed + len(affix)
+            usable = _usable(nxt)
+            if usable is not None and (best is None or taken > best[0]):
+                best = (taken, usable)
+            queue.append((nxt, taken))
+    return None if best is None else best[1]
+
+
+def _usable(text: str) -> str | None:
+    bare = _bare(text)
+    if bare is None:
+        return None
+    try:
+        tokens = [token for token in parse_stem(bare) if token.kind in {"CV", "V", "N", "Q"}]
+    except FilenameError:
+        return None
+    if not tokens:
+        return None
+    return bare
+
+
+def _bare(text: str) -> str | None:
+    text = text.strip()
     if not text or _VC_ALIAS.fullmatch(text):
         return None
     prefixed = _PREFIX.fullmatch(text)
@@ -166,6 +240,70 @@ def _kana(alias: str) -> str | None:
         text = prefixed.group(1).strip()
     text = _TRAILING_DIGITS.sub("", text).strip()
     return text or None
+
+
+def _matching_affixes(text: str, prefixes: tuple[str, ...], suffixes: tuple[str, ...]):
+    for affix in suffixes:
+        if affix and len(affix) < len(text) and text.endswith(affix):
+            yield True, affix
+    for affix in prefixes:
+        if affix and len(affix) < len(text) and text.startswith(affix):
+            yield False, affix
+
+
+def _read_prefix_map(path: Path, prefixes: set[str], suffixes: set[str]) -> None:
+    if not path.is_file():
+        return
+    raw = path.read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp932", errors="replace")
+    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        parts = line.split("\t")
+        if len(parts) < 3:
+            continue
+        prefix = parts[1].strip()
+        suffix = parts[2].strip()
+        if prefix:
+            prefixes.add(prefix)
+        if suffix:
+            suffixes.add(suffix)
+
+
+def _read_subbanks(path: Path, prefixes: set[str], suffixes: set[str]) -> None:
+    if not path.is_file():
+        return
+    lines = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    start = -1
+    for index, line in enumerate(lines):
+        if line.startswith("subbanks:"):
+            start = index + 1
+            break
+    if start < 0:
+        return
+    for line in lines[start:]:
+        if line and line[0] not in " \t-#":
+            break
+        body = line.strip()
+        if body.startswith("- "):
+            body = body[2:].strip()
+        field, _, value = body.partition(":")
+        key = field.strip()
+        if key == "prefix":
+            prefix = _unquote(value.strip())
+            if prefix:
+                prefixes.add(prefix)
+        elif key == "suffix":
+            suffix = _unquote(value.strip())
+            if suffix:
+                suffixes.add(suffix)
+
+
+def _unquote(value: str) -> str:
+    if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+        value = value[1:-1]
+    return value.replace('\\"', '"').replace("\\\\", "\\").strip()
 
 
 def _group_lines(lines: list[str]) -> dict[str, list[str]]:

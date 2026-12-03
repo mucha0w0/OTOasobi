@@ -44,13 +44,12 @@ sealed class AnalysisClient : IDisposable
     public async Task<FolderData> SpansFromOtoAsync(
         string folder,
         IReadOnlyList<string>? names,
+        string bank,
         Action<int, int>? onProgress = null,
         Action<string, double, string>? onFile = null)
     {
         using var doc = await SendAsync(
-            id => names == null
-                ? JsonSerializer.Serialize(new { id, cmd = "otoSpans", path = folder })
-                : JsonSerializer.Serialize(new { id, cmd = "otoSpans", path = folder, only = names }),
+            id => JsonSerializer.Serialize(new { id, cmd = "otoSpans", path = folder, bank, only = names }),
             onProgress,
             onFile).ConfigureAwait(true);
         return ReadFolder(doc.RootElement);
