@@ -1,9 +1,9 @@
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
 using Otoasobi;
 
 // プレビューの波形だけを、解析プロセスの外で WAV から作る。
-static class ProbeWave
+static class WaveRead
 {
     public const int Columns = 1024;
 
@@ -87,7 +87,7 @@ static class ProbeWave
 }
 
 // 読み込んだ波形を直近のファイル分残す。時刻か大きさが変わったら捨てる。
-sealed class ProbeWaveCache
+sealed class WaveCache
 {
     public const int Keep = 12;
 
@@ -101,7 +101,7 @@ sealed class ProbeWaveCache
         public required string Path { get; init; }
         public long Length { get; init; }
         public long WriteTicks { get; init; }
-        public required ProbeWave.Audio Audio { get; init; }
+        public required WaveRead.Audio Audio { get; init; }
     }
 
     public int Epoch
@@ -123,7 +123,7 @@ sealed class ProbeWaveCache
         }
     }
 
-    public ProbeWave.Audio? TryGet(string path)
+    public WaveRead.Audio? TryGet(string path)
     {
         lock (_gate)
         {
@@ -142,7 +142,7 @@ sealed class ProbeWaveCache
         }
     }
 
-    public void Store(string path, ProbeWave.Audio audio, int epoch)
+    public void Store(string path, WaveRead.Audio audio, int epoch)
     {
         FileInfo info;
         try

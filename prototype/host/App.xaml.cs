@@ -1,6 +1,6 @@
 using Microsoft.UI.Xaml;
 
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
 public partial class App : Application
 {

@@ -1,0 +1,894 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using Microsoft.UI.Dispatching;
+using Otoasobi;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.Web.WebView2.Core;
+using Windows.Storage.Pickers;
+using WinRT.Interop;
+
+namespace Otoasobi.Host;
+
+sealed partial class HostSession
+{
+    void HandleOto(JsonElement root)
+    {
+        var op = Text(root, "op");
+        switch (op)
+        {
+            case "mode":
+                _oto.SetMode(Text(root, "mode"));
+                RememberOto(true);
+                break;
+            case "slider":
+                if (_oto.SetSlider(Text(root, "group"), Text(root, "key"), Number(root, "value")))
+                    RememberOto(false);
+                break;
+            case "preset":
+                _oto.SelectPreset(Text(root, "target"), Text(root, "name"));
+                RememberOto(false);
+                break;
+            case "savePreset":
+                var presetError = _oto.SavePreset(Text(root, "which"), Text(root, "name"));
+                if (presetError != null)
+                    Post(new { type = "failed", message = presetError });
+                RememberOto(true);
+                PostPresetLists();
+                break;
+            case "alias":
+                _oto.SetAlias(Text(root, "which"), root.TryGetProperty("on", out var aliasOn) && aliasOn.ValueKind == JsonValueKind.True);
+                RememberOto(true);
+                break;
+            case "scope":
+                _oto.SetScope(Text(root, "scope"));
+                RememberOto(true, syncIni: false);
+                break;
+            case "analyze":
+                BeginAnalyze(root.TryGetProperty("force", out var forceValue) && forceValue.ValueKind == JsonValueKind.True);
+                break;
+            case "analyzeFile":
+                BeginAnalyzeFiles(ListedNames(root));
+                break;
+            case "otoSpans":
+                BeginSpansFromOto(null);
+                break;
+            case "otoSpansFile":
+                BeginSpansFromOto(ListedNames(root));
+                break;
+            case "write":
+                _ = WriteOtoAsync();
+                break;
+            case "tune":
+                if (_oto.TunePoint(Text(root, "file"), (int)Math.Round(Number(root, "index")), (int)Math.Round(Number(root, "point")), Number(root, "time")))
+                    RememberOto(true, syncIni: false);
+                break;
+            case "spans":
+                if (_oto.MoveSpans(Text(root, "file"), ReadSpanTimes(Property(root, "spans"))))
+                {
+                    _ = SaveSpanCacheAsync();
+                    ScheduleOtoRows();
+                }
+                break;
+            case "fields":
+                if (_oto.TuneFields(Text(root, "file"), (int)Math.Round(Number(root, "index")), Text(root, "alias"), Number(root, "offset"), Number(root, "overlap"), Number(root, "preutter"), Number(root, "consonant"), Number(root, "blank"), Text(root, "mode")))
+                    RememberOto(true);
+                break;
+            case "aliasName":
+                if (_oto.TuneAlias(Text(root, "file"), (int)Math.Round(Number(root, "index")), Text(root, "alias"), Text(root, "name"), Text(root, "mode")))
+                    RememberOto(true);
+                break;
+            case "comment":
+                if (_oto.TuneComment(Text(root, "file"), (int)Math.Round(Number(root, "index")), Text(root, "alias"), Text(root, "comment"), Text(root, "mode")))
+                    RememberOto(true);
+                break;
+        }
+    }
+
+    void RememberOto(bool rowsNow, bool syncIni = false)
+    {
+        _otoSave.Stop();
+        _otoSave.Start();
+        if (syncIni && _oto.HasIni)
+            ScheduleOtoIniSync();
+        if (rowsNow)
+            PostOto();
+        else
+        {
+            PostOtoView();
+            ScheduleOtoRows();
+        }
+    }
+
+    void ScheduleOtoIniSync()
+    {
+        if (_disposed || !_oto.HasIni)
+            return;
+        _otoIniSyncPending = true;
+        _otoIniSync.Stop();
+        _otoIniSync.Start();
+    }
+
+    async Task SyncOtoIniAsync()
+    {
+        if (_disposed || string.IsNullOrEmpty(_folder) || _oto.Files.Count == 0 || _oto.Busy || _oto.SessionLocked)
+            return;
+        var modes = _oto.AliasModes();
+        if (modes.Count == 0)
+            return;
+        if (Interlocked.CompareExchange(ref _otoIniSyncBusy, 1, 0) != 0)
+        {
+            ScheduleOtoIniSync();
+            return;
+        }
+
+        var gen = Interlocked.Increment(ref _otoIniSyncGen);
+        try
+        {
+            var parts = modes.Select(mode => new OtoWritePart(_oto.ExportFor(mode), _oto.Adjustments(mode))).ToList();
+            var result = await Analysis().SyncOtoAsync(_folder, _oto.Files, parts).ConfigureAwait(true);
+            if (_disposed || gen != _otoIniSyncGen)
+                return;
+            if (!result.Ok)
+                Post(new { type = "failed", message = string.IsNullOrEmpty(result.Error) ? "oto.iniを書き込めませんでした。" : result.Error });
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed && gen == _otoIniSyncGen)
+                Post(new { type = "failed", message = ex.Message });
+        }
+        finally
+        {
+            Interlocked.Exchange(ref _otoIniSyncBusy, 0);
+            if (_otoIniSyncPending)
+                ScheduleOtoIniSync();
+        }
+    }
+
+    void SaveSettings(string? name, bool replace)
+    {
+        var error = _oto.SaveNamed(name, replace);
+        if (error == "exists")
+        {
+            Post(new { type = "otoExists", name });
+            return;
+        }
+
+        if (error != null)
+            Post(new { type = "failed", message = error });
+        else
+            Post(new { type = "notice", message = "設定を保存しました。" });
+        PostOto();
+        PostPresetLists();
+    }
+
+    void LoadSettings(string? name)
+    {
+        var error = _oto.LoadNamed(name);
+        if (error != null)
+            Post(new { type = "failed", message = error });
+        else
+            Post(new { type = "notice", message = "設定を読み込みました。" });
+        PostOto();
+        PostPresetLists();
+    }
+
+    async Task WriteOtoAsync()
+    {
+        if (_disposed || string.IsNullOrEmpty(_folder) || _oto.Files.Count == 0)
+        {
+            Post(new { type = "failed", message = "解析が終わってから生成できます。" });
+            return;
+        }
+
+        var modes = _oto.AliasModes();
+        if (modes.Count == 0)
+        {
+            Post(new { type = "failed", message = "単独音、連続音、CVVC のどれかを選んでください。" });
+            return;
+        }
+
+        _otoIniSync.Stop();
+        _otoIniSyncPending = false;
+        Interlocked.Increment(ref _otoIniSyncGen);
+        _oto.SetBusy(true);
+        PostOto();
+        try
+        {
+            var analysis = Analysis();
+            var parts = modes.Select(mode => new OtoWritePart(_oto.ExportFor(mode), Array.Empty<OtoAdjustedEntry>())).ToList();
+            var result = await analysis.WriteAsync(_folder, _oto.Files, parts, _oto.ScopeForWrite(), _projectFile);
+            if (_disposed)
+                return;
+            if (!result.Ok)
+                Post(new { type = "failed", message = string.IsNullOrEmpty(result.Error) ? "oto.iniを生成できませんでした。" : result.Error });
+            else
+                Post(new { type = "notice", message = string.IsNullOrWhiteSpace(result.Notice) ? "oto.iniを生成しました。" : "oto.iniを生成しました。 " + result.Notice });
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                Post(new { type = "failed", message = ex.Message });
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                _oto.SetBusy(false);
+                PostOto();
+            }
+        }
+    }
+
+    void HandleFrq(JsonElement root)
+    {
+        switch (Text(root, "op"))
+        {
+            case "write":
+                _ = WriteFrqAsync(Text(root, "mode"), root.TryGetProperty("clear", out var clear) && clear.ValueKind == JsonValueKind.True, ListedNames(root));
+                break;
+            case "stroke":
+                lock (_frqGate)
+                    PostFrqEdit(_frq.Stroke(Property(root, "points")));
+                break;
+            case "octave":
+                lock (_frqGate)
+                    PostFrqEdit(_frq.Shift(Property(root, "frames"), (int)Math.Round(Number(root, "octaves"))));
+                break;
+            case "clear":
+                lock (_frqGate)
+                    PostFrqEdit(_frq.ClearPitch(Property(root, "frames")));
+                break;
+        }
+    }
+
+    async Task WriteFrqAsync(string? mode, bool clear, IReadOnlyList<string> names)
+    {
+        if (_disposed || string.IsNullOrEmpty(_folder))
+            return;
+        if (_oto.IsBusy)
+        {
+            Post(new { type = "failed", message = "解析が終わるまで待ってください。" });
+            return;
+        }
+
+        mode = mode is "missing" or "selected" ? mode : "all";
+        object? only = null;
+        if (mode == "selected")
+        {
+            var list = names.Count > 0 ? names.ToList() : new List<string>();
+            if (list.Count == 0 && !string.IsNullOrEmpty(_wavPath))
+            {
+                var current = Path.GetFileName(_wavPath);
+                if (!string.IsNullOrEmpty(current))
+                    list.Add(current);
+            }
+
+            if (list.Count == 0)
+            {
+                Post(new { type = "failed", message = "ファイルを選んでください。" });
+                return;
+            }
+
+            only = list.ToArray();
+        }
+
+        _oto.SetBusy(true);
+        PostOto();
+        PostStatus(".frqを計算しています");
+        try
+        {
+            var result = await Analysis().WriteFrqAsync(
+                _folder,
+                mode,
+                only,
+                clear ? _oto.PreutterClears() : null,
+                (done, total) => PostStatus($".frqを計算しています　{done} / {total} ファイル"),
+                (name, _, label) => PostStatus(string.IsNullOrEmpty(label) ? name : $"{name}　{label}"));
+            if (_disposed)
+                return;
+            if (!result.Ok)
+                Post(new { type = "failed", message = string.IsNullOrEmpty(result.Error) ? ".frqを生成できませんでした。" : result.Error });
+            else
+            {
+                var notice = $"{result.Written} 件の .frq を書きました。";
+                if (!string.IsNullOrWhiteSpace(result.Notice))
+                    notice += " " + result.Notice;
+                Post(new { type = "notice", message = notice });
+            }
+
+            if (!string.IsNullOrEmpty(_wavPath) && _frqOpen)
+            {
+                object view;
+                lock (_frqGate)
+                    view = _frq.View(_wavPath);
+                Post(view);
+            }
+        }
+        catch (Exception ex)
+        {
+            if (!_disposed)
+                Post(new { type = "failed", message = ex.Message });
+        }
+        finally
+        {
+            if (!_disposed)
+            {
+                _oto.SetBusy(false);
+                PostStatus("");
+                PostOto();
+                PostFrqCount();
+            }
+        }
+    }
+
+    void PostFrqEdit(object? view)
+    {
+        if (view == null)
+            Post(new { type = "failed", message = "このファイルの .frq はありません。" });
+        else
+            Post(view);
+    }
+
+    void PostFrqCount()
+    {
+        if (string.IsNullOrEmpty(_folder) || !Directory.Exists(_folder))
+        {
+            Post(new { type = "frq", wavs = 0, frqs = 0, busy = false });
+            return;
+        }
+
+        var counted = FrqBridge.Count(_folder);
+        Post(new { type = "frq", wavs = counted.Wavs, frqs = counted.Frqs, busy = false });
+    }
+
+    void PostPrefix()
+    {
+        if (string.IsNullOrEmpty(_project))
+            return;
+        EnsurePrefixWatch();
+        if (!TryReadPrefix(out var book, out var error))
+        {
+            if (error != null)
+                Post(new { type = "failed", message = error });
+            return;
+        }
+
+        SendPrefix(book!, onlyIfChanged: false);
+    }
+
+    void ReloadPrefixFromDisk()
+    {
+        if (_disposed || string.IsNullOrEmpty(_project))
+            return;
+        if (!TryReadPrefix(out var book, out var error))
+        {
+            if (error != null && ++_prefixReloadTries <= 8)
+            {
+                _prefixReload.Start();
+                return;
+            }
+
+            _prefixReloadTries = 0;
+            if (error != null)
+                Post(new { type = "failed", message = error });
+            return;
+        }
+
+        _prefixReloadTries = 0;
+        SendPrefix(book!, onlyIfChanged: true);
+    }
+
+    bool TryReadPrefix(out VoiceBook? book, out string? error)
+    {
+        book = null;
+        error = null;
+        if (string.IsNullOrEmpty(_project))
+            return false;
+        try
+        {
+            book = PrefixColors.Read(_project);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            error = ex.Message;
+            return false;
+        }
+    }
+
+    void SendPrefix(VoiceBook book, bool onlyIfChanged)
+    {
+        var main = book.Colors[0];
+        var stamp = new StringBuilder();
+        foreach (var color in book.Colors)
+        {
+            stamp.Append(color.Name).Append('\n');
+            for (var i = 0; i < color.Set.Length; i++)
+                stamp.Append(color.Set[i] ? '1' : '0').Append(color.Prefix[i]).Append('\t').Append(color.Suffix[i]).Append('\n');
+        }
+
+        var text = stamp.ToString();
+        if (onlyIfChanged && text == _prefixStamp)
+            return;
+        _prefixStamp = text;
+        Post(new
+        {
+            type = "prefix",
+            colors = book.Colors.Select(color => new
+            {
+                name = color.Name,
+                rows = PrefixMap.Notes.Select((note, index) =>
+                {
+                    var shown = PrefixColors.Shown(color, index, main);
+                    return new { note, prefix = shown.Prefix, suffix = shown.Suffix, set = color.Name.Length == 0 || color.Set[index] };
+                }).ToArray(),
+            }).ToArray(),
+        });
+    }
+
+    void EnsurePrefixWatch()
+    {
+        if (string.IsNullOrEmpty(_project) || !Directory.Exists(_project))
+        {
+            StopPrefixWatch();
+            return;
+        }
+
+        if (_prefixWatch != null && string.Equals(_prefixWatchDir, _project, StringComparison.OrdinalIgnoreCase))
+            return;
+        StopPrefixWatch();
+        _prefixWatchDir = _project;
+        var generation = ++_prefixWatchGen;
+        var watcher = new FileSystemWatcher(_project, PrefixMap.FileName)
+        {
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.CreationTime,
+            IncludeSubdirectories = false,
+        };
+        watcher.Changed += (_, _) => SchedulePrefixReload();
+        watcher.Created += (_, _) => SchedulePrefixReload();
+        watcher.Deleted += (_, _) => SchedulePrefixReload();
+        watcher.Renamed += (_, _) => SchedulePrefixReload();
+        watcher.Error += (_, _) =>
+        {
+            if (_disposed || generation != _prefixWatchGen)
+                return;
+            _queue.TryEnqueue(() =>
+            {
+                if (_disposed || generation != _prefixWatchGen)
+                    return;
+                StopPrefixWatch();
+                EnsurePrefixWatch();
+                QueuePrefixReload();
+            });
+        };
+        watcher.EnableRaisingEvents = true;
+        _prefixWatch = watcher;
+        var yaml = new FileSystemWatcher(_project, PrefixColors.YamlName)
+        {
+            NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size | NotifyFilters.CreationTime,
+            IncludeSubdirectories = false,
+        };
+        yaml.Changed += (_, _) => SchedulePrefixReload();
+        yaml.Created += (_, _) => SchedulePrefixReload();
+        yaml.Deleted += (_, _) => SchedulePrefixReload();
+        yaml.Renamed += (_, _) => SchedulePrefixReload();
+        yaml.EnableRaisingEvents = true;
+        _prefixYamlWatch = yaml;
+    }
+
+    void SchedulePrefixReload()
+    {
+        if (_disposed)
+            return;
+        _queue.TryEnqueue(QueuePrefixReload);
+    }
+
+    void QueuePrefixReload()
+    {
+        if (_disposed || string.IsNullOrEmpty(_project))
+            return;
+        _prefixReload.Stop();
+        _prefixReload.Start();
+    }
+
+    void StopPrefixWatch()
+    {
+        _prefixWatchGen++;
+        _prefixReload.Stop();
+        _prefixReloadTries = 0;
+        _prefixStamp = null;
+        _prefixWatchDir = null;
+        var watch = _prefixWatch;
+        _prefixWatch = null;
+        var yaml = _prefixYamlWatch;
+        _prefixYamlWatch = null;
+        if (watch != null)
+        {
+            watch.EnableRaisingEvents = false;
+            watch.Dispose();
+        }
+
+        if (yaml == null)
+            return;
+        yaml.EnableRaisingEvents = false;
+        yaml.Dispose();
+    }
+
+    void HandlePrefix(JsonElement root)
+    {
+        if (string.IsNullOrEmpty(_project))
+        {
+            Post(new { type = "failed", message = "フォルダを開いてください。" });
+            return;
+        }
+
+        try
+        {
+            var set = !root.TryGetProperty("set", out var flag) || flag.ValueKind != JsonValueKind.False;
+            var error = PrefixColors.SetCell(_project, Text(root, "color"), Text(root, "note"), Text(root, "prefix"), Text(root, "suffix"), set);
+            if (error != null)
+                Post(new { type = "failed", message = error });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Post(new { type = "failed", message = ex.Message });
+        }
+
+        PostPrefix();
+    }
+
+    void HandlePrefixColor(JsonElement root)
+    {
+        if (string.IsNullOrEmpty(_project))
+        {
+            Post(new { type = "failed", message = "フォルダを開いてください。" });
+            return;
+        }
+
+        try
+        {
+            var op = Text(root, "op");
+            string? error;
+            if (op == "delete")
+                error = PrefixColors.DeleteColor(_project, Text(root, "name"));
+            else if (op == "add")
+                error = PrefixColors.AddColor(_project, Text(root, "name"), PrefixRows(root));
+            else
+                error = "操作が違います。";
+            if (error != null)
+                Post(new { type = "failed", message = error });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Post(new { type = "failed", message = ex.Message });
+        }
+
+        PostPrefix();
+    }
+
+    static List<PrefixRow>? PrefixRows(JsonElement root)
+    {
+        if (!root.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array)
+            return null;
+        var list = new List<PrefixRow>();
+        foreach (var item in rows.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.Object)
+                continue;
+            if (item.TryGetProperty("set", out var flag) && flag.ValueKind == JsonValueKind.False)
+                continue;
+            var note = Text(item, "note");
+            if (note == null)
+                continue;
+            list.Add(new PrefixRow(note, Text(item, "prefix") ?? "", Text(item, "suffix") ?? ""));
+        }
+
+        return list;
+    }
+
+    void OpenVoice(string folder)
+    {
+        _bank.Open(folder);
+        _effects.SetFolder(folder);
+        _ = PostBankAsync();
+        PostEffects(wave: true);
+    }
+
+    void HandleBank(JsonElement root)
+    {
+        var error = _bank.Save(root, (int)Math.Round(Number(root, "generation")));
+        if (error != null)
+            Post(new { type = "failed", message = error });
+    }
+
+    async Task PickBankAsync(string? which)
+    {
+        if (_disposed)
+            return;
+        if (string.IsNullOrEmpty(_folder))
+        {
+            Post(new { type = "failed", message = "フォルダを開いてください。" });
+            return;
+        }
+
+        var picker = new FileOpenPicker();
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(_window));
+        picker.SuggestedStartLocation = PickerLocationId.PicturesLibrary;
+        foreach (var ext in new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".webp", ".heic", ".ico" })
+            picker.FileTypeFilter.Add(ext);
+        Windows.Storage.StorageFile? file;
+        try
+        {
+            file = await picker.PickSingleFileAsync();
+        }
+        catch (Exception ex)
+        {
+            Post(new { type = "failed", message = ex.Message });
+            return;
+        }
+
+        if (file == null || _disposed || string.IsNullOrEmpty(_folder))
+            return;
+        var generation = _bank.Generation;
+        string? error;
+        try
+        {
+            error = which == "portrait"
+                ? await _bank.SavePortraitAsync(file.Path)
+                : await _bank.SaveIconAsync(file.Path);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        {
+            error = ex.Message;
+        }
+
+        if (error != null)
+            Post(new { type = "failed", message = error });
+        else
+            Post(new { type = "notice", message = which == "portrait" ? "立ち絵を設定しました。" : "100×100 の icon.bmp にしました。" });
+        if (generation == _bank.Generation)
+            await PostBankAsync();
+    }
+
+    async Task PostBankAsync()
+    {
+        var generation = _bank.Generation;
+        object snapshot;
+        try
+        {
+            snapshot = await _bank.SnapshotAsync();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Post(new { type = "failed", message = ex.Message });
+            return;
+        }
+
+        if (!_disposed && generation == _bank.Generation)
+            Post(snapshot);
+    }
+
+    void HandleEffects(JsonElement root)
+    {
+        switch (Text(root, "op"))
+        {
+            case "set":
+                _effects.Set(root);
+                break;
+            case "preset":
+                _effects.ApplyPreset(Text(root, "name"));
+                PostEffects(wave: false);
+                break;
+            case "noise":
+                _effects.SetNoise(Text(root, "file"), OptionalNumber(root, "start"), OptionalNumber(root, "end"));
+                PostEffects(wave: true);
+                break;
+            case "apply":
+                _ = ApplyEffectsAsync();
+                break;
+        }
+    }
+
+    async Task ApplyEffectsAsync()
+    {
+        if (string.IsNullOrEmpty(_folder))
+        {
+            Post(new { type = "failed", message = "フォルダを開いてください。" });
+            return;
+        }
+
+        if (_effects.NeedsNoiseRange)
+        {
+            Post(new { type = "failed", message = "ノイズサプレッサーがオンです。原音から無音の範囲を選んでから、適用してください。" });
+            return;
+        }
+
+        if (_applying || _preparing || _oto.IsBusy)
+        {
+            Post(new { type = "failed", message = _preparing ? "準備が終わるまで待ってください。" : "解析が終わるまで待ってください。" });
+            return;
+        }
+
+        var folder = _folder;
+        _waves.Bump();
+        _waveLoad = null;
+        _applying = true;
+        PostStatus("エフェクトを適用しています");
+        try
+        {
+            await Task.Run(() => OriginalLibrary.Apply(folder, _effects.Chain, (name, index, count) =>
+            {
+                _queue.TryEnqueue(() =>
+                {
+                    if (!_disposed && _folder == folder)
+                        PostStatus(name + "　" + index + " / " + count);
+                });
+            }));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            _applying = false;
+            _waves.Bump();
+            _waveLoad = null;
+            if (_folder == folder)
+            {
+                PostStatus("");
+                Post(new { type = "failed", message = "適用できませんでした。" + ex.Message });
+            }
+
+            return;
+        }
+
+        _applying = false;
+        _waves.Bump();
+        _waveLoad = null;
+        if (_disposed || _folder != folder)
+            return;
+        try
+        {
+            FolderState.ClearCache(folder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+
+        BeginAnalyze(true);
+    }
+
+    void WatchPanels(bool frq, bool oto)
+    {
+        var openFrq = frq && !_frqOpen;
+        var openOto = oto && !_otoTable;
+        _frqOpen = frq;
+        _otoTable = oto;
+        if (!frq)
+        {
+            lock (_frqGate)
+                _frq.Clear();
+        }
+        else if (openFrq && !string.IsNullOrEmpty(_wavPath))
+        {
+            var path = _wavPath;
+            var fileGen = _fileGen;
+            _ = Task.Run(() =>
+            {
+                object? view = null;
+                lock (_frqGate)
+                {
+                    if (!_frqOpen || fileGen != _fileGen)
+                        return;
+                    view = _frq.View(path);
+                }
+
+                if (!_disposed && fileGen == _fileGen && _frqOpen && view != null)
+                    Post(view);
+            });
+        }
+
+        if (!oto)
+            _otoRows.Stop();
+        else if (openOto)
+            PostOtoRows();
+    }
+
+    string? CurrentWavName() => string.IsNullOrEmpty(_wavPath) ? null : Path.GetFileName(_wavPath);
+
+    void PostOto()
+    {
+        _otoRows.Stop();
+        PostOtoView();
+        if (_otoTable)
+            PostOtoRows();
+    }
+
+    void PostOtoView()
+    {
+        var generation = Interlocked.Increment(ref _otoGen);
+        Post(_oto.Snapshot(CurrentWavName(), false, generation), otoGen: generation);
+    }
+
+    void PostOtoRows()
+    {
+        if (_disposed || !_otoTable)
+            return;
+        var rowGeneration = Interlocked.Increment(ref _otoRowGen);
+        var viewGeneration = Volatile.Read(ref _otoGen);
+        var name = CurrentWavName();
+        _ = Task.Run(() =>
+        {
+            if (_disposed || rowGeneration != Volatile.Read(ref _otoRowGen))
+                return;
+            var payload = _oto.Snapshot(name, true, viewGeneration, rowGeneration, includeViewFields: false);
+            Post(payload, otoRowGen: rowGeneration);
+        });
+    }
+
+    void ScheduleOtoRows()
+    {
+        if (!_otoTable)
+            return;
+        _otoRows.Stop();
+        _otoRows.Start();
+    }
+
+    async Task HandleUpdateAsync(string? op)
+    {
+        if (op == "apply")
+            await _update.ApplyAsync(PostUpdate, StopEngines);
+        else if (op is "file" or "folder")
+        {
+            string? path;
+            try
+            {
+                path = await PickEngineAsync();
+            }
+            catch (Exception ex)
+            {
+                PostUpdate("failed", "更新できませんでした", ex.Message);
+                return;
+            }
+
+            if (string.IsNullOrEmpty(path) || _disposed)
+                return;
+            await _update.InstallFromPackageAsync(path, PostUpdate, StopEngines);
+        }
+        else
+            await _update.CheckAsync(PostUpdate);
+    }
+
+    async Task<string?> PickEngineAsync()
+    {
+        var picker = new FileOpenPicker();
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(_window));
+        picker.FileTypeFilter.Add(".zip");
+        Windows.Storage.StorageFile? file;
+        try
+        {
+            file = await picker.PickSingleFileAsync();
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+
+        return file?.Path;
+    }
+
+    async Task InstallDroppedAsync(string path)
+    {
+        if (_disposed)
+            return;
+        await _update.InstallFromPackageAsync(path, PostUpdate, StopEngines);
+    }
+
+    void PostUpdate(string phase, string title, string body) =>
+        Post(new { type = "update", phase, title, body });
+
+    void PostEffects(bool wave)
+    {
+        if (wave)
+            Post(_effects.NoiseWave());
+        Post(_effects.Snapshot());
+    }
+}

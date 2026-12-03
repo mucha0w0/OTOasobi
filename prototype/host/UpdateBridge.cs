@@ -3,9 +3,9 @@ using Velopack;
 using Velopack.Exceptions;
 using Velopack.Sources;
 
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
-sealed class ProbeUpdate
+sealed class UpdateBridge
 {
     int _running;
     UpdateInfo? _pending;

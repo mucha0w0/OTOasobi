@@ -1,8 +1,8 @@
 using Otoasobi;
 
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
-sealed class ProbeRec
+sealed class RecBridge
 {
     string? _folder;
     string _path = "";

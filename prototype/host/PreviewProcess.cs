@@ -1,12 +1,12 @@
 using System.Diagnostics;
 using System.Text.Json;
 
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
 using Otoasobi;
 
 // preview だけを話す。解析プロセスとは分け、スペクトログラムが解析のあいだも動くようにする。
-sealed class ProbePreview : IDisposable
+sealed class PreviewProcess : IDisposable
 {
     readonly Process _process;
     readonly StreamWriter _input;
@@ -15,7 +15,7 @@ sealed class ProbePreview : IDisposable
     int _nextId;
     bool _disposed;
 
-    public ProbePreview()
+    public PreviewProcess()
     {
         _process = PythonProcess.Start("otoasobi.preview_worker");
         _input = _process.StandardInput;

@@ -3,9 +3,9 @@ using System.Text.Json;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
-sealed class ProbeBank
+sealed class BankBridge
 {
     string? _folder;
     int _generation;

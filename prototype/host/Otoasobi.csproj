@@ -3,7 +3,7 @@
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
-    <RootNamespace>Otoasobi.Probe</RootNamespace>
+    <RootNamespace>Otoasobi.Host</RootNamespace>
     <AssemblyName>Otoasobi</AssemblyName>
     <ApplicationTitle>オトアソビ — OTOasobi</ApplicationTitle>
     <Version>0.1.0-beta.4</Version>

@@ -148,7 +148,7 @@ Setup から入れたアプリは、「更新を確認」で GitHub の最新リ
 
 ## リリース
 
-`prototype/host/Otoasobi.Probe.csproj` の `Version` と、タグの `v` を除いた番号を同じにします。タグを push すると、GitHub Actions がページをビルドしてから `Otoasobi.exe` を作ります。
+`prototype/host/Otoasobi.csproj` の `Version` と、タグの `v` を除いた番号を同じにします。タグを push すると、GitHub Actions がページをビルドしてから `Otoasobi.exe` を作ります。
 
 ```powershell
 git tag v0.1.0-beta.1
@@ -217,7 +217,7 @@ npm run dev
 dotnet run --project prototype/host
 ```
 
-`prototype/host/Properties/launchSettings.json` が環境変数 `OTOASOBI_PROBE_URL` を `http://localhost:5173` にします。ホストはこのアドレスを開きます。画面のファイルを保存すると開発サーバーが差し替えるので、ホストはそのままです。
+`prototype/host/Properties/launchSettings.json` が環境変数 `OTOASOBI_UI_URL` を `http://localhost:5173` にします。ホストはこのアドレスを開きます。画面のファイルを保存すると開発サーバーが差し替えるので、ホストはそのままです。
 
 すでにオトアソビが起動していると、同じ `Otoasobi.exe` をビルドできず失敗します。起動中のアプリを終了してから、もう一度実行します。
 
@@ -332,7 +332,7 @@ dotnet run --project prototype/host
 | --- | --- |
 | `prototype/host` | 配布する `Otoasobi.exe`。React を WebView2 に表示し、計算は `prototype/host/logic` の C# |
 | `prototype/host/logic` | 計算。名前空間は `Otoasobi` |
-| `prototype/ui` | 配布する画面。開発中は `npm run dev` と環境変数 `OTOASOBI_PROBE_URL` |
+| `prototype/ui` | 配布する画面。開発中は `npm run dev` と環境変数 `OTOASOBI_UI_URL` |
 | `prototype/plugins/sample` | 外部パネルの見本。配布物には入れない |
 | `.github/workflows/release.yml` | タグ `v*` で Setup と高精度エンジンをリリースする |
 | `scripts/stage_release.ps1` | 音響用 Python、エンジン zip、`engine.json` を作る |

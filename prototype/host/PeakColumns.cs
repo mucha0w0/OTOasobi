@@ -1,6 +1,6 @@
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
-static class ProbePeaks
+static class PeakColumns
 {
     public static (double[] Lo, double[] Hi) Columns(ReadOnlySpan<float> samples, int columns)
     {

@@ -1,22 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { BankPanel } from "./BankPanel"
-import { MapPanel } from "./MapPanel"
-import { Dock } from "./Dock"
-import { EffectsPanel } from "./EffectsPanel"
-import { aliasId, aliasPanelMode, aliasStepIndex, aliasWheelIndex, findAlias, markIndexForAlias, pendingAliasReady, selectedAliasIds, shownAliasId } from "./aliasList"
-import { Explorer, type VoiceTree } from "./Explorer"
-import { AliasList, FileList, type FileListHandle } from "./FileList"
-import { applyFileClick, emptyFilePick, pruneFilePick, sameName, type FilePick } from "./filePick"
+import { aliasId, aliasPanelMode, aliasStepIndex, aliasWheelIndex, findAlias, markIndexForAlias, selectedAliasIds, shownAliasId } from "./aliasList"
+import type { VoiceTree } from "./Explorer"
+import type { FileListHandle } from "./FileList"
+import { applyFileClick, emptyFilePick, sameName, type FilePick } from "./filePick"
 import { activeListPane, firstRecRow, isListPane, type ListPane } from "./listSelect"
 import { nextFileIndex } from "./fileStep"
-import { FrqEditor } from "./FrqEditor"
-import { FrqPanel } from "./FrqPanel"
-import { GraphBand, type BandHandle, type BandKind, type GraphModel, type LiveTune } from "./GraphBand"
+import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
 import {
-  absorbBank,
-  absorbEffects,
-  absorbPrefix,
-  absorbOto,
   applySnapshot,
   clearsHistory,
   describeEdit,
@@ -34,21 +24,17 @@ import {
   type PendingEdit,
 } from "./history"
 import { connectHost } from "./host"
-import { contains, createDefault, hidePane, idsOf, parseLayout, pluginPaneId, registerPlugins, showPane, type LayoutNode, type PaneBox } from "./layout"
+import { contains, createDefault, hidePane, idsOf, showPane, type LayoutNode, type PaneBox } from "./layout"
 import { createLiveBus, type LiveBus } from "./live"
-import { MenuBar } from "./MenuBar"
-import { OtoTable } from "./OtoTable"
-import { AnalyzePanel, OtoIni, OtoSettings } from "./OtoPanels"
-import { PluginFrame, type PluginContext } from "./PluginFrame"
-import { iniMarksForFile, previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
-import { RecListPanel, RecScriptPanel } from "./RecPanels"
-import { LogBar, noticeTone, ToneRow, type NoticeTone } from "./notice"
+import { previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
+import type { NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
-import { Segmented } from "./Segmented"
-import { PaneSlots } from "./paneSlots"
-import { SettingsDialog, settingsTabs, type TemplateGroup } from "./settings"
-import { GuidePanel, LevelPanel, MonitorPanel, RecPanel, type GuideFileState } from "./SidePanels"
+import type { GuideFileState } from "./SidePanels"
 import type { PhoneSpan } from "./spans"
+import { applyHost } from "./applyHost"
+import { EditorView } from "./EditorView"
+import { presetListFallback, type KeptPicture } from "./previewKeep"
+import { useRecNav } from "./useRecNav"
 import { buttonColors, correctAccent, defaultAccent, resolveTheme, type ThemeChoice } from "./theme"
 import type { Range } from "./viewport"
 
@@ -61,84 +47,6 @@ function applyPanelsLocked(locked: boolean) {
     document.documentElement.dataset.panelsLocked = "1"
   else
     delete document.documentElement.dataset.panelsLocked
-}
-
-const pictureKeep = 12
-
-const presetListFallback = {
-  oto: [{ name: "初期値", builtIn: true }],
-  cvvc: [{ name: "初期値", builtIn: true }],
-  effects: [
-    { name: "標準", builtIn: true },
-    { name: "明るく整える", builtIn: true },
-    { name: "暖かく整える", builtIn: true },
-    { name: "明瞭に整える", builtIn: true },
-  ],
-}
-
-function templateGroups(layout: LayoutTemplateItem[], presets: typeof presetListFallback): TemplateGroup[] {
-  return [
-    { id: "layout", title: "配置", items: layout },
-    { id: "oto", title: "単独音", items: presets.oto },
-    { id: "cvvc", title: "CVVC", items: presets.cvvc },
-    { id: "effects", title: "エフェクター", items: presets.effects },
-  ]
-}
-
-type KeptPicture = { picture: PreviewEvent; columns: number }
-
-function rememberPicture(cache: Map<string, KeptPicture>, name: string, picture: PreviewEvent, columns: number) {
-  cache.delete(name)
-  cache.set(name, { picture, columns })
-  while (cache.size > pictureKeep) {
-    const oldest = cache.keys().next().value
-    if (oldest === undefined)
-      break
-    cache.delete(oldest)
-  }
-}
-
-function mergePreview(current: PreviewEvent | null, event: PreviewEvent, keepSpec: boolean): PreviewEvent {
-  const loudness = event.loudness.length > 0
-    ? event.loudness
-    : keepSpec && current ? current.loudness : []
-  const hasWave = event.lo.length > 0
-  const hasSpec = event.specColumns > 0 && event.indices.length > 0
-  if (hasSpec && !hasWave && current)
-    return {
-      ...current,
-      duration: event.duration || current.duration,
-      indices: event.indices,
-      specColumns: event.specColumns,
-      specRows: event.specRows,
-      specT0: event.specT0,
-      specT1: event.specT1,
-      png: "",
-      loudness,
-      sampleRate: event.sampleRate || current.sampleRate,
-    }
-  if (hasWave && !hasSpec && keepSpec && current && current.indices.length > 0)
-    return {
-      ...current,
-      lo: event.lo,
-      hi: event.hi,
-      waveT0: event.waveT0,
-      waveT1: event.waveT1,
-      duration: event.duration || current.duration,
-      sampleRate: event.sampleRate || current.sampleRate,
-      png: "",
-      loudness,
-    }
-  if (hasWave && !hasSpec)
-    return { ...event, indices: new Uint8Array(), specColumns: 0, specRows: 0, png: "", loudness }
-  return { ...event, loudness }
-}
-
-const graphKinds: Record<string, BandKind> = {
-  wave: "wave",
-  spec: "spec",
-  loud: "loud",
-  otoBand: "oto",
 }
 
 function isTextControl(target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement {
@@ -862,473 +770,6 @@ export function App() {
       focusFile(name)
   }
 
-  function applyHost(event: HostEvent) {
-    switch (event.type) {
-      case "devices":
-        setInputs(event.inputs)
-        setOutputs(event.outputs)
-        break
-      case "files": {
-        if (event.names.some((name) => sameName(name, fileNameRef.current)))
-          missingRef.current = false
-        const keep = missingRef.current || event.names.some((name) => sameName(name, fileNameRef.current))
-        setCreateOpen(false)
-        setCreating(false)
-        const projectChanged = event.folder !== folderRef.current
-        const scopeChanged = projectChanged || event.voice !== voiceRef.current
-        const wanted = pendingTreeFile.current
-        const wantedName = wanted && !projectChanged && wanted.voice === event.voice
-          ? event.names.find((name) => sameName(name, wanted.file)) ?? ""
-          : ""
-        if (wanted && (projectChanged || wanted.voice === event.voice))
-          pendingTreeFile.current = null
-        if (scopeChanged) {
-          pictureCache.current.clear()
-          otoGenRef.current = -1
-          otoRowGenRef.current = -1
-          fileArmed.current = ""
-          fileToken.current = Math.max(fileToken.current + 1, event.file)
-          batchRef.current = []
-          historyRef.current = emptyHistory()
-          guidePick.current = false
-          recPick.current = false
-          setCanUndo(false)
-          setCanRedo(false)
-          const previous = snapRef.current ?? emptySnapshot()
-          snapRef.current = {
-            ...previous,
-            oto: null,
-            marks: [],
-            spans: [],
-            bank: projectChanged ? null : previous.bank,
-            prefix: projectChanged ? [] : previous.prefix,
-            guide: { manual: true, path: "" },
-            recListPath: "",
-          }
-          if (projectChanged)
-            setPrefixMap(null)
-          if (otoRef.current) {
-            const cleared = { ...otoRef.current, rows: [], marks: [], spans: [] }
-            otoRef.current = cleared
-            setOto(cleared)
-          }
-        }
-        setFolder(event.folder)
-        setVoice(event.voice)
-        setTree(event.tree)
-        voiceRef.current = event.voice
-        setNames(event.names)
-        namesRef.current = event.names
-        if (wantedName)
-          commitPick({ selected: [wantedName], active: wantedName, anchor: wantedName })
-        else if (scopeChanged)
-          commitPick(keep ? { selected: [fileNameRef.current], active: fileNameRef.current, anchor: fileNameRef.current } : emptyFilePick)
-        else if (!keep)
-          commitPick(emptyFilePick)
-        else
-          commitPick(pruneFilePick(event.names, pickRef.current))
-        window.clearTimeout(fileStepTimer.current)
-        if (wheeling.current)
-          restoreWheelHold()
-        stepTarget.current = null
-        if (scopeChanged)
-          aliasStepTarget.current = null
-        fileListRef.current?.release()
-        if (scopeChanged || aliasStepTarget.current == null)
-          aliasListRef.current?.release()
-        if (wantedName)
-          chooseFile(wantedName)
-        else if (!keep) {
-          fileNameRef.current = ""
-          setFileName("")
-          setPicture(null)
-          pictureRef.current = null
-          rangeRef.current = { t0: 0, t1: 0 }
-          noteRef.current = ""
-          pendingFocus.current = null
-          focusRef.current = -1
-          setFocusIndex(-1)
-          liveRef.current = null
-          draftRef.current = null
-          modelRef.current = viewModel()
-          redraw()
-        }
-        if (!event.folder)
-          autoSelect.current = null
-        else if (!wantedName && pickRef.current.selected.length === 0)
-          fillEmptyPick(scopeChanged)
-        else if (!wantedName && scopeChanged) {
-          const kept = event.names.find((name) => sameName(name, fileNameRef.current))
-          if (kept)
-            chooseFile(kept)
-        }
-        break
-      }
-      case "opened": {
-        if (!acceptFileEcho(event.file))
-          break
-        fileNameRef.current = event.name
-        missingRef.current = event.missing === true
-        marksRef.current = []
-        focusRef.current = -1
-        setFocusIndex(-1)
-        liveRef.current = null
-        setFileName(event.name)
-        if (!sameName(pickRef.current.active, event.name)) {
-          const listed = namesRef.current.some((item) => sameName(item, event.name))
-          commitPick(listed
-            ? { selected: [event.name], active: event.name, anchor: event.name }
-            : { selected: [], active: event.name, anchor: event.name })
-        }
-        stepTarget.current = null
-        fileListRef.current?.release()
-        if (aliasStepTarget.current == null)
-          aliasListRef.current?.release()
-        if (event.missing) {
-          loadingFile.current = null
-          pictureCache.current.delete(event.name)
-          pictureName.current = ""
-          noteRef.current = "このファイルは存在しません"
-          setPicture(null)
-          pictureRef.current = null
-          rangeRef.current = { t0: 0, t1: 0 }
-          pendingFocus.current = null
-          focusRef.current = -1
-          setFocusIndex(-1)
-          liveRef.current = null
-          draftRef.current = null
-          modelRef.current = viewModel()
-          redraw()
-        } else {
-          if (!sameName(pictureName.current, event.name) || pictureRef.current == null)
-            showFilePending(event.name)
-          loadingFile.current = null
-        }
-        window.clearTimeout(previewTimer.current)
-        syncRecIndex(event.name)
-        break
-      }
-      case "preview": {
-        if (!acceptFileEcho(event.file))
-          break
-        if (event.name !== "" && !sameName(event.name, fileNameRef.current)) {
-          fileNameRef.current = event.name
-          setFileName(event.name)
-          loadingFile.current = null
-          stepTarget.current = null
-          wheeling.current = false
-        }
-        missingRef.current = false
-        const sameFile = pictureName.current !== "" && pictureName.current === fileNameRef.current
-        const sameLength = pictureRef.current == null || event.duration === 0 || event.duration === pictureRef.current.duration
-        const keepSpec = sameFile && sameLength
-        const next = mergePreview(pictureRef.current, event, keepSpec)
-        if (next.specColumns > 0 && next.indices.length > 0)
-          noteRef.current = ""
-        pictureName.current = fileNameRef.current
-        const cacheName = event.name || fileNameRef.current
-        if (cacheName)
-          rememberPicture(pictureCache.current, cacheName, next, previewAsk.current.columns)
-        setPicture(next)
-        pictureRef.current = next
-        if (event.lo.length > 0)
-          rangeRef.current = { t0: event.waveT0, t1: event.waveT1 }
-        modelRef.current = viewModel()
-        redraw()
-        break
-      }
-      case "capture":
-        bus.show(event)
-        break
-      case "guide":
-        setGuidePlaying(event.playing)
-        break
-      case "guideFile": {
-        const snap = snapRef.current ?? emptySnapshot()
-        const previous = snap.guide
-        const picked = guidePick.current
-        guidePick.current = false
-        snapRef.current = { ...snap, guide: { manual: event.manual, path: event.path } }
-        if (picked && (previous.manual !== event.manual || previous.path !== event.path)) {
-          const undo: PageCommand[] = []
-          const redo: PageCommand[] = []
-          if (previous.manual !== event.manual) {
-            undo.push({ type: "guideFile", manual: previous.manual })
-            redo.push({ type: "guideFile", manual: event.manual })
-          }
-          if (previous.path !== event.path) {
-            undo.push({ type: "guideFile", path: previous.path })
-            redo.push({ type: "guideFile", path: event.path })
-          }
-          historyRef.current = pushStep(historyRef.current, { key: "guide.pick", coalesce: false, at: Date.now(), undo, redo })
-          setCanUndo(historyRef.current.undo.length > 0)
-          setCanRedo(historyRef.current.redo.length > 0)
-        }
-        setGuideFile({ manual: event.manual, path: event.path, label: event.label, recent: event.recent })
-        break
-      }
-      case "take":
-        setTakePlay({ playing: event.playing, position: event.position, duration: event.duration })
-        break
-      case "takeWave":
-        setTakeWave(event)
-        break
-      case "noiseWave":
-        setNoiseWave(event.file ? event : null)
-        break
-      case "recent":
-        setRecentFolders(event.folders)
-        break
-      case "projectPlace":
-        if (event.which === "existing") {
-          setExistingPlace(event.path)
-          setExistingName(event.name)
-        } else
-          setRecordPlace(event.path)
-        setCreateError("")
-        break
-      case "projectName":
-        if (event.found && existingPlaceRef.current.trim() === event.path)
-          setExistingName(event.name)
-        break
-      case "templates":
-        setTemplates(event.items)
-        break
-      case "presetLists":
-        setPresetLists((current) => {
-          const next = { ...current }
-          for (const group of event.groups)
-            next[group.id] = group.items
-          return next
-        })
-        break
-      case "appearance":
-        snapRef.current = {
-          ...(snapRef.current ?? emptySnapshot()),
-          appearance: { theme: event.theme, accent: event.accent, scale: event.scale, lockPanels: event.lockPanels },
-        }
-        setTheme(event.theme)
-        setScale(event.scale)
-        applyPageScale(event.scale)
-        setLockPanels(event.lockPanels)
-        applyPanelsLocked(event.lockPanels)
-        if (event.accent) {
-          accentCustom.current = true
-          setAccent(event.accent)
-        } else {
-          accentCustom.current = false
-          setAccent(null)
-        }
-        break
-      case "update":
-        setUpdatePrompt({ phase: event.phase, title: event.title, body: event.body })
-        break
-      case "saved":
-        setNotice({ message: `${event.path} を書きました。`, tone: "success" })
-        advanceAfterSave()
-        break
-      case "failed":
-        setCreating(false)
-        if (createOpenRef.current) {
-          setCreateError(event.message)
-          break
-        }
-        setNotice({ message: event.message, tone: "error" })
-        break
-      case "notice":
-        setNotice({ message: event.message, tone: noticeTone(event.message) })
-        break
-      case "status":
-        setStatus(event.message)
-        break
-      case "recordWait":
-        setWaiting(event.waiting)
-        break
-      case "recordSession":
-        setGuideSession(event.on)
-        break
-      case "recordCue": {
-        const lines = recListRef.current?.lines ?? []
-        const index = lines.findIndex((line) => line.sing === event.sing)
-        const line = lines[index]
-        if (line)
-          chooseRec(index, line.wav)
-        break
-      }
-      case "otoExists":
-        setReplaceName(event.name)
-        break
-      case "oto": {
-        const viewFresh = event.generation >= otoGenRef.current
-        const rowsFresh = event.rows != null && event.rowGeneration > 0 && event.rowGeneration >= otoRowGenRef.current
-        if (!viewFresh && !rowsFresh)
-          break
-        if (viewFresh)
-          otoGenRef.current = event.generation
-        if (rowsFresh)
-          otoRowGenRef.current = event.rowGeneration
-        const previous = otoRef.current
-        const base = viewFresh || !previous ? event : previous
-        const rows = rowsFresh ? event.rows ?? [] : previous?.rows ?? event.rows ?? []
-        const iniMarks = viewFresh && event.fromIni
-          ? iniMarksForFile(event.marks, fileNameRef.current)
-          : marksRef.current
-        const spans = viewFresh && event.spans !== undefined
-          ? event.spans
-          : spansRef.current
-        const next = { ...base, rows, marks: iniMarks, spans, generation: otoGenRef.current, rowGeneration: otoRowGenRef.current }
-        snapRef.current = absorbOto(snapRef.current ?? emptySnapshot(), next)
-        otoRef.current = next
-        marksRef.current = iniMarks
-        spansRef.current = spans
-        let nextFocus = focusRef.current
-        const pending = pendingFocus.current
-        if (pending && pendingAliasReady(pending, fileNameRef.current, next.mode)) {
-          const index = markIndexForAlias(pending, next.marks, next.mode)
-          if (index >= 0 && next.marks.some((mark) => mark.index === index))
-            nextFocus = index
-          pendingFocus.current = null
-          const stepping = aliasStepTarget.current
-          const stepped = stepping == null ? null : rows[stepping] ?? null
-          if (stepped && sameName(stepped.file, fileNameRef.current) && stepped.index === nextFocus && (stepped.mode == null || stepped.mode === next.mode)) {
-            aliasStepTarget.current = null
-            aliasListRef.current?.release()
-          }
-        } else if (nextFocus >= 0 && !next.marks.some((mark) => mark.index === nextFocus))
-          nextFocus = -1
-        if (focusRef.current !== nextFocus) {
-          focusRef.current = nextFocus
-          setFocusIndex(nextFocus)
-        }
-        modelRef.current = viewModel()
-        setOto(next)
-        for (const band of bands.current)
-          band.redraw()
-        if (autoSelect.current === "aliasList" && rowsFresh) {
-          const row = rows[0]
-          if (pickRef.current.selected.length > 0)
-            autoSelect.current = null
-          else if (row && namesRef.current.some((name) => sameName(name, row.file))) {
-            autoSelect.current = null
-            clickAlias(aliasId(row), false, false)
-          } else if (rows.length === 0) {
-            autoSelect.current = null
-            if (namesRef.current[0])
-              focusFile(namesRef.current[0])
-          }
-        }
-        break
-      }
-      case "frq":
-        setFrqCount({ wavs: event.wavs, frqs: event.frqs, busy: event.busy })
-        break
-      case "frqView":
-        setFrqView(event)
-        break
-      case "recList": {
-        const snap = snapRef.current ?? emptySnapshot()
-        const previous = snap.recListPath
-        const picked = recPick.current
-        recPick.current = false
-        snapRef.current = { ...snap, recListPath: event.path }
-        if (picked && previous !== event.path) {
-          const undo: PageCommand = previous.length === 0
-            ? { type: "recList", op: "none" }
-            : { type: "recList", op: "open", path: previous }
-          const redo: PageCommand = event.path.length === 0
-            ? { type: "recList", op: "none" }
-            : { type: "recList", op: "open", path: event.path }
-          historyRef.current = pushStep(historyRef.current, { key: "recList.pick", coalesce: false, at: Date.now(), undo: [undo], redo: [redo] })
-          setCanUndo(historyRef.current.undo.length > 0)
-          setCanRedo(historyRef.current.redo.length > 0)
-        }
-        setRecList(event)
-        const takeRec = autoSelect.current === "recList"
-        if (takeRec)
-          autoSelect.current = null
-        setRecIndex((index) => {
-          const previous = recListRef.current?.lines[index ?? -1]
-          if (!previous)
-            return index != null && index < event.lines.length ? index : null
-          const next = event.lines.findIndex((line) => sameName(line.wav, previous.wav))
-          return next >= 0 ? next : null
-        })
-        if (takeRec && pickRef.current.selected.length === 0) {
-          const hit = firstRecRow(event.lines, event.outside, recFilterRef.current)
-          if (hit)
-            chooseRec(hit.index, hit.wav)
-          else if (namesRef.current[0])
-            focusFile(namesRef.current[0])
-        }
-        break
-      }
-      case "bank":
-        snapRef.current = absorbBank(snapRef.current ?? emptySnapshot(), event)
-        setBank(event)
-        break
-      case "prefix":
-        snapRef.current = absorbPrefix(snapRef.current ?? emptySnapshot(), event)
-        setPrefixMap(event)
-        break
-      case "effects":
-        snapRef.current = absorbEffects(snapRef.current ?? emptySnapshot(), event)
-        setEffects(event)
-        break
-      case "recSettings":
-        if (recTouched.current)
-          break
-        snapRef.current = {
-          ...(snapRef.current ?? emptySnapshot()),
-          rec: {
-            note: event.note,
-            semitones: event.semitones,
-            speed: event.speed,
-            volume: event.volume,
-            countBeats: event.countBeats,
-            countBeatsAfter: event.countBeatsAfter,
-            bpm: event.bpm,
-            moras: event.moras,
-            moraBeats: event.moraBeats,
-            advance: event.advance,
-            useGuide: event.useGuide,
-            recStartAfter: event.recStartAfter,
-            recEndBefore: event.recEndBefore,
-          },
-        }
-        setNote(event.note)
-        setSemitones(event.semitones)
-        setSpeed(event.speed)
-        setVolume(event.volume)
-        setCountBeats(event.countBeats)
-        setCountBeatsAfter(event.countBeatsAfter)
-        setBpm(event.bpm)
-        setMoras(event.moras)
-        setMoraBeats(event.moraBeats)
-        setRecStartAfter(event.recStartAfter)
-        setRecEndBefore(event.recEndBefore)
-        setAdvance(event.advance)
-        setUseGuide(event.useGuide)
-        break
-      case "layout":
-        if (acceptLayout.current)
-          acceptLayout.current = false
-        else if (layoutTouched.current)
-          break
-        keepRatios.current = event.keepRatios
-        setLayout(event.root ?? createDefault())
-        break
-      case "plugins":
-        registerPlugins(event.items.map((item) => ({ id: pluginPaneId(item.id), title: item.title })))
-        setPlugins(event.items)
-        setLayout((current) => current ? parseLayout(current) ?? current : current)
-        break
-      case "plugin":
-        pluginPorts.current.get(event.id)?.(event)
-        break
-    }
-  }
-  applyRef.current = applyHost
-
   function commitLayout(next: LayoutNode | null, keep = keepRatios.current) {
     layoutTouched.current = true
     keepRatios.current = keep
@@ -1417,54 +858,6 @@ export function App() {
     setRecIndex(index >= 0 ? index : null)
   }
 
-  function nextUnrecorded(from: number) {
-    const lines = recListRef.current?.lines ?? []
-    for (let i = from + 1; i < lines.length; i++) {
-      const line = lines[i]
-      if (line && !line.error && !line.recorded)
-        return i
-    }
-    for (let i = 0; i < from; i++) {
-      const line = lines[i]
-      if (line && !line.error && !line.recorded)
-        return i
-    }
-    return -1
-  }
-
-  function nextShown(from: number) {
-    const lines = recListRef.current?.lines ?? []
-    const filter = recFilterRef.current
-    for (let i = from + 1; i < lines.length; i++) {
-      const line = lines[i]
-      if (!line || line.error)
-        continue
-      if (filter === "todo" && line.recorded)
-        continue
-      if (filter === "done" && !line.recorded)
-        continue
-      if (filter === "extra")
-        return -1
-      return i
-    }
-    return -1
-  }
-
-  function advanceAfterSave() {
-    const name = recordNameRef.current
-    recordNameRef.current = null
-    if (!advanceRef.current || !name)
-      return
-    const lines = recListRef.current?.lines ?? []
-    const index = lines.findIndex((line) => line.sing === name)
-    const next = nextShown(index)
-    const line = lines[next]
-    if (!line)
-      return
-    recordNameRef.current = line.sing
-    chooseRec(next, line.wav)
-  }
-
   function sendRecord(name?: string) {
     recordNameRef.current = name ?? null
     sendRef.current({
@@ -1485,24 +878,6 @@ export function App() {
       advance: advanceRef.current,
       filter: recFilterRef.current,
     })
-  }
-
-  function moveRec(direction: number) {
-    const lines = recListRef.current?.lines ?? []
-    if (lines.length === 0)
-      return
-    const current = recIndexRef.current ?? (direction > 0 ? -1 : lines.length)
-    const next = Math.min(lines.length - 1, Math.max(0, current + direction))
-    const line = lines[next]
-    if (line)
-      chooseRec(next, line.wav)
-  }
-
-  function moveMissing() {
-    const next = nextUnrecorded(recIndexRef.current ?? -1)
-    const line = recListRef.current?.lines[next]
-    if (line)
-      chooseRec(next, line.wav)
   }
 
   function startRecord(stop: boolean) {
@@ -1679,6 +1054,141 @@ export function App() {
   sendRef.current = track
   replayRef.current = replay
 
+  const { nextShown, moveRec, moveMissing, advanceAfterSave } = useRecNav({
+    recListRef,
+    recFilterRef,
+    recIndexRef,
+    recordNameRef,
+    advanceRef,
+    chooseRec,
+  })
+  applyRef.current = (event) => applyHost(event, {
+    setInputs,
+    setOutputs,
+    fileNameRef,
+    missingRef,
+    setCreateOpen,
+    setCreating,
+    folderRef,
+    voiceRef,
+    pendingTreeFile,
+    pictureCache,
+    otoGenRef,
+    otoRowGenRef,
+    fileArmed,
+    fileToken,
+    batchRef,
+    historyRef,
+    guidePick,
+    recPick,
+    setCanUndo,
+    setCanRedo,
+    snapRef,
+    setPrefixMap,
+    otoRef,
+    setOto,
+    setFolder,
+    setVoice,
+    setTree,
+    setNames,
+    namesRef,
+    commitPick,
+    pickRef,
+    fileStepTimer,
+    wheeling,
+    restoreWheelHold,
+    stepTarget,
+    aliasStepTarget,
+    fileListRef,
+    aliasListRef,
+    chooseFile,
+    setFileName,
+    setPicture,
+    pictureRef,
+    rangeRef,
+    noteRef,
+    pendingFocus,
+    focusRef,
+    setFocusIndex,
+    liveRef,
+    draftRef,
+    modelRef,
+    viewModel,
+    redraw,
+    autoSelect,
+    fillEmptyPick,
+    acceptFileEcho,
+    marksRef,
+    showFilePending,
+    pictureName,
+    loadingFile,
+    previewTimer,
+    syncRecIndex,
+    previewAsk,
+    bus,
+    setGuidePlaying,
+    setGuideFile,
+    setTakePlay,
+    setTakeWave,
+    setNoiseWave,
+    setRecentFolders,
+    existingPlaceRef,
+    setExistingPlace,
+    setExistingName,
+    setRecordPlace,
+    setCreateError,
+    setTemplates,
+    setPresetLists,
+    setTheme,
+    setScale,
+    applyPageScale,
+    setLockPanels,
+    applyPanelsLocked,
+    accentCustom,
+    setAccent,
+    setUpdatePrompt,
+    advanceAfterSave,
+    createOpenRef,
+    setNotice,
+    setStatus,
+    setWaiting,
+    setGuideSession,
+    recListRef,
+    chooseRec,
+    setReplaceName,
+    spansRef,
+    clickAlias,
+    focusFile,
+    bands,
+    setFrqCount,
+    setFrqView,
+    setRecList,
+    recFilterRef,
+    setRecIndex,
+    setBank,
+    setEffects,
+    recTouched,
+    setNote,
+    setSemitones,
+    setSpeed,
+    setVolume,
+    setCountBeats,
+    setCountBeatsAfter,
+    setBpm,
+    setMoras,
+    setMoraBeats,
+    setRecStartAfter,
+    setRecEndBefore,
+    setAdvance,
+    setUseGuide,
+    acceptLayout,
+    layoutTouched,
+    keepRatios,
+    setLayout,
+    setPlugins,
+    pluginPorts,
+  })
+
   const recLine = recIndex == null ? null : recList?.lines[recIndex] ?? null
   const selectedNames = names.filter((name) => pick.selected.some((item) => sameName(item, name)))
   const aliasRows = oto?.rows ?? []
@@ -1704,711 +1214,181 @@ export function App() {
   ]
 
   return (
-    <div className="flex h-full min-h-0 flex-col bg-[var(--bg)] text-[var(--text)]">
-      <MenuBar
-        layout={layout}
-        canEdit={folder.length > 0}
-        canWrite={Boolean(oto?.analyzed && !oto.busy)}
-        onOpenFolder={() => sendRef.current({ type: "openFolder" })}
-        onLeaveFolder={() => sendRef.current({ type: "leaveFolder" })}
-        onRevealFolder={() => sendRef.current({ type: "revealFolder" })}
-        onSaveSettings={() => {
-          setSaveName("")
-          setSaveOpen(true)
-        }}
-        onLoadSettings={() => setLoadOpen(true)}
-        onWrite={() => sendRef.current({ type: "oto", op: "write" })}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onUndo={() => replay("undo")}
-        onRedo={() => replay("redo")}
-        onSettings={() => setSettings(true)}
-        onClose={() => sendRef.current({ type: "close" })}
-        onToggle={togglePane}
-        templates={layoutTemplates}
-        onTemplate={applyTemplate}
-        onSaveTemplate={saveTemplate}
-        onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
-        onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}
-        plugins={plugins}
-      />
-      {folder ? (
-        <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-          <PaneSlots
-            ids={layout ? idsOf(layout) : []}
-            render={(id) => {
-              if (id === "explorer")
-                return (
-                  <Explorer
-                    folder={folder}
-                    voice={voice}
-                    tree={tree}
-                    current={pick.active}
-                    onFile={openExplorerFile}
-                  />
-                )
-              if (id === "file")
-                return (
-                  <FileList
-                    ref={fileListRef}
-                    folder={folder}
-                    names={names}
-                    selected={pick.selected}
-                    current={pick.active}
-                    onSelect={clickFile}
-                    onSelectAll={selectAllFiles}
-                  />
-                )
-              if (id === "aliasList")
-                return (
-                  <AliasList
-                    ref={aliasListRef}
-                    folder={folder}
-                    rows={aliasRows}
-                    selected={aliasSelected}
-                    current={aliasCurrent}
-                    onSelect={clickAlias}
-                    onSelectAll={selectAllFiles}
-                  />
-                )
-              if (id in graphKinds)
-                return (
-                  <GraphBand
-                    kind={graphKinds[id]!}
-                    model={modelRef}
-                    appearance={appearance}
-                    pointerBus={pointerBus}
-                    register={register}
-                    onRange={onRange}
-                    onFileStep={stepGraph}
-                    onTune={(index, point, time) => {
-                      const key = (["offset", "overlap", "preutter", "consonant", "blank"] as const)[point]
-                      if (key)
-                        marksRef.current = marksRef.current.map((mark) => mark.index === index ? { ...mark, [key]: time } : mark)
-                      liveRef.current = null
-                      modelRef.current = viewModel()
-                      redraw()
-                      sendRef.current({ type: "oto", op: "tune", file: fileNameRef.current, index, point, time })
-                    }}
-                    onFocus={setFocus}
-                    onLive={(live) => {
-                      liveRef.current = live
-                      modelRef.current = viewModel()
-                      redraw()
-                    }}
-                    onDraft={(spans) => {
-                      draftRef.current = spans
-                      modelRef.current = viewModel()
-                      redraw()
-                    }}
-                    onSpans={(spans) => {
-                      spansRef.current = spans
-                      draftRef.current = null
-                      modelRef.current = viewModel()
-                      redraw()
-                      sendRef.current({
-                        type: "oto",
-                        op: "spans",
-                        file: fileNameRef.current,
-                        spans: spans.map((span) => ({ start: span.start, end: span.end })),
-                      })
-                    }}
-                  />
-                )
-              if (id === "rec")
-                return (
-                  <RecPanel
-                    bus={bus}
-                    waiting={waiting}
-                    session={guideSession}
-                    advance={advance}
-                    setAdvance={touchRec(setAdvance)}
-                    useGuide={useGuide}
-                    setUseGuide={touchRec(setUseGuide)}
-                    onPrev={() => moveRec(-1)}
-                    onNext={() => moveRec(1)}
-                    onNextMissing={moveMissing}
-                    onRecord={startRecord}
-                    blocked={Boolean(recLine?.error)}
-                    monitor={monitor}
-                    setMonitor={setMonitor}
-                    send={(command) => sendRef.current(command)}
-                  />
-                )
-              if (id === "guide")
-                return (
-                  <GuidePanel
-                    guide={guideFile}
-                    note={note}
-                    semitones={semitones}
-                    speed={speed}
-                    volume={volume}
-                    countBeats={countBeats}
-                    countBeatsAfter={countBeatsAfter}
-                    bpm={bpm}
-                    moras={moras}
-                    moraBeats={moraBeats}
-                    recStartAfter={recStartAfter}
-                    recEndBefore={recEndBefore}
-                    playing={guidePlaying}
-                    setNote={touchRec(setNote)}
-                    setSemitones={touchRec(setSemitones)}
-                    setSpeed={touchRec(setSpeed)}
-                    setVolume={touchRec(setVolume)}
-                    setCountBeats={touchRec(setCountBeats)}
-                    setCountBeatsAfter={touchRec(setCountBeatsAfter)}
-                    setBpm={touchRec(setBpm)}
-                    setMoras={touchRec(setMoras)}
-                    setMoraBeats={touchRec(setMoraBeats)}
-                    setRecStartAfter={touchRec(setRecStartAfter)}
-                    setRecEndBefore={touchRec(setRecEndBefore)}
-                    send={(command) => sendRef.current(command)}
-                  />
-                )
-              if (id === "recList")
-                return (
-                  <RecListPanel
-                    list={recList}
-                    filter={recFilter}
-                    selected={recIndex}
-                    setFilter={setRecFilter}
-                    onChoose={() => sendRef.current({ type: "recList", op: "none" })}
-                    onPick={() => sendRef.current({ type: "recList", op: "pick" })}
-                    onOpen={(path) => sendRef.current({ type: "recList", op: "open", path })}
-                    onSelect={chooseRec}
-                    activeWav={fileName}
-                  />
-                )
-              if (id === "recScript")
-                return <RecScriptPanel line={recLine} next={recNext} outside={recOutside} />
-              if (id === "frq")
-                return (
-                  <FrqPanel
-                    wavs={frqCount.wavs}
-                    busy={Boolean(oto?.busy) || frqCount.busy}
-                    hasFile={selectedNames.length > 0}
-                    selectedNames={selectedNames}
-                    mode={frqMode}
-                    preutter={frqPreutter}
-                    onMode={(mode) => changeFrq({ mode, preutter: frqPreutter })}
-                    onPreutter={(preutter) => changeFrq({ mode: frqMode, preutter })}
-                    send={(command) => sendRef.current(command)}
-                  />
-                )
-              if (id === "frqEdit")
-                return <FrqEditor view={frqView} appearance={appearance} send={(command) => sendRef.current(command)} />
-              if (id === "otoParams")
-                return <OtoTable rows={oto?.rows ?? []} send={(command) => sendRef.current(command)} />
-              if (id === "level")
-                return <LevelPanel bus={bus} />
-              if (id === "monitor")
-                return (
-                  <MonitorPanel
-                    bus={bus}
-                    appearance={appearance}
-                    unrecorded={Boolean(recLine && !recLine.recorded && !recLine.error)}
-                    wave={takeWave && sameName(takeWave.name, fileName) ? takeWave : null}
-                    name={fileName}
-                    playing={takePlay.playing && Boolean(takeWave && sameName(takeWave.name, fileName))}
-                    position={takePlay.position}
-                    send={(command) => sendRef.current(command)}
-                  />
-                )
-              if (id === "source")
-                return <EffectsPanel effects={effects} wave={noiseWave} appearance={appearance} busy={Boolean(oto?.busy)} send={(command) => sendRef.current(command)} />
-              if (id === "bank")
-                return <BankPanel bank={bank} send={(command) => sendRef.current(command)} />
-              if (id === "map")
-                return <MapPanel map={prefixMap} send={(command) => sendRef.current(command)} />
-              if (id === "analyze")
-                return (
-                  <AnalyzePanel
-                    busy={Boolean(oto?.busy)}
-                    hasSelection={selectedNames.length > 0}
-                    onAll={() => setReanalyzeOpen(true)}
-                    onSelected={() => setOneOpen(true)}
-                    onOtoAll={() => setOtoAllOpen(true)}
-                    onOtoSelected={() => setOtoOneOpen(true)}
-                  />
-                )
-              if (id === "oto")
-                return <OtoSettings oto={oto} send={(command) => sendRef.current(command)} />
-              if (id === "otoIni")
-                return <OtoIni oto={oto} send={(command) => sendRef.current(command)} />
-              if (id.startsWith("plugin.")) {
-                const plugin = plugins.find((item) => pluginPaneId(item.id) === id)
-                if (!plugin)
-                  return null
-                const pluginContext: PluginContext = {
-                  theme: resolved,
-                  accent: accentPaint.fill,
-                  scale,
-                  file: fileName,
-                  selected: selectedNames,
-                }
-                return (
-                  <PluginFrame
-                    item={plugin}
-                    context={pluginContext}
-                    onCall={(command) => sendRef.current(command)}
-                    bind={bindPlugin}
-                  />
-                )
-              }
-              return null
-            }}
-          >
-            <Dock
-              layout={layout}
-              locked={lockPanels}
-              boxes={boxes}
-              onChange={(next, persist) => {
-                if (persist)
-                  commitLayout(next)
-                else
-                  setLayout(next)
-              }}
-              onRatio={(next) => commitLayout(next, true)}
-              onResizing={(holding) => {
-                for (const band of bands.current)
-                  band.holdLayout(holding)
-                if (!holding)
-                  sendPreview(rangeRef.current)
-              }}
-            />
-          </PaneSlots>
-        </div>
-      ) : (
-        <main className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <h1 className="text-2xl font-semibold">オトアソビ</h1>
-          <p className="text-sm text-[var(--muted)]">OTOasobi</p>
-          <div className="mt-2 flex flex-col gap-2">
-            <button
-              type="button"
-              className="accent-button min-w-64"
-              onClick={() => {
-                setCreateMode("record")
-                setRecordName("")
-                setRecordPlace("")
-                setExistingName("")
-                setExistingPlace("")
-                setCreateError("")
-                setCreating(false)
-                setCreateOpen(true)
-              }}
-            >
-              新しいプロジェクトを作成する
-            </button>
-            <button type="button" className="accent-button min-w-64" onClick={() => sendRef.current({ type: "openFolder" })}>
-              既存のプロジェクトファイルを開く
-            </button>
-          </div>
-          <div className="mt-4 w-full max-w-md text-left text-sm">
-            <p className="mb-1 text-[var(--muted)]">最近開いたプロジェクト</p>
-            {recentFolders.map((item) => (
-              <button
-                key={item.path}
-                type="button"
-                className="block w-full truncate rounded px-2 py-1 text-left hover:bg-[var(--line)]"
-                title={item.path}
-                onClick={() => sendRef.current({ type: "openRecent", path: item.path })}
-              >
-                {item.name}
-              </button>
-            ))}
-          </div>
-          {!connected && <p className="text-sm text-[var(--muted)]">ホストに接続していません</p>}
-        </main>
-      )}
-      <LogBar message={notice?.message ?? status} tone={notice?.tone ?? "info"} />
-      {createOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <form
-            className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4 text-left"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const place = (createMode === "record" ? recordPlace : existingPlace).trim()
-              const name = (createMode === "record" ? recordName : existingName).trim()
-              if (creating || name.length === 0 || place.length === 0)
-                return
-              if (!connected) {
-                setCreateError("ホストに接続していません")
-                return
-              }
-              setCreateError("")
-              setCreating(true)
-              sendRef.current({ type: "createProject", mode: createMode, parent: place, name })
-            }}
-          >
-            <h2 className="text-base font-semibold">新しいプロジェクト</h2>
-            <div className="mt-3">
-              <Segmented
-                label="開始方法"
-                value={createMode}
-                options={[["record", "録音から開始"], ["existing", "既存フォルダから開始"]]}
-                onChange={(mode) => {
-                  setCreateMode(mode)
-                  setCreateError("")
-                }}
-              />
-            </div>
-            <label className="mt-3 block text-sm" htmlFor="project-place">フォルダ</label>
-            <div className="mt-1 flex gap-2">
-              <input
-                id="project-place"
-                className="field min-w-0 flex-1"
-                value={createMode === "record" ? recordPlace : existingPlace}
-                placeholder="フォルダのパス"
-                onChange={(event) => {
-                  if (createMode === "record")
-                    setRecordPlace(event.target.value)
-                  else {
-                    setExistingPlace(event.target.value)
-                    setExistingName("")
-                  }
-                }}
-                onBlur={(event) => {
-                  if (createMode !== "existing")
-                    return
-                  const path = event.currentTarget.value.trim()
-                  if (path !== event.currentTarget.value)
-                    setExistingPlace(path)
-                  if (path.length > 0)
-                    sendRef.current({ type: "readProjectName", parent: path })
-                }}
-              />
-              <button
-                type="button"
-                className="ghost-button shrink-0"
-                onClick={() => sendRef.current({ type: "pickProjectPlace", which: createMode })}
-              >
-                フォルダを選ぶ
-              </button>
-            </div>
-            <label className="mt-3 block text-sm" htmlFor="project-name">音源の名前</label>
-            <input
-              id="project-name"
-              className="field mt-1 w-full"
-              value={createMode === "record" ? recordName : existingName}
-              placeholder="音源の名前"
-              onChange={(event) => {
-                if (createMode === "record")
-                  setRecordName(event.target.value)
-                else
-                  setExistingName(event.target.value)
-              }}
-            />
-            {createError && <ToneRow tone="error">{createError}</ToneRow>}
-            <div className="mt-4 flex gap-2">
-              <button
-                type="button"
-                className="ghost-button flex-1"
-                onClick={() => {
-                  setCreating(false)
-                  setCreateOpen(false)
-                }}
-              >
-                キャンセル
-              </button>
-              <button
-                type="submit"
-                className="accent-button flex-1"
-                disabled={creating || (createMode === "record" ? recordName : existingName).trim().length === 0 || (createMode === "record" ? recordPlace : existingPlace).trim().length === 0}
-              >
-                作成
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-      {templateOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <form
-            role="dialog"
-            aria-modal="true"
-            aria-label="配置テンプレートを保存"
-            className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4"
-            onSubmit={(event) => {
-              event.preventDefault()
-              const name = templateName.trim()
-              if (!name)
-                return
-              sendRef.current({ type: "template", op: "save", name })
-              setTemplateOpen(false)
-            }}
-          >
-            <h2 className="text-base font-semibold">配置テンプレートを保存</h2>
-            <input
-              className="field mt-3 w-full"
-              value={templateName}
-              placeholder="名前"
-              autoFocus
-              onChange={(event) => setTemplateName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") {
-                  event.preventDefault()
-                  setTemplateOpen(false)
-                }
-              }}
-            />
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setTemplateOpen(false)}>キャンセル</button>
-              <button type="submit" className="accent-button flex-1" disabled={templateName.trim().length === 0}>保存</button>
-            </div>
-          </form>
-        </div>
-      )}
-      {saveOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <form
-            className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4"
-            onSubmit={(event) => {
-              event.preventDefault()
-              sendRef.current({ type: "saveSettings", name: saveName, replace: false })
-              setSaveOpen(false)
-            }}
-          >
-            <h2 className="text-base font-semibold">設定を保存</h2>
-            <input className="field mt-3 w-full" value={saveName} placeholder="設定名" onChange={(event) => setSaveName(event.target.value)} />
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setSaveOpen(false)}>キャンセル</button>
-              <button type="submit" className="accent-button flex-1">保存</button>
-            </div>
-          </form>
-        </div>
-      )}
-      {replaceName && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">設定を上書きしますか？</h2>
-            <p className="mt-2 text-sm">「{replaceName}」は既にあります。いまの設定で置き換えます。</p>
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setReplaceName(null)}>キャンセル</button>
-              <button
-                type="button"
-                className="accent-button flex-1"
-                onClick={() => {
-                  sendRef.current({ type: "saveSettings", name: replaceName, replace: true })
-                  setReplaceName(null)
-                }}
-              >
-                上書きする
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {loadOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">設定を読み込む</h2>
-            {oto && oto.saves.length > 0 ? (
-              <div className="mt-3 grid max-h-64 gap-1 overflow-auto">
-                {oto.saves.map((item) => (
-                  <button
-                    key={item.name}
-                    type="button"
-                    className="ghost-button text-left"
-                    onClick={() => {
-                      sendRef.current({ type: "loadSettings", name: item.name })
-                      setLoadOpen(false)
-                    }}
-                  >
-                    {item.name}　{item.mode}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            <button type="button" className="ghost-button mt-4 w-full" onClick={() => setLoadOpen(false)}>閉じる</button>
-          </div>
-        </div>
-      )}
-      {reanalyzeOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">すべてのデータを解析します</h2>
-            <p className="mt-2 text-sm">フォルダ内の WAV をすべて解析します。</p>
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setReanalyzeOpen(false)}>いいえ</button>
-              <button
-                type="button"
-                className="accent-button flex-1"
-                onClick={() => {
-                  sendRef.current({ type: "oto", op: "analyze", force: true })
-                  setReanalyzeOpen(false)
-                }}
-              >
-                はい
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {oneOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">選択した音声だけを解析します</h2>
-            <p className="mt-2 text-sm">
-              {selectedNames.length > 1
-                ? `${selectedNames.length} 件を解析し、いまの結果へ足します。`
-                : `${selectedNames[0] ?? fileName} を解析し、いまの結果へ足します。`}
-            </p>
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setOneOpen(false)}>いいえ</button>
-              <button
-                type="button"
-                className="accent-button flex-1"
-                onClick={() => {
-                  sendRef.current({
-                    type: "oto",
-                    op: "analyzeFile",
-                    names: selectedNames,
-                  })
-                  setOneOpen(false)
-                }}
-              >
-                はい
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {otoAllOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">すべてのファイルの区間を oto.ini から作ります</h2>
-            <p className="mt-2 text-sm">フォルダの oto.ini から区間を作ります。</p>
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setOtoAllOpen(false)}>いいえ</button>
-              <button
-                type="button"
-                className="accent-button flex-1"
-                onClick={() => {
-                  sendRef.current({ type: "oto", op: "otoSpans" })
-                  setOtoAllOpen(false)
-                }}
-              >
-                はい
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {otoOneOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">選択したファイルの区間を oto.ini から作ります</h2>
-            <p className="mt-2 text-sm">
-              {selectedNames.length > 1
-                ? `${selectedNames.length} 件の区間を oto.ini から作り、いまの結果へ足します。`
-                : `${selectedNames[0] ?? fileName} の区間を oto.ini から作り、いまの結果へ足します。`}
-            </p>
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setOtoOneOpen(false)}>いいえ</button>
-              <button
-                type="button"
-                className="accent-button flex-1"
-                onClick={() => {
-                  sendRef.current({
-                    type: "oto",
-                    op: "otoSpansFile",
-                    names: selectedNames,
-                  })
-                  setOtoOneOpen(false)
-                }}
-              >
-                はい
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {overwriteWav && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">録音を上書きしますか？</h2>
-            <p className="mt-2 text-sm">{overwriteWav} は既にあります。</p>
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setOverwriteWav(null)}>キャンセル</button>
-              <button
-                type="button"
-                className="accent-button flex-1"
-                onClick={() => {
-                  const line = recIndexRef.current == null ? null : recListRef.current?.lines[recIndexRef.current]
-                  setOverwriteWav(null)
-                  if (line)
-                    sendRecord(line.sing)
-                }}
-              >
-                上書きする
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {settings && (
-        <SettingsDialog
-          tabs={settingsTabs(
-            {
-              theme,
-              accent: accent ?? defaultAccent(resolved),
-              scale,
-              lockPanels,
-              onTheme: chooseTheme,
-              onAccent: chooseAccent,
-              onScale: chooseScale,
-              onLockPanels: chooseLock,
-              onSystemAccent: () => {
-                accentCustom.current = false
-                setAccent(null)
-                sendAppearance(theme, null)
-              },
-            },
-            {
-              inputs,
-              outputs,
-              inputId,
-              outputId,
-              onInput: (id) => {
-                setInputId(id)
-                sendRef.current({ type: "setDevices", inputId: id, outputId })
-              },
-              onOutput: (id) => {
-                setOutputId(id)
-                sendRef.current({ type: "setDevices", inputId, outputId: id })
-              },
-            },
-            {
-              groups: templateGroups(layoutTemplates, presetLists),
-              onRename: (group, name, to) => sendCatalog(group, { op: "rename", name, to }),
-              onDelete: (group, name) => sendCatalog(group, { op: "delete", name }),
-              onMove: (group, name, to) => sendCatalog(group, { op: "move", name, to }),
-            },
-          )}
-          onClose={() => setSettings(false)}
-        />
-      )}
-      {updatePrompt && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">{updatePrompt.title}</h2>
-            <p className="mt-2 whitespace-pre-wrap text-sm">{updatePrompt.body}</p>
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setUpdatePrompt(null)}>閉じる</button>
-              {updatePrompt.phase === "prompt" && (
-                <button
-                  type="button"
-                  className="accent-button flex-1"
-                  onClick={() => sendRef.current({ type: "update", op: "apply" })}
-                >
-                  更新する
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
+    <EditorView
+      layout={layout}
+      folder={folder}
+      oto={oto}
+      sendRef={sendRef}
+      setSaveName={setSaveName}
+      setSaveOpen={setSaveOpen}
+      setLoadOpen={setLoadOpen}
+      canUndo={canUndo}
+      canRedo={canRedo}
+      replay={replay}
+      setSettings={setSettings}
+      togglePane={togglePane}
+      layoutTemplates={layoutTemplates}
+      applyTemplate={applyTemplate}
+      saveTemplate={saveTemplate}
+      plugins={plugins}
+      voice={voice}
+      tree={tree}
+      pick={pick}
+      openExplorerFile={openExplorerFile}
+      fileListRef={fileListRef}
+      names={names}
+      clickFile={clickFile}
+      selectAllFiles={selectAllFiles}
+      aliasListRef={aliasListRef}
+      aliasRows={aliasRows}
+      aliasSelected={aliasSelected}
+      aliasCurrent={aliasCurrent}
+      clickAlias={clickAlias}
+      modelRef={modelRef}
+      appearance={appearance}
+      pointerBus={pointerBus}
+      register={register}
+      onRange={onRange}
+      stepGraph={stepGraph}
+      marksRef={marksRef}
+      fileNameRef={fileNameRef}
+      liveRef={liveRef}
+      viewModel={viewModel}
+      redraw={redraw}
+      setFocus={setFocus}
+      draftRef={draftRef}
+      spansRef={spansRef}
+      bus={bus}
+      waiting={waiting}
+      guideSession={guideSession}
+      advance={advance}
+      touchRec={touchRec}
+      setAdvance={setAdvance}
+      useGuide={useGuide}
+      setUseGuide={setUseGuide}
+      moveRec={moveRec}
+      moveMissing={moveMissing}
+      startRecord={startRecord}
+      recLine={recLine}
+      monitor={monitor}
+      setMonitor={setMonitor}
+      guideFile={guideFile}
+      note={note}
+      semitones={semitones}
+      speed={speed}
+      volume={volume}
+      countBeats={countBeats}
+      countBeatsAfter={countBeatsAfter}
+      bpm={bpm}
+      moras={moras}
+      moraBeats={moraBeats}
+      recStartAfter={recStartAfter}
+      recEndBefore={recEndBefore}
+      guidePlaying={guidePlaying}
+      setNote={setNote}
+      setSemitones={setSemitones}
+      setSpeed={setSpeed}
+      setVolume={setVolume}
+      setCountBeats={setCountBeats}
+      setCountBeatsAfter={setCountBeatsAfter}
+      setBpm={setBpm}
+      setMoras={setMoras}
+      setMoraBeats={setMoraBeats}
+      setRecStartAfter={setRecStartAfter}
+      setRecEndBefore={setRecEndBefore}
+      recList={recList}
+      recFilter={recFilter}
+      recIndex={recIndex}
+      setRecFilter={setRecFilter}
+      chooseRec={chooseRec}
+      fileName={fileName}
+      recNext={recNext}
+      recOutside={recOutside}
+      frqCount={frqCount}
+      selectedNames={selectedNames}
+      frqMode={frqMode}
+      frqPreutter={frqPreutter}
+      changeFrq={changeFrq}
+      frqView={frqView}
+      takeWave={takeWave}
+      takePlay={takePlay}
+      effects={effects}
+      noiseWave={noiseWave}
+      bank={bank}
+      prefixMap={prefixMap}
+      setReanalyzeOpen={setReanalyzeOpen}
+      setOneOpen={setOneOpen}
+      setOtoAllOpen={setOtoAllOpen}
+      setOtoOneOpen={setOtoOneOpen}
+      resolved={resolved}
+      accentPaint={accentPaint}
+      scale={scale}
+      bindPlugin={bindPlugin}
+      lockPanels={lockPanels}
+      boxes={boxes}
+      commitLayout={commitLayout}
+      setLayout={setLayout}
+      bands={bands}
+      sendPreview={sendPreview}
+      rangeRef={rangeRef}
+      connected={connected}
+      setCreateMode={setCreateMode}
+      setRecordName={setRecordName}
+      setRecordPlace={setRecordPlace}
+      setExistingName={setExistingName}
+      setExistingPlace={setExistingPlace}
+      setCreateError={setCreateError}
+      createError={createError}
+      setAccent={setAccent}
+      setCreating={setCreating}
+      setCreateOpen={setCreateOpen}
+      recentFolders={recentFolders}
+      notice={notice}
+      status={status}
+      createOpen={createOpen}
+      createMode={createMode}
+      recordPlace={recordPlace}
+      existingPlace={existingPlace}
+      recordName={recordName}
+      existingName={existingName}
+      creating={creating}
+      templateOpen={templateOpen}
+      setTemplateOpen={setTemplateOpen}
+      templateName={templateName}
+      setTemplateName={setTemplateName}
+      saveOpen={saveOpen}
+      saveName={saveName}
+      replaceName={replaceName}
+      setReplaceName={setReplaceName}
+      loadOpen={loadOpen}
+      reanalyzeOpen={reanalyzeOpen}
+      oneOpen={oneOpen}
+      otoAllOpen={otoAllOpen}
+      otoOneOpen={otoOneOpen}
+      overwriteWav={overwriteWav}
+      setOverwriteWav={setOverwriteWav}
+      recIndexRef={recIndexRef}
+      recListRef={recListRef}
+      sendRecord={sendRecord}
+      settings={settings}
+      theme={theme}
+      accent={accent}
+      chooseTheme={chooseTheme}
+      chooseAccent={chooseAccent}
+      chooseScale={chooseScale}
+      chooseLock={chooseLock}
+      accentCustom={accentCustom}
+      sendAppearance={sendAppearance}
+      inputs={inputs}
+      outputs={outputs}
+      inputId={inputId}
+      outputId={outputId}
+      setInputId={setInputId}
+      setOutputId={setOutputId}
+      presetLists={presetLists}
+      sendCatalog={sendCatalog}
+      updatePrompt={updatePrompt}
+      setUpdatePrompt={setUpdatePrompt}
+    />
   )
 }
-

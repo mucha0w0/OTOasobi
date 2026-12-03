@@ -3,7 +3,7 @@ using System.Text;
 using System.Text.Json;
 using Otoasobi;
 
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
 sealed record PluginCall(string Id, string Request, string Op, string Path, string Text, string Encoding, JsonElement? Body);
 

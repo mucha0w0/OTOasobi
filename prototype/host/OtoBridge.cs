@@ -1,10 +1,10 @@
 using System.Text.Json;
 using Otoasobi;
 
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
 // スライダー、プリセット、oto.ini の材料。数値の計算は製品の OtoMarks と OtoExport。
-sealed class ProbeOto
+sealed class OtoBridge
 {
     const double DefaultOverlap = 50;
     const double DefaultVcConsonant = 100;

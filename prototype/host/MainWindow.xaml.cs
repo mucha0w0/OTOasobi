@@ -2,11 +2,11 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
 public sealed partial class MainWindow : Window
 {
-    readonly ProbeSession _session;
+    readonly HostSession _session;
 
     public MainWindow()
     {
@@ -22,7 +22,7 @@ public sealed partial class MainWindow : Window
         }
 
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 800));
-        _session = new ProbeSession(this, View, ShowMissing);
+        _session = new HostSession(this, View, ShowMissing);
         Closed += (_, _) => _session.Dispose();
         _ = _session.AttachAsync();
     }

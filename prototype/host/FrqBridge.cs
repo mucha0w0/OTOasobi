@@ -1,9 +1,9 @@
 using System.Text.Json;
 using Otoasobi;
 
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
-sealed class ProbeFrq
+sealed class FrqBridge
 {
     FrqFile? _file;
     string? _path;

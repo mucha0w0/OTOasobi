@@ -31,7 +31,7 @@
     <Compile Include="..\..\prototype\host\logic\OtoIniFile.cs" Link="Logic\OtoIniFile.cs" />
     <Compile Include="..\..\prototype\host\logic\OtoMarks.cs" Link="Logic\OtoMarks.cs" />
     <Compile Include="..\..\prototype\host\logic\OtoTune.cs" Link="Logic\OtoTune.cs" />
-    <Compile Include="..\..\prototype\host\logic\Session.cs" Link="Logic\Session.cs" />
+    <Compile Include="..\..\prototype\host\logic\FolderData.cs" Link="Logic\FolderData.cs" />
     <Compile Include="..\..\prototype\host\logic\AppPaths.cs" Link="Logic\AppPaths.cs" />
     <Compile Include="..\..\prototype\host\logic\AppAppearance.cs" Link="Logic\AppAppearance.cs" />
     <Compile Include="..\..\prototype\host\logic\UpdatePrompt.cs" Link="Logic\UpdatePrompt.cs" />

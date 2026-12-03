@@ -2,9 +2,9 @@ using System.Globalization;
 using System.Text.Json;
 using Otoasobi;
 
-namespace Otoasobi.Probe;
+namespace Otoasobi.Host;
 
-sealed class ProbeEffects
+sealed class EffectBridge
 {
     readonly NoiseSuppressorEffect _noise = new();
     readonly HighPassEffect _highPass = new();
@@ -30,7 +30,7 @@ sealed class ProbeEffects
     double _noiseViewLength;
     string? _noiseMessage;
 
-    public ProbeEffects()
+    public EffectBridge()
     {
         var stored = EffectChainStore.Load();
         ApplyList(stored == null || stored.Effects.Count == 0 ? EffectRackPreset.BuiltIns[0].Effects : stored.Effects);
@@ -263,7 +263,7 @@ sealed class ProbeEffects
         var mono = Downmix(audio);
         var duration = audio.SampleRate <= 0 ? 0 : mono.Length / (double)audio.SampleRate;
         FocusQuiet(mono, audio.SampleRate, duration, out var viewStart, out var viewLength);
-        var (lo, hi) = ProbePeaks.Columns(mono, NoiseColumns);
+        var (lo, hi) = PeakColumns.Columns(mono, NoiseColumns);
         return new NoiseLoad
         {
             File = file,
