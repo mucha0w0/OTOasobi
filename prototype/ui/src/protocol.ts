@@ -61,6 +61,8 @@ export type PageCommand =
   | { type: "oto"; op: "scope"; scope: string }
   | { type: "oto"; op: "analyze"; force: boolean }
   | { type: "oto"; op: "analyzeFile"; names: string[] }
+  | { type: "oto"; op: "otoSpans" }
+  | { type: "oto"; op: "otoSpansFile"; names: string[] }
   | { type: "oto"; op: "write" }
   | { type: "oto"; op: "tune"; file: string; index: number; point: number; time: number }
   | { type: "oto"; op: "spans"; file: string; spans: { start: number; end: number }[] }

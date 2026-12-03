@@ -123,11 +123,15 @@ export function AnalyzePanel({
   hasSelection,
   onAll,
   onSelected,
+  onOtoAll,
+  onOtoSelected,
 }: {
   busy: boolean
   hasSelection: boolean
   onAll: () => void
   onSelected: () => void
+  onOtoAll: () => void
+  onOtoSelected: () => void
 }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3">
@@ -136,6 +140,12 @@ export function AnalyzePanel({
       </button>
       <button type="button" className="accent-button w-full" disabled={busy || !hasSelection} onClick={onSelected}>
         選択したファイルを解析
+      </button>
+      <button type="button" className="accent-button w-full" disabled={busy} onClick={onOtoAll}>
+        すべてのファイルを oto.ini から作る
+      </button>
+      <button type="button" className="accent-button w-full" disabled={busy || !hasSelection} onClick={onOtoSelected}>
+        選択したファイルを oto.ini から作る
       </button>
     </div>
   )

@@ -254,6 +254,8 @@ export function App() {
   const [replaceName, setReplaceName] = useState<string | null>(null)
   const [reanalyzeOpen, setReanalyzeOpen] = useState(false)
   const [oneOpen, setOneOpen] = useState(false)
+  const [otoAllOpen, setOtoAllOpen] = useState(false)
+  const [otoOneOpen, setOtoOneOpen] = useState(false)
   const [status, setStatus] = useState("")
   const [waiting, setWaiting] = useState(false)
   const [frqCount, setFrqCount] = useState({ wavs: 0, frqs: 0, busy: false })
@@ -1925,6 +1927,8 @@ export function App() {
                     hasSelection={selectedNames.length > 0}
                     onAll={() => setReanalyzeOpen(true)}
                     onSelected={() => setOneOpen(true)}
+                    onOtoAll={() => setOtoAllOpen(true)}
+                    onOtoSelected={() => setOtoOneOpen(true)}
                   />
                 )
               if (id === "oto")
@@ -2261,6 +2265,56 @@ export function App() {
                     names: selectedNames,
                   })
                   setOneOpen(false)
+                }}
+              >
+                はい
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {otoAllOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
+            <h2 className="text-base font-semibold">すべてのファイルの区間を oto.ini から作ります</h2>
+            <p className="mt-2 text-sm">フォルダの oto.ini から区間を作ります。</p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="ghost-button flex-1" onClick={() => setOtoAllOpen(false)}>いいえ</button>
+              <button
+                type="button"
+                className="accent-button flex-1"
+                onClick={() => {
+                  sendRef.current({ type: "oto", op: "otoSpans" })
+                  setOtoAllOpen(false)
+                }}
+              >
+                はい
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {otoOneOpen && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
+            <h2 className="text-base font-semibold">選択したファイルの区間を oto.ini から作ります</h2>
+            <p className="mt-2 text-sm">
+              {selectedNames.length > 1
+                ? `${selectedNames.length} 件の区間を oto.ini から作り、いまの結果へ足します。`
+                : `${selectedNames[0] ?? fileName} の区間を oto.ini から作り、いまの結果へ足します。`}
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="ghost-button flex-1" onClick={() => setOtoOneOpen(false)}>いいえ</button>
+              <button
+                type="button"
+                className="accent-button flex-1"
+                onClick={() => {
+                  sendRef.current({
+                    type: "oto",
+                    op: "otoSpansFile",
+                    names: selectedNames,
+                  })
+                  setOtoOneOpen(false)
                 }}
               >
                 はい

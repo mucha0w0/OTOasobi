@@ -247,6 +247,8 @@ describe("対象外", () => {
       { type: "oto", op: "savePreset", which: "mono", name: "保存" },
       { type: "oto", op: "analyze", force: true },
       { type: "oto", op: "analyzeFile", names: ["あ.wav"] },
+      { type: "oto", op: "otoSpans" },
+      { type: "oto", op: "otoSpansFile", names: ["あ.wav"] },
       { type: "frq", op: "write", mode: "all", clear: false },
       { type: "frq", op: "stroke", points: [] },
       { type: "frq", op: "octave", frames: [0], octaves: 1 },
@@ -270,6 +272,8 @@ describe("対象外", () => {
     expect(clearsHistory({ type: "effects", op: "apply" })).toBe(true)
     expect(clearsHistory({ type: "oto", op: "analyze", force: true })).toBe(true)
     expect(clearsHistory({ type: "oto", op: "analyzeFile", names: [] })).toBe(true)
+    expect(clearsHistory({ type: "oto", op: "otoSpans" })).toBe(true)
+    expect(clearsHistory({ type: "oto", op: "otoSpansFile", names: [] })).toBe(true)
     expect(clearsHistory({ type: "oto", op: "write" })).toBe(false)
   })
 })

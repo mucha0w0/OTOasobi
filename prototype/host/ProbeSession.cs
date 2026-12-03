@@ -2192,6 +2192,12 @@ sealed class ProbeSession : IDisposable
             case "analyzeFile":
                 BeginAnalyzeFiles(ListedNames(root));
                 break;
+            case "otoSpans":
+                BeginSpansFromOto(null);
+                break;
+            case "otoSpansFile":
+                BeginSpansFromOto(ListedNames(root));
+                break;
             case "write":
                 _ = WriteOtoAsync();
                 break;
@@ -2461,6 +2467,96 @@ sealed class ProbeSession : IDisposable
                 Post(new { type = "failed", message = string.IsNullOrEmpty(data.Error) ? "解析できませんでした。" : data.Error });
             else if (data.Files.Count == 0)
                 Post(new { type = "failed", message = "解析できませんでした。" });
+            else
+            {
+                foreach (var file in data.Files)
+                    _oto.MergeFile(file);
+                await SaveSpanCacheAsync();
+                if (!string.IsNullOrWhiteSpace(data.Notice))
+                    Post(new { type = "notice", message = data.Notice });
+            }
+        }
+        catch (Exception ex)
+        {
+            if (gen == _analyzeGen && !_disposed)
+                Post(new { type = "failed", message = ex.Message });
+        }
+        finally
+        {
+            if (gen == _analyzeGen && !_disposed)
+            {
+                _oto.SetBusy(false);
+                PostStatus("");
+                PostOto();
+            }
+        }
+    }
+
+    void BeginSpansFromOto(IReadOnlyList<string>? names)
+    {
+        List<string>? list = null;
+        if (names != null)
+        {
+            list = names.Count > 0 ? names.ToList() : [];
+            if (list.Count == 0 && !string.IsNullOrEmpty(_wavPath))
+            {
+                var current = Path.GetFileName(_wavPath);
+                if (_listedNames.Any(name => string.Equals(name, current, StringComparison.OrdinalIgnoreCase)))
+                    list.Add(current);
+            }
+
+            if (_disposed || string.IsNullOrEmpty(_folder) || list.Count == 0)
+            {
+                Post(new { type = "failed", message = "ファイルを選んでください。" });
+                return;
+            }
+        }
+        else if (_disposed || string.IsNullOrEmpty(_folder))
+            return;
+
+        if (_preparing)
+        {
+            Post(new { type = "failed", message = "準備が終わるまで待ってください。" });
+            return;
+        }
+
+        if (_oto.IsBusy)
+        {
+            Post(new { type = "failed", message = "解析が終わるまで待ってください。" });
+            return;
+        }
+
+        var gen = ++_analyzeGen;
+        _cacheGen++;
+        try
+        {
+            _analysis?.Cancel();
+        }
+        catch (IOException)
+        {
+        }
+
+        _ = SpansFromOtoAsync(gen, list);
+    }
+
+    async Task SpansFromOtoAsync(int gen, IReadOnlyList<string>? names)
+    {
+        _oto.SetBusy(true);
+        PostOto();
+        PostStatus(names == null ? "区間を作っています" : names.Count == 1 ? $"{names[0]} の区間を作っています" : "区間を作っています");
+        try
+        {
+            var data = await Analysis().SpansFromOtoAsync(
+                _folder!,
+                names,
+                (done, total) => PostStatus($"区間を作っています　{done} / {total} ファイル"),
+                (name, _, label) => PostStatus(string.IsNullOrEmpty(label) ? name : $"{name}　{label}"));
+            if (gen != _analyzeGen || _disposed || data.Cancelled)
+                return;
+            if (!data.Ok)
+                Post(new { type = "failed", message = string.IsNullOrEmpty(data.Error) ? "区間を作れませんでした。" : data.Error });
+            else if (data.Files.Count == 0)
+                Post(new { type = "failed", message = "区間を作れませんでした。" });
             else
             {
                 foreach (var file in data.Files)

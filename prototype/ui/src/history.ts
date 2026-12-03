@@ -175,7 +175,7 @@ export function clearsHistory(command: PageCommand): boolean {
     return true
   if (command.type === "effects" && command.op === "apply")
     return true
-  return command.type === "oto" && (command.op === "analyze" || command.op === "analyzeFile")
+  return command.type === "oto" && (command.op === "analyze" || command.op === "analyzeFile" || command.op === "otoSpans" || command.op === "otoSpansFile")
 }
 
 export function textFieldOwnsUndo(text: boolean, value: string, committed: string | null): boolean {
@@ -499,7 +499,7 @@ function presetName(oto: OtoState, target: string) {
 
 function describeOto(command: Extract<PageCommand, { type: "oto" }>, snapshot: EditSnapshot): PendingEdit | null {
   const oto = snapshot.oto
-  if (!oto || command.op === "analyze" || command.op === "analyzeFile" || command.op === "write" || command.op === "savePreset")
+  if (!oto || command.op === "analyze" || command.op === "analyzeFile" || command.op === "otoSpans" || command.op === "otoSpansFile" || command.op === "write" || command.op === "savePreset")
     return null
   switch (command.op) {
     case "mode":

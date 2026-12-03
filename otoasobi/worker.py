@@ -9,6 +9,10 @@ file の done は、いま解析しているファイルの 0 から 1。
       {"id": 1, "ok": false, "error": "..."}
 
 analyze は oto.ini を書かない。区間はホストの save で OTOasobi.otoasobi に残す。
+要求: {"id": 6, "cmd": "otoSpans", "path": "C:/音声フォルダ", "only": null}
+otoSpans は、そのフォルダの oto.ini から区間を作る。音響の解析はしない。oto.ini は書かない。
+only がファイル名、またはその配列のときは、その WAV だけ。行が無い WAV は files に入らない。
+応答の files は analyze と同じ形で、engine は oto。1 件も作れないときは ok が false。
 cache は保存してある区間だけを返す。無ければ files は空。WAV は再解析しない。保存データに無い WAV もファイルリストには残す。
 同じフォルダに保存データがあるときは再解析せず、そのファイルを返す。
 "force": true のときだけ解析し直し、保存データを上書きする。
@@ -71,6 +75,7 @@ from otoasobi.wavs import AnalyzedFile
 from otoasobi.cache import file_from_mapping, file_to_mapping, merge_cache, read_cache, save_cache
 from otoasobi.frq import write_folder_frq
 from otoasobi.oto import adjustments_from, oto_settings_from
+from otoasobi.oto_spans import oto_span_files
 from otoasobi.parser import FilenameError
 from otoasobi.preview_worker import preview_payload
 
@@ -140,6 +145,53 @@ def _only_names(only: object) -> list[str]:
     if not names:
         raise RuntimeError("ファイルを選んでください。")
     return names
+
+
+def _oto_spans(request_id: object, folder: str, only: object) -> dict:
+    """oto.ini の行から区間を作る。音は読まない。"""
+    root = Path(folder)
+    if not root.is_dir():
+        raise RuntimeError("フォルダが見つかりません。")
+    wavs: list[Path] | None = None
+    missing = False
+    if only is not None:
+        wavs = []
+        seen: set[str] = set()
+        for name in _only_names(only):
+            wav = _wav_in_folder(folder, name)
+            key = wav.name.casefold()
+            if key in seen:
+                continue
+            seen.add(key)
+            wavs.append(wav)
+        missing = True
+
+    def on_progress(done: int, total: int) -> None:
+        _respond({"id": request_id, "event": "progress", "done": done, "total": total})
+
+    files, skipped, cancelled = oto_span_files(
+        folder,
+        wavs,
+        missing_line=missing,
+        on_progress=on_progress,
+        stop=_pull_cancels,
+    )
+    if cancelled:
+        return {"id": request_id, "ok": True, "cancelled": True}
+    if not files:
+        detail = "\n".join(skipped)
+        error = "区間を作れませんでした。"
+        if detail:
+            error = f"{error}\n{detail}"
+        return {"id": request_id, "ok": False, "error": error}
+    payload: dict = {
+        "id": request_id,
+        "ok": True,
+        "files": [file_to_mapping(item) for item in files],
+    }
+    if skipped:
+        payload["notice"] = f"{len(skipped)}個のファイルをスキップしました。\n" + "\n".join(skipped)
+    return payload
 
 
 def _analyze_only(request_id: object, folder: str, only: object) -> dict:
@@ -514,7 +566,12 @@ def _dispatch(request: dict) -> None:
     request_id = request.get("id")
     try:
         command = request.get("cmd")
-        if command == "analyze":
+        if command == "otoSpans":
+            path = request.get("path")
+            if not isinstance(path, str) or not path:
+                raise RuntimeError("path がありません")
+            payload = _oto_spans(request_id, path, request.get("only"))
+        elif command == "analyze":
             path = request.get("path")
             if not isinstance(path, str) or not path:
                 raise RuntimeError("path がありません")
