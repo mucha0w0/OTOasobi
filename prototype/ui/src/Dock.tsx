@@ -305,20 +305,38 @@ function beginResize(
   const frozen = measureSplitters(layout, bounds.width, bounds.height)
   const floors = measureFloors(layout, bounds.width, bounds.height)
   let latest = layout
+  let applied = layout
+  let pending: number | null = null
+  let frameId = 0
   onResizing(true)
   document.documentElement.classList.add(horizontal ? "resizing-x" : "resizing-y")
   const line = split.querySelector(".split-line") as HTMLElement | null
   if (line)
     line.style.background = "var(--accent)"
+  const flush = () => {
+    frameId = 0
+    if (pending == null)
+      return
+    const proposed = pending
+    pending = null
+    const next = moveSplitter(layout, path, proposed, frozen, bounds.width, bounds.height, floors)
+    if (next === applied)
+      return
+    latest = next
+    applied = next
+    applyLayout(frame, next)
+  }
   const move = (ev: PointerEvent) => {
-    const box = frame.getBoundingClientRect()
-    const proposed = horizontal ? ev.clientX - box.left : ev.clientY - box.top
-    latest = moveSplitter(layout, path, proposed, frozen, bounds.width, bounds.height, floors)
-    applyLayout(frame, latest)
+    pending = horizontal ? ev.clientX - bounds.left : ev.clientY - bounds.top
+    if (frameId === 0)
+      frameId = window.requestAnimationFrame(flush)
   }
   const up = () => {
     window.removeEventListener("pointermove", move)
     window.removeEventListener("pointerup", up)
+    if (frameId !== 0)
+      window.cancelAnimationFrame(frameId)
+    flush()
     document.documentElement.classList.remove("resizing-x", "resizing-y")
     if (line)
       line.style.background = ""

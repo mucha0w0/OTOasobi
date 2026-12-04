@@ -29,29 +29,51 @@ export function moveSplitter(
 
   const floorMap = floors ?? measureFloors(tree, width, height)
   const dir = Math.sign(proposed - current)
-  let accepted = current
-  const steps = Math.min(4000, Math.ceil(Math.abs(proposed - current)))
-  for (let i = 1; i <= steps; i++) {
-    const next = i === steps ? proposed : current + dir * i
-    placeSplitter(tree, [], draggedKey, next, frozen, 0, 0, width, height)
-    const landed = splitterAt(tree, dragged, width, height)
-    if (
-      !splittersHeld(tree, [], draggedKey, frozen, 0, 0, width, height)
-      || !panesAboveFloors(tree, [], floorMap, width, height)
-      || landed == null
-      || (landed - accepted) * dir < 0.25
-    ) {
-      placeSplitter(tree, [], draggedKey, accepted, frozen, 0, 0, width, height)
-      break
+  // 失敗した位置より先は、同じ向きでは通り道も失敗する。1px ずつ歩くと同じ結果になる。
+  let low = current
+  let high = proposed
+  let best = current
+  let bestAt = current
+  for (let i = 0; i < 16 && Math.abs(high - low) >= 0.5; i++) {
+    const at = i === 0 ? proposed : (low + high) / 2
+    const landed = placeAndLand(tree, dragged, draggedKey, at, frozen, floorMap, width, height)
+    if (landed != null && (landed - best) * dir >= 0.25) {
+      best = landed
+      bestAt = at
+      low = at
+      if (Math.abs(landed - proposed) < 0.5)
+        break
     }
-    accepted = landed
-    if (Math.abs(landed - proposed) < 0.5)
-      break
+    else {
+      high = at
+    }
   }
 
-  if (Math.abs(accepted - current) < 0.5)
+  if (Math.abs(best - current) < 0.5)
     return root
+  placeSplitter(tree, [], draggedKey, bestAt, frozen, 0, 0, width, height)
   return tree
+}
+
+function placeAndLand(
+  tree: LayoutNode,
+  dragged: number[],
+  draggedKey: string,
+  at: number,
+  frozen: ReadonlyMap<string, number>,
+  floors: ReadonlyMap<string, PaneBox>,
+  width: number,
+  height: number,
+): number | null {
+  placeSplitter(tree, [], draggedKey, at, frozen, 0, 0, width, height)
+  const landed = splitterAt(tree, dragged, width, height)
+  if (
+    !splittersHeld(tree, [], draggedKey, frozen, 0, 0, width, height)
+    || !panesAboveFloors(tree, [], floors, width, height)
+    || landed == null
+  )
+    return null
+  return landed
 }
 
 export function measureSplitters(root: LayoutNode, width: number, height: number): Map<string, number> {
