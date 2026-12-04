@@ -24,6 +24,10 @@ from otoasobi.oto import (
 from otoasobi.segment import Span
 
 
+def _aliases(text: str) -> list[str]:
+    return [line.split("=", 1)[1].split(",", 1)[0] for line in text.splitlines() if line]
+
+
 class WritePartsTests(unittest.TestCase):
     def test_parts_append_per_file(self) -> None:
         spans = [Span(0.0, 0.2, "k", "k"), Span(0.2, 0.6, "a", "あ")]
@@ -98,6 +102,37 @@ class WritePartsTests(unittest.TestCase):
             text = (folder / "oto.ini").read_text(encoding=locale.getpreferredencoding(False))
         aliases = [line.split("=", 1)[1].split(",", 1)[0] for line in text.splitlines() if line]
         self.assertEqual(aliases, ["あ"])
+
+    def test_prefix_map_adds_the_pitch_affix(self) -> None:
+        spans = [Span(0.0, 0.2, "k", "k"), Span(0.2, 0.6, "a", "あ")]
+        files = [AnalyzedFile("a.wav", 0.8, spans), AnalyzedFile("b.wav", 0.8, spans)]
+        encoding = locale.getpreferredencoding(False)
+        with tempfile.TemporaryDirectory() as tmp:
+            bank = Path(tmp)
+            folder = bank / "C4"
+            folder.mkdir()
+            (bank / "prefix.map").write_bytes("C4\t強\t_C4\r\nD4\t\t_D4\r\n".encode("cp932"))
+            export_folder(folder, files, OtoSettings(mode="mono"), prefix_map=True, logs=False)
+            aliased = _aliases((folder / "oto.ini").read_text(encoding=encoding))
+            export_folder(folder, files, OtoSettings(mode="mono"), duplicates="first", prefix_map=True, logs=False)
+            first = _aliases((folder / "oto.ini").read_text(encoding=encoding))
+            plain = bank / "plain"
+            plain.mkdir()
+            export_folder(plain, files, OtoSettings(mode="mono"), logs=False)
+            without = _aliases((plain / "oto.ini").read_text(encoding=encoding))
+        self.assertEqual(aliased, ["強あ_C4", "強あ2_C4"])
+        self.assertEqual(first, ["強あ_C4"])
+        self.assertEqual(without, ["あ", "あ2"])
+
+    def test_prefix_map_keeps_each_filename_pitch(self) -> None:
+        spans = [Span(0.0, 0.2, "k", "k"), Span(0.2, 0.6, "a", "あ")]
+        files = [AnalyzedFile("あ_C4.wav", 0.8, spans), AnalyzedFile("あ_D4.wav", 0.8, spans)]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            (folder / "prefix.map").write_bytes("C4\t強\t_C4\r\nD4\t\t_D4\r\n".encode("cp932"))
+            export_folder(folder, files, OtoSettings(mode="mono"), prefix_map=True, logs=False)
+            aliases = _aliases((folder / "oto.ini").read_text(encoding=locale.getpreferredencoding(False)))
+        self.assertEqual(aliases, ["強あ_C4", "あ_D4"])
 
 
 if __name__ == "__main__":

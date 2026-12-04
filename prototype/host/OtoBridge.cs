@@ -31,6 +31,7 @@ sealed class OtoBridge
     bool _aliasCvvc;
     string _scope = "all";
     string _duplicates = "all";
+    bool _prefixMap;
     bool _busy;
     readonly OtoAdjustBook _adjust = new();
     readonly object _gate = new();
@@ -296,6 +297,11 @@ sealed class OtoBridge
         _duplicates = duplicates == "first" ? "first" : "all";
     }
 
+    public void SetPrefixMap(bool on)
+    {
+        _prefixMap = on;
+    }
+
     public List<string> AliasModes()
     {
         var modes = new List<string>();
@@ -311,6 +317,8 @@ sealed class OtoBridge
     public string ScopeForWrite() => HasIni ? _scope : "all";
 
     public string DuplicatesForWrite() => _duplicates == "first" ? "first" : "all";
+
+    public bool PrefixMapForWrite() => _prefixMap;
 
     public OtoExport ExportFor(string mode)
     {
@@ -387,6 +395,7 @@ sealed class OtoBridge
             hasIni = HasIni,
             scope = HasIni ? _scope : "all",
             duplicates = _duplicates == "first" ? "first" : "all",
+            prefixMap = _prefixMap,
             aliasMono = _aliasRenzoku || _aliasCvvc || _aliasMonoWanted,
             aliasMonoLocked = _aliasRenzoku || _aliasCvvc,
             aliasRenzoku = _aliasRenzoku,

@@ -13,7 +13,7 @@ from pathlib import Path
 
 import soundfile as sf
 
-from otoasobi.oto import _split_oto_values, read_oto_ini_lines
+from otoasobi.oto import _split_oto_alias, _split_oto_values, read_oto_ini_lines
 from otoasobi.parser import FilenameError, Token, parse_stem
 from otoasobi.phones import SILENCE_LABEL, phone_name
 from otoasobi.segment import Span
@@ -261,6 +261,89 @@ def _matching_affixes(text: str, prefixes: tuple[str, ...], suffixes: tuple[str,
     for affix in prefixes:
         if affix and len(affix) < len(text) and text.startswith(affix):
             yield False, affix
+
+
+_NOTE = re.compile(r"(?<![A-Za-z])([A-Ga-g])(#?)([1-7])(?!\d)")
+
+
+def canonical_note(text: str) -> str | None:
+    """C4 や C#4。それ以外は None。"""
+    match = _NOTE.fullmatch(text.strip())
+    if match is None:
+        return None
+    return f"{match.group(1).upper()}{match.group(2)}{match.group(3)}"
+
+
+def file_note(folder: str | Path, filename: str) -> str | None:
+    """ファイル名の最後の音程。無ければフォルダ名。"""
+    found = list(_NOTE.finditer(Path(filename).stem))
+    if found:
+        last = found[-1]
+        return f"{last.group(1).upper()}{last.group(2)}{last.group(3)}"
+    return canonical_note(Path(folder).name)
+
+
+def prefix_map_rows(folder: str | Path, bank: str | Path | None = None) -> dict[str, tuple[str, str]]:
+    """音程ごとの前と後。prefix.map が無いときは空。"""
+    path = _prefix_map_file(Path(folder), None if bank is None else Path(bank))
+    if path is None:
+        return {}
+    raw = path.read_bytes()
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        text = raw.decode("cp932", errors="replace")
+    rows: dict[str, tuple[str, str]] = {}
+    for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+        parts = line.split("\t")
+        if len(parts) < 3:
+            continue
+        note = canonical_note(parts[0])
+        if note is None:
+            continue
+        rows[note] = (_affix(parts[1]), _affix(parts[2]))
+    return rows
+
+
+def line_affixes(
+    lines: list[str],
+    folder: str | Path,
+    bank: str | Path | None = None,
+) -> list[tuple[str, str]] | None:
+    """各行の前と後。足すものが無いときは None。"""
+    rows = prefix_map_rows(folder, bank)
+    if not rows:
+        return None
+    affixes: list[tuple[str, str]] = []
+    used = False
+    for line in lines:
+        parsed = _split_oto_alias(line)
+        filename = parsed[0] if parsed is not None else ""
+        note = file_note(folder, filename) if filename else None
+        prefix, suffix = rows.get(note, ("", "")) if note else ("", "")
+        if prefix or suffix:
+            used = True
+        affixes.append((prefix, suffix))
+    return affixes if used else None
+
+
+def _prefix_map_file(folder: Path, bank: Path | None) -> Path | None:
+    candidates = []
+    if bank is not None:
+        candidates.append(bank / "prefix.map")
+    candidates.append(folder / "prefix.map")
+    candidates.append(folder.parent / "prefix.map")
+    for path in candidates:
+        if path.is_file():
+            return path
+    return None
+
+
+def _affix(value: str) -> str:
+    text = value.strip().replace("\t", "").replace("\r", "").replace("\n", "")
+    if not text or any(ch in text for ch in "=,"):
+        return ""
+    return text
 
 
 def _read_prefix_map(path: Path, prefixes: set[str], suffixes: set[str]) -> None:

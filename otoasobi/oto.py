@@ -796,6 +796,7 @@ def number_duplicate_aliases(
     pinned: set[int] | None = None,
     *,
     first_only: bool = False,
+    slots: bool = False,
 ) -> list[str]:
     """同じエイリアスの 2 回目以降へ 2、3、… を付ける。
 
@@ -824,6 +825,8 @@ def number_duplicate_aliases(
         if seen[alias] == 1:
             chosen = alias
         elif first_only:
+            if slots:
+                out.append("")
             continue
         else:
             number = 2
@@ -836,6 +839,45 @@ def number_duplicate_aliases(
         used.add(chosen)
         out.append(f"{filename}={chosen}{tail}")
     return out
+
+
+def finish_oto_lines(
+    lines: list[str],
+    pinned: set[int] | None = None,
+    *,
+    first_only: bool = False,
+    affixes: list[tuple[str, str]] | None = None,
+) -> list[str]:
+    """番号を付け、prefix.map の前と後があればエイリアスの前後へ足す。
+
+    前か後がある行は、同じ前と後の中だけで番号を付ける。番号は後の手前に付く。
+    """
+    pinned = pinned or set()
+    if not affixes or len(affixes) != len(lines) or not any(prefix or suffix for prefix, suffix in affixes):
+        return number_duplicate_aliases(lines, pinned, first_only=first_only)
+    groups: dict[tuple[str, str], list[int]] = {}
+    for index, (prefix, suffix) in enumerate(affixes):
+        groups.setdefault((prefix, suffix) if prefix or suffix else ("", ""), []).append(index)
+    slots_out: list[str] = [""] * len(lines)
+    for (prefix, suffix), indexes in groups.items():
+        subset = [lines[index] for index in indexes]
+        sub_pinned = {pos for pos, index in enumerate(indexes) if index in pinned}
+        numbered = number_duplicate_aliases(subset, sub_pinned, first_only=first_only, slots=first_only)
+        for pos, line in enumerate(numbered):
+            if not line:
+                continue
+            slots_out[indexes[pos]] = _with_affix(line, prefix, suffix)
+    return [line for line in slots_out if line]
+
+
+def _with_affix(line: str, prefix: str, suffix: str) -> str:
+    if not prefix and not suffix:
+        return line
+    parsed = _split_oto_alias(line)
+    if parsed is None:
+        return line
+    filename, alias, tail = parsed
+    return f"{filename}={prefix}{alias}{suffix}{tail}"
 
 
 def render_oto_ini(lines: list[str]) -> str:

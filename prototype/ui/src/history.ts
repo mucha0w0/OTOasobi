@@ -539,6 +539,8 @@ function describeOto(command: Extract<PageCommand, { type: "oto" }>, snapshot: E
       return command.scope === oto.scope ? null : edit("oto.scope", false, [{ type: "oto", op: "scope", scope: oto.scope }], [command])
     case "duplicates":
       return command.duplicates === oto.duplicates ? null : edit("oto.duplicates", false, [{ type: "oto", op: "duplicates", duplicates: oto.duplicates }], [command])
+    case "prefixMap":
+      return command.on === oto.prefixMap ? null : edit("oto.prefixMap", false, [{ type: "oto", op: "prefixMap", on: oto.prefixMap }], [command])
     case "tune": {
       const key = pointKeys[command.point]
       const mark = snapshot.marks.find((item) => item.index === command.index && (item.file.length === 0 || sameName(item.file, command.file)))
@@ -696,6 +698,8 @@ function applyOto(snapshot: EditSnapshot, command: Extract<PageCommand, { type: 
       return withOto(snapshot, { ...oto, scope: command.scope === "missing" || command.scope === "overlap" ? command.scope : "all" })
     case "duplicates":
       return withOto(snapshot, { ...oto, duplicates: command.duplicates === "first" ? "first" : "all" })
+    case "prefixMap":
+      return withOto(snapshot, { ...oto, prefixMap: command.on })
     case "tune": {
       const key = pointKeys[command.point]
       if (!key)

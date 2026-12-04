@@ -12,8 +12,8 @@ from otoasobi.oto import (
     OTO_INI_NAME,
     OtoSettings,
     _names_for_file,
+    finish_oto_lines,
     merge_existing_aliases,
-    number_duplicate_aliases,
     read_oto_ini_lines,
     _strip_alias_marks,
     apply_alias_names,
@@ -24,6 +24,7 @@ from otoasobi.oto import (
     renzoku_oto_lines,
     write_oto_ini,
 )
+from otoasobi.oto_spans import line_affixes
 from otoasobi.parser import Token, parse_stem, stem_from_path
 from otoasobi.phones import VOWEL_ONSET_LABELS
 from otoasobi.segment import Span, segment_tokens
@@ -279,6 +280,8 @@ def export_folder(
     *,
     logs: bool = True,
     duplicates: str = "all",
+    prefix_map: bool = False,
+    bank: str | Path | None = None,
 ) -> Path:
     """直した区間から oto.ini とラベルを書く。settings が無いときはいまの初期値。
 
@@ -341,11 +344,10 @@ def export_folder(
         onset.write_text(format_batch_txt(span_entries), encoding="utf-8")
     if scope not in ("missing", "overlap"):
         scope = "all"
-    first_only = duplicates == "first"
+    plain = _strip_alias_marks(oto_lines)
+    affixes = line_affixes(plain, folder, bank) if prefix_map else None
+    oto_lines = finish_oto_lines(plain, pinned, first_only=duplicates == "first", affixes=affixes)
     if scope != "all" and out.is_file():
-        numbered = number_duplicate_aliases(_strip_alias_marks(oto_lines), pinned, first_only=first_only)
-        oto_lines = merge_existing_aliases(read_oto_ini_lines(out), numbered, scope)
-        write_oto_ini(out, oto_lines, already_numbered=True)
-    else:
-        write_oto_ini(out, oto_lines, pinned, first_only=first_only)
+        oto_lines = merge_existing_aliases(read_oto_ini_lines(out), oto_lines, scope)
+    write_oto_ini(out, oto_lines, already_numbered=True)
     return out

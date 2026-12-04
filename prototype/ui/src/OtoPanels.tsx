@@ -185,6 +185,16 @@ export function OtoIni({ oto, send }: { oto: OtoState | null; send: Send }) {
               CVVC
             </label>
           </Card>
+          <Card title="エイリアス名">
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={oto.prefixMap}
+                onChange={(event) => send({ type: "oto", op: "prefixMap", on: event.target.checked })}
+              />
+              prefix.mapを見る
+            </label>
+          </Card>
           <Card title="重複エイリアス">
             {([
               ["all", "すべて出力"],

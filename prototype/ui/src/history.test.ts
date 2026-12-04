@@ -49,6 +49,7 @@ function oto(partial: Partial<OtoState> = {}): OtoState {
     hasIni: false,
     scope: "all",
     duplicates: "all",
+    prefixMap: false,
     aliasMono: true,
     aliasMonoLocked: false,
     aliasRenzoku: false,

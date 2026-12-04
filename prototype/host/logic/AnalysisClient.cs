@@ -154,7 +154,8 @@ sealed class AnalysisClient : IDisposable
         IReadOnlyList<OtoWritePart> parts,
         string scope,
         string? project = null,
-        string duplicates = "all")
+        string duplicates = "all",
+        bool prefixMap = false)
     {
         using var doc = await SendAsync(id => JsonSerializer.Serialize(new
         {
@@ -165,6 +166,7 @@ sealed class AnalysisClient : IDisposable
             files = FilePayload(files),
             scope,
             duplicates,
+            prefixMap,
             parts = parts.Select(part => new
             {
                 config = ConfigPayload(part.Config),

@@ -48,6 +48,10 @@ sealed partial class HostSession
                 _oto.SetDuplicates(Text(root, "duplicates"));
                 RememberOto(true, syncIni: false);
                 break;
+            case "prefixMap":
+                _oto.SetPrefixMap(root.TryGetProperty("on", out var prefixMapOn) && prefixMapOn.ValueKind == JsonValueKind.True);
+                RememberOto(true, syncIni: false);
+                break;
             case "analyze":
                 BeginAnalyze(root.TryGetProperty("force", out var forceValue) && forceValue.ValueKind == JsonValueKind.True);
                 break;
@@ -211,7 +215,7 @@ sealed partial class HostSession
         {
             var analysis = Analysis();
             var parts = modes.Select(mode => new OtoWritePart(_oto.ExportFor(mode), Array.Empty<OtoAdjustedEntry>())).ToList();
-            var result = await analysis.WriteAsync(_folder, _oto.Files, parts, _oto.ScopeForWrite(), _projectFile, _oto.DuplicatesForWrite());
+            var result = await analysis.WriteAsync(_folder, _oto.Files, parts, _oto.ScopeForWrite(), _projectFile, _oto.DuplicatesForWrite(), _oto.PrefixMapForWrite());
             if (_disposed)
                 return;
             if (!result.Ok)
