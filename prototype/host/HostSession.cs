@@ -5,7 +5,6 @@ using Microsoft.UI.Dispatching;
 using Otoasobi;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
-using Windows.Storage.Pickers;
 using WinRT.Interop;
 
 namespace Otoasobi.Host;
@@ -255,9 +254,6 @@ sealed partial class HostSession : IDisposable
             {
                 case "hello":
                     _ = HelloAsync();
-                    break;
-                case "openWav":
-                    _ = OpenWavAsync();
                     break;
                 case "openFolder":
                     _ = OpenFolderAsync();

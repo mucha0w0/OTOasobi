@@ -6,7 +6,6 @@ export type PreviewGesture = "boundary" | "pan" | "zoom" | "resize"
 
 export type PageCommand =
   | { type: "hello" }
-  | { type: "openWav" }
   | { type: "openFolder" }
   | { type: "leaveFolder" }
   | { type: "revealFolder" }

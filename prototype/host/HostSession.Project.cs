@@ -44,51 +44,6 @@ sealed partial class HostSession
         PostAppearance();
     }
 
-    async Task OpenWavAsync()
-    {
-        if (_disposed)
-            return;
-        var picker = new FileOpenPicker();
-        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(_window));
-        picker.FileTypeFilter.Add(".wav");
-        Windows.Storage.StorageFile? file;
-        try
-        {
-            file = await picker.PickSingleFileAsync();
-        }
-        catch (Exception ex)
-        {
-            Post(new { type = "failed", message = ex.Message });
-            return;
-        }
-
-        if (file == null || _disposed)
-            return;
-        _folder = Path.GetDirectoryName(file.Path);
-        _project = _folder;
-        _voice = "";
-        _wavPath = file.Path;
-        RetirePreview();
-        PostFiles();
-        PostOpened(file.Name);
-        BeginFile(file.Path);
-        if (!string.IsNullOrEmpty(_folder))
-        {
-            _oto.Open(_folder);
-            _rec.OpenFolder(_folder);
-            OpenVoice(_folder);
-            PostPrefix();
-            PostOto();
-            PostPresetLists();
-            PostRec();
-            PostFrqCount();
-            EnsureWorkSessionFile();
-            BeginPrepareFolder();
-            RememberRecent(_folder);
-            PostRecent();
-        }
-    }
-
     void RevealFolder()
     {
         if (_disposed || string.IsNullOrEmpty(_folder) || !Directory.Exists(_folder))
