@@ -59,6 +59,7 @@ export type PageCommand =
   | { type: "oto"; op: "savePreset"; which: string; name: string }
   | { type: "oto"; op: "alias"; which: string; on: boolean }
   | { type: "oto"; op: "scope"; scope: string }
+  | { type: "oto"; op: "duplicates"; duplicates: "all" | "first" }
   | { type: "oto"; op: "analyze"; force: boolean }
   | { type: "oto"; op: "analyzeFile"; names: string[] }
   | { type: "oto"; op: "otoSpans" }
@@ -313,6 +314,7 @@ export type OtoState = {
   /** true のとき marks は oto.ini を読んだ結果。 */
   fromIni?: boolean
   scope: "all" | "missing" | "overlap"
+  duplicates: "all" | "first"
   aliasMono: boolean
   aliasMonoLocked: boolean
   aliasRenzoku: boolean
@@ -678,6 +680,7 @@ function parseOto(value: Record<string, unknown>): OtoState | null {
     hasIni: value.hasIni === true,
     fromIni: value.fromIni === true,
     scope: value.scope,
+    duplicates: value.duplicates === "first" ? "first" : "all",
     aliasMono: value.aliasMono === true,
     aliasMonoLocked: value.aliasMonoLocked === true,
     aliasRenzoku: value.aliasRenzoku === true,

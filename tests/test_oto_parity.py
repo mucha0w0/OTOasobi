@@ -200,6 +200,21 @@ class AliasNameTest(unittest.TestCase):
         self.assertEqual(numbered[1], "b.wav=あ,1,2,3,4,5")
         self.assertEqual(numbered[2], "c.wav=あ2,1,2,3,4,5")
 
+    def test_first_only_drops_numbered_copies(self) -> None:
+        lines = [
+            "a.wav=あ,1,2,3,4,5",
+            "b.wav=あ2,1,2,3,4,5",
+            "c.wav=あ,1,2,3,4,5",
+            "d.wav=あ,1,2,3,4,5",
+        ]
+        self.assertEqual(number_duplicate_aliases(lines, first_only=True), lines[:2])
+        pinned = number_duplicate_aliases(
+            ["a.wav=あ,1,2,3,4,5", "b.wav=あ,1,2,3,4,5"],
+            {1},
+            first_only=True,
+        )
+        self.assertEqual(pinned[1], "b.wav=あ,1,2,3,4,5")
+
 
 if __name__ == "__main__":
     write_cases()

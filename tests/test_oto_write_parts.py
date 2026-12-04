@@ -89,6 +89,16 @@ class WritePartsTests(unittest.TestCase):
         self.assertEqual(log.strip(), "a.wav=あ,1.000,2.000,3.000,4.000,5.000")
         self.assertEqual(len(lines), 1)
 
+    def test_first_duplicate_drops_later_numbering(self) -> None:
+        spans = [Span(0.0, 0.2, "k", "k"), Span(0.2, 0.6, "a", "あ")]
+        files = [AnalyzedFile("a.wav", 0.8, spans), AnalyzedFile("b.wav", 0.8, spans)]
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            export_folder(folder, files, OtoSettings(mode="mono"), duplicates="first", logs=False)
+            text = (folder / "oto.ini").read_text(encoding=locale.getpreferredencoding(False))
+        aliases = [line.split("=", 1)[1].split(",", 1)[0] for line in text.splitlines() if line]
+        self.assertEqual(aliases, ["あ"])
+
 
 if __name__ == "__main__":
     unittest.main()

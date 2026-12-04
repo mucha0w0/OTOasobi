@@ -30,6 +30,7 @@ sealed class OtoBridge
     bool _aliasRenzoku;
     bool _aliasCvvc;
     string _scope = "all";
+    string _duplicates = "all";
     bool _busy;
     readonly OtoAdjustBook _adjust = new();
     readonly object _gate = new();
@@ -290,6 +291,11 @@ sealed class OtoBridge
         };
     }
 
+    public void SetDuplicates(string? duplicates)
+    {
+        _duplicates = duplicates == "first" ? "first" : "all";
+    }
+
     public List<string> AliasModes()
     {
         var modes = new List<string>();
@@ -303,6 +309,8 @@ sealed class OtoBridge
     }
 
     public string ScopeForWrite() => HasIni ? _scope : "all";
+
+    public string DuplicatesForWrite() => _duplicates == "first" ? "first" : "all";
 
     public OtoExport ExportFor(string mode)
     {
@@ -378,6 +386,7 @@ sealed class OtoBridge
             analyzed = _files.Count > 0,
             hasIni = HasIni,
             scope = HasIni ? _scope : "all",
+            duplicates = _duplicates == "first" ? "first" : "all",
             aliasMono = _aliasRenzoku || _aliasCvvc || _aliasMonoWanted,
             aliasMonoLocked = _aliasRenzoku || _aliasCvvc,
             aliasRenzoku = _aliasRenzoku,

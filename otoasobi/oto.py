@@ -791,13 +791,19 @@ def _split_oto_alias(line: str) -> tuple[str, str, str] | None:
     return line[:eq], body[:comma], body[comma:]
 
 
-def number_duplicate_aliases(lines: list[str], pinned: set[int] | None = None) -> list[str]:
+def number_duplicate_aliases(
+    lines: list[str],
+    pinned: set[int] | None = None,
+    *,
+    first_only: bool = False,
+) -> list[str]:
     """同じエイリアスの 2 回目以降へ 2、3、… を付ける。
 
     1 回目の名前は残す。付けた名前が、別のエイリアスの 1 回目や、
     すでに付けた名前と重なるときは、空いている番号まで進める。
     「あ」が 3 行なら「あ」「あ2」「あ3」です。
     pinned の行は手入力なので、番号を付け足さない。
+    first_only のときは、番号を付ける行を出さない。もともと「あ2」の行は残す。
     """
     pinned = pinned or set()
     parsed = [_split_oto_alias(line) for line in lines]
@@ -817,6 +823,8 @@ def number_duplicate_aliases(lines: list[str], pinned: set[int] | None = None) -
             continue
         if seen[alias] == 1:
             chosen = alias
+        elif first_only:
+            continue
         else:
             number = 2
             while True:
@@ -911,11 +919,12 @@ def write_oto_ini(
     pinned: set[int] | None = None,
     *,
     already_numbered: bool = False,
+    first_only: bool = False,
 ) -> Path:
     path = Path(path)
     _rename_existing_as_log(path)
     if not already_numbered:
-        lines = number_duplicate_aliases(_strip_alias_marks(lines), pinned)
+        lines = number_duplicate_aliases(_strip_alias_marks(lines), pinned, first_only=first_only)
     path.write_text(
         render_oto_ini(lines),
         encoding=ANSI,

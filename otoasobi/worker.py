@@ -472,6 +472,12 @@ def _scope_name(raw: object) -> str:
     return "all"
 
 
+def _duplicates_name(raw: object) -> str:
+    if raw == "first":
+        return "first"
+    return "all"
+
+
 def _sync(folder: str, files: object, parts: object) -> dict:
     parsed = _parsed_files(files)
     built = _write_parts(parts)
@@ -489,12 +495,14 @@ def _write(
     parts: object = None,
     scope: object = None,
     project: str | None = None,
+    duplicates: object = None,
 ) -> dict:
     parsed = _parsed_files(files)
     chosen = _scope_name(scope)
+    kept = _duplicates_name(duplicates)
     built = _write_parts(parts)
     if built:
-        out = export_folder(folder, parsed, parts=built, scope=chosen)
+        out = export_folder(folder, parsed, parts=built, scope=chosen, duplicates=kept)
     else:
         out = export_folder(
             folder,
@@ -502,6 +510,7 @@ def _write(
             oto_settings_from(config),
             adjustments_from(adjustments),
             scope=chosen,
+            duplicates=kept,
         )
     try:
         merge_cache(folder, parsed, project)
@@ -632,6 +641,7 @@ def _dispatch(request: dict) -> None:
                 request.get("parts"),
                 request.get("scope"),
                 _project_file(request),
+                request.get("duplicates"),
             )
         else:
             raise RuntimeError("未対応のコマンドです")

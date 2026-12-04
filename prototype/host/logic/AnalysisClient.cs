@@ -153,7 +153,8 @@ sealed class AnalysisClient : IDisposable
         IReadOnlyList<WavFile> files,
         IReadOnlyList<OtoWritePart> parts,
         string scope,
-        string? project = null)
+        string? project = null,
+        string duplicates = "all")
     {
         using var doc = await SendAsync(id => JsonSerializer.Serialize(new
         {
@@ -163,6 +164,7 @@ sealed class AnalysisClient : IDisposable
             project,
             files = FilePayload(files),
             scope,
+            duplicates,
             parts = parts.Select(part => new
             {
                 config = ConfigPayload(part.Config),

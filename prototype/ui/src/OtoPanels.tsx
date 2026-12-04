@@ -185,6 +185,22 @@ export function OtoIni({ oto, send }: { oto: OtoState | null; send: Send }) {
               CVVC
             </label>
           </Card>
+          <Card title="重複エイリアス">
+            {([
+              ["all", "すべて出力"],
+              ["first", "最初のエイリアスのみ出力"],
+            ] as const).map(([duplicates, label]) => (
+              <label key={duplicates} className="flex items-start gap-2 text-sm">
+                <input
+                  type="radio"
+                  name="oto-duplicates"
+                  checked={oto.duplicates === duplicates}
+                  onChange={() => send({ type: "oto", op: "duplicates", duplicates })}
+                />
+                {label}
+              </label>
+            ))}
+          </Card>
           <Card title="対象">
             <div className={oto.hasIni ? "grid gap-1" : "grid gap-1 opacity-45"}>
               {([

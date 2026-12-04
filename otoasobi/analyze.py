@@ -278,6 +278,7 @@ def export_folder(
     scope: str = "all",
     *,
     logs: bool = True,
+    duplicates: str = "all",
 ) -> Path:
     """直した区間から oto.ini とラベルを書く。settings が無いときはいまの初期値。
 
@@ -340,10 +341,11 @@ def export_folder(
         onset.write_text(format_batch_txt(span_entries), encoding="utf-8")
     if scope not in ("missing", "overlap"):
         scope = "all"
+    first_only = duplicates == "first"
     if scope != "all" and out.is_file():
-        numbered = number_duplicate_aliases(_strip_alias_marks(oto_lines), pinned)
+        numbered = number_duplicate_aliases(_strip_alias_marks(oto_lines), pinned, first_only=first_only)
         oto_lines = merge_existing_aliases(read_oto_ini_lines(out), numbered, scope)
         write_oto_ini(out, oto_lines, already_numbered=True)
     else:
-        write_oto_ini(out, oto_lines, pinned)
+        write_oto_ini(out, oto_lines, pinned, first_only=first_only)
     return out
