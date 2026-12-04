@@ -24,7 +24,7 @@ from otoasobi.oto import (
     renzoku_oto_lines,
     write_oto_ini,
 )
-from otoasobi.oto_spans import line_affixes
+from otoasobi.oto_spans import prepare_bank_affixes
 from otoasobi.parser import Token, parse_stem, stem_from_path
 from otoasobi.phones import VOWEL_ONSET_LABELS
 from otoasobi.segment import Span, segment_tokens
@@ -345,7 +345,9 @@ def export_folder(
     if scope not in ("missing", "overlap"):
         scope = "all"
     plain = _strip_alias_marks(oto_lines)
-    affixes = line_affixes(plain, folder, bank) if prefix_map else None
+    affixes = None
+    if prefix_map:
+        plain, pinned, affixes = prepare_bank_affixes(plain, pinned, folder, bank)
     oto_lines = finish_oto_lines(plain, pinned, first_only=duplicates == "first", affixes=affixes)
     if scope != "all" and out.is_file():
         oto_lines = merge_existing_aliases(read_oto_ini_lines(out), oto_lines, scope)

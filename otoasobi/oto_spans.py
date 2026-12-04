@@ -305,26 +305,112 @@ def prefix_map_rows(folder: str | Path, bank: str | Path | None = None) -> dict[
     return rows
 
 
-def line_affixes(
+def prepare_bank_affixes(
     lines: list[str],
+    pinned: set[int],
     folder: str | Path,
     bank: str | Path | None = None,
-) -> list[tuple[str, str]] | None:
-    """各行の前と後。足すものが無いときは None。"""
+) -> tuple[list[str], set[int], list[tuple[str, str]] | None]:
+    """prefix.map と subbanks の前と後。色は行を増やす。足すものが無いときは元のまま。"""
+    sets = _affix_sets(lines, folder, bank)
+    if sets is None:
+        return lines, pinned, None
+    out_lines: list[str] = []
+    out_affixes: list[tuple[str, str]] = []
+    out_pinned: set[int] = set()
+    for index, line in enumerate(lines):
+        affixes = sets[index] or [("", "")]
+        for offset, affix in enumerate(affixes):
+            if index in pinned and offset == 0:
+                out_pinned.add(len(out_lines))
+            out_lines.append(line)
+            out_affixes.append(affix)
+    return out_lines, out_pinned, out_affixes
+
+
+def _affix_sets(
+    lines: list[str],
+    folder: str | Path,
+    bank: str | Path | None,
+) -> list[list[tuple[str, str]]] | None:
+    root = _bank_root(Path(folder), None if bank is None else Path(bank))
     rows = prefix_map_rows(folder, bank)
-    if not rows:
+    entries = _subbank_entries(None if root is None else root / "character.yaml")
+    if not rows and not entries:
         return None
-    affixes: list[tuple[str, str]] = []
+    has_plain = any(entry.color == "" for entry in entries)
+    colors: list[str] = []
+    for entry in entries:
+        if entry.color and entry.color not in colors:
+            colors.append(entry.color)
+    sets: list[list[tuple[str, str]]] = []
     used = False
     for line in lines:
         parsed = _split_oto_alias(line)
         filename = parsed[0] if parsed is not None else ""
         note = file_note(folder, filename) if filename else None
-        prefix, suffix = rows.get(note, ("", "")) if note else ("", "")
-        if prefix or suffix:
+        affixes = _note_affixes(note, rows, entries, has_plain, colors)
+        if any(prefix or suffix for prefix, suffix in affixes):
             used = True
-        affixes.append((prefix, suffix))
-    return affixes if used else None
+        sets.append(affixes)
+    return sets if used else None
+
+
+def _note_affixes(
+    note: str | None,
+    rows: dict[str, tuple[str, str]],
+    entries: list["_Subbank"],
+    has_plain: bool,
+    colors: list[str],
+) -> list[tuple[str, str]]:
+    if has_plain:
+        main = _best(entries, "", note) or ("", "")
+    else:
+        main = rows.get(note, ("", "")) if note else ("", "")
+    affixes = [main]
+    seen = {main}
+    for color in colors:
+        chosen = _best(entries, color, note)
+        if chosen is None:
+            continue
+        combined = _combine(main, chosen)
+        if combined in seen or not (combined[0] or combined[1]):
+            continue
+        seen.add(combined)
+        affixes.append(combined)
+    if not any(prefix or suffix for prefix, suffix in affixes):
+        return []
+    return affixes
+
+
+def _best(entries: list["_Subbank"], color: str, note: str | None) -> tuple[str, str] | None:
+    if note is None:
+        return None
+    found: tuple[str, str] | None = None
+    best_len = -1
+    for entry in entries:
+        if entry.color != color or note not in entry.notes:
+            continue
+        length = len(entry.prefix) + len(entry.suffix)
+        if length <= best_len:
+            continue
+        found = (entry.prefix, entry.suffix)
+        best_len = length
+    return found
+
+
+def _combine(main: tuple[str, str], color: tuple[str, str]) -> tuple[str, str]:
+    main_prefix, main_suffix = main
+    color_prefix, color_suffix = color
+    if main_prefix and (color_prefix == main_prefix or color_prefix.endswith(main_prefix)):
+        prefix = color_prefix
+    else:
+        prefix = color_prefix + main_prefix
+    if main_suffix and (color_suffix == main_suffix or color_suffix.startswith(main_suffix)):
+        suffix = color_suffix
+    else:
+        suffix = main_suffix + color_suffix
+    return (_affix(prefix), _affix(suffix))
 
 
 def _prefix_map_file(folder: Path, bank: Path | None) -> Path | None:
@@ -364,6 +450,102 @@ def _read_prefix_map(path: Path, prefixes: set[str], suffixes: set[str]) -> None
             prefixes.add(prefix)
         if suffix:
             suffixes.add(suffix)
+
+
+class _Subbank:
+    def __init__(self) -> None:
+        self.color = ""
+        self.prefix = ""
+        self.suffix = ""
+        self.notes: set[str] = set()
+
+
+def _subbank_entries(path: Path | None) -> list[_Subbank]:
+    """character.yaml の subbanks。色なしは通常、色は音域に入る音だけ。"""
+    if path is None or not path.is_file():
+        return []
+    lines = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    start = next((index + 1 for index, line in enumerate(lines) if line.startswith("subbanks:")), -1)
+    if start < 0:
+        return []
+    entries: list[_Subbank] = []
+    current: _Subbank | None = None
+    in_ranges = False
+    for line in lines[start:]:
+        if line and line[0] not in " \t-#":
+            break
+        trimmed = line.strip()
+        if not trimmed or trimmed.startswith("#"):
+            continue
+        if trimmed.startswith("- "):
+            body = trimmed[2:].strip()
+            if in_ranges and current is not None and ":" not in body:
+                current.notes.update(_expand_range(_unquote(body)))
+                continue
+            current = _Subbank()
+            entries.append(current)
+            in_ranges = _read_subbank_field(current, body, False)
+            continue
+        if current is None:
+            continue
+        in_ranges = _read_subbank_field(current, trimmed, in_ranges)
+    return entries
+
+
+def _read_subbank_field(entry: _Subbank, body: str, in_ranges: bool) -> bool:
+    colon = body.find(":")
+    if colon <= 0:
+        if in_ranges:
+            entry.notes.update(_expand_range(_unquote(body)))
+        return in_ranges
+    key = body[:colon].strip()
+    value = body[colon + 1 :].strip()
+    if key == "color":
+        entry.color = _unquote(value)
+        return False
+    if key == "prefix":
+        entry.prefix = _affix(_unquote(value))
+        return False
+    if key == "suffix":
+        entry.suffix = _affix(_unquote(value))
+        return False
+    if key == "tone_ranges":
+        if len(value) >= 2 and value[0] == "[" and value[-1] == "]":
+            for part in value[1:-1].split(","):
+                item = part.strip()
+                if item:
+                    entry.notes.update(_expand_range(_unquote(item)))
+            return False
+        return True
+    return in_ranges
+
+
+def _expand_range(text: str) -> list[str]:
+    notes = [f"{step}{octave}" for octave in range(1, 8) for step in ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")]
+    index = {note: at for at, note in enumerate(notes)}
+    parts = [part.strip() for part in text.split("-")]
+    if len(parts) == 1:
+        note = canonical_note(parts[0])
+        return [note] if note else []
+    if len(parts) != 2:
+        return []
+    start = canonical_note(parts[0])
+    end = canonical_note(parts[1])
+    if start is None or end is None or index[start] > index[end]:
+        return []
+    return notes[index[start] : index[end] + 1]
+
+
+def _bank_root(folder: Path, bank: Path | None) -> Path | None:
+    roots: list[Path] = []
+    if bank is not None:
+        roots.append(bank)
+    roots.append(folder)
+    roots.append(folder.parent)
+    for root in roots:
+        if (root / "prefix.map").is_file() or (root / "character.yaml").is_file():
+            return root
+    return None
 
 
 def _read_subbanks(path: Path, prefixes: set[str], suffixes: set[str]) -> None:

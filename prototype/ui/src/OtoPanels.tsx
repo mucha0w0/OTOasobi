@@ -192,7 +192,7 @@ export function OtoIni({ oto, send }: { oto: OtoState | null; send: Send }) {
                 checked={oto.prefixMap}
                 onChange={(event) => send({ type: "oto", op: "prefixMap", on: event.target.checked })}
               />
-              prefix.mapを見る
+              prefix.mapやsubbanksを見る
             </label>
           </Card>
           <Card title="重複エイリアス">

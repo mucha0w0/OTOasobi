@@ -134,6 +134,32 @@ class WritePartsTests(unittest.TestCase):
             aliases = _aliases((folder / "oto.ini").read_text(encoding=locale.getpreferredencoding(False)))
         self.assertEqual(aliases, ["強あ_C4", "あ_D4"])
 
+    def test_subbank_color_is_another_alias(self) -> None:
+        spans = [Span(0.0, 0.2, "k", "k"), Span(0.2, 0.6, "a", "あ")]
+        files = [AnalyzedFile("a.wav", 0.8, spans), AnalyzedFile("b.wav", 0.8, spans)]
+        yaml = (
+            "subbanks:\n"
+            "- color: \"#\"\n"
+            "  prefix: \"\"\n"
+            "  suffix: \"#\"\n"
+            "  tone_ranges:\n"
+            "  - \"C1-B7\"\n"
+            "- color: \"強\"\n"
+            "  prefix: \"\"\n"
+            "  suffix: \"_C4強\"\n"
+            "  tone_ranges:\n"
+            "  - \"C4\"\n"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            bank = Path(tmp)
+            folder = bank / "C4"
+            folder.mkdir()
+            (bank / "prefix.map").write_bytes("C4\t\t_C4\r\n".encode("cp932"))
+            (bank / "character.yaml").write_text(yaml, encoding="utf-8")
+            export_folder(folder, files, OtoSettings(mode="mono"), prefix_map=True, logs=False)
+            aliases = _aliases((folder / "oto.ini").read_text(encoding=locale.getpreferredencoding(False)))
+        self.assertEqual(aliases, ["あ_C4", "あ_C4#", "あ_C4強", "あ2_C4", "あ2_C4#", "あ2_C4強"])
+
 
 if __name__ == "__main__":
     unittest.main()
