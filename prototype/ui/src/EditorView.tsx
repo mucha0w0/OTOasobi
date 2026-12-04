@@ -1,4 +1,4 @@
-import type { Dispatch, SetStateAction } from "react"
+import { useEffect, useRef, type Dispatch, type SetStateAction } from "react"
 import { BankPanel } from "./BankPanel"
 import { MapPanel } from "./MapPanel"
 import { Dock } from "./Dock"
@@ -401,6 +401,30 @@ export function EditorView(props: EditorProps) {
     updatePrompt,
     setUpdatePrompt,
   } = props
+  const sharpenRef = useRef(0)
+  useEffect(() => () => window.cancelAnimationFrame(sharpenRef.current), [])
+  function releaseGraphs() {
+    window.cancelAnimationFrame(sharpenRef.current)
+    const queue = [...bands.current]
+    for (const band of queue)
+      band.holdLayout(false)
+    sendPreview(rangeRef.current)
+    let index = 0
+    const step = () => {
+      sharpenRef.current = 0
+      while (index < queue.length && !bands.current.has(queue[index]!))
+        index += 1
+      const band = queue[index++]
+      if (!band)
+        return
+      band.sharpen()
+      if (index < queue.length)
+        sharpenRef.current = window.requestAnimationFrame(step)
+    }
+    sharpenRef.current = window.requestAnimationFrame(() => {
+      sharpenRef.current = window.requestAnimationFrame(step)
+    })
+  }
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)] text-[var(--text)]">
       <MenuBar
@@ -673,10 +697,14 @@ export function EditorView(props: EditorProps) {
               }}
               onRatio={(next) => commitLayout(next, true)}
               onResizing={(holding) => {
-                for (const band of bands.current)
-                  band.holdLayout(holding)
-                if (!holding)
-                  sendPreview(rangeRef.current)
+                if (holding) {
+                  window.cancelAnimationFrame(sharpenRef.current)
+                  sharpenRef.current = 0
+                  for (const band of bands.current)
+                    band.holdLayout(true)
+                  return
+                }
+                releaseGraphs()
               }}
             />
           </PaneSlots>

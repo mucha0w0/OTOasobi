@@ -15,6 +15,8 @@ export type BandHandle = {
   kind: BandKind
   holdLayout: (holding: boolean) => void
   redraw: () => void
+  /** 引き伸ばしをやめて、今の枠の大きさでバッファを作り直す。 */
+  sharpen: () => void
   pixelSize: () => { columns: number; rows: number }
 }
 
@@ -70,6 +72,8 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
   const outerRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
   const frozenRef = useRef<{ width: number; height: number } | null>(null)
+  const relaxRef = useRef(false)
+  const fitRef = useRef<(width: number, height: number) => void>(() => undefined)
   const kindRef = useRef(kind)
   const drawRef = useRef<() => void>(() => undefined)
   const applyHoldRef = useRef<(holding: boolean) => void>(() => undefined)
@@ -104,6 +108,12 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
       },
       holdLayout: (holding) => applyHoldRef.current(holding),
       redraw: () => drawRef.current(),
+      sharpen: () => {
+        if (holdRef.current)
+          return
+        relaxRef.current = false
+        drawRef.current()
+      },
       pixelSize: () => ({
         columns: clamp(Math.round(canvasRef.current?.clientWidth ?? 800), 32, previewColumnLimit),
         rows: clamp(Math.round(canvasRef.current?.clientHeight ?? 256), 32, previewRowLimit),
@@ -113,7 +123,10 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
   }, [register])
 
   useLayoutEffect(() => {
-    draw()
+    if (holdRef.current)
+      return
+    relaxRef.current = false
+    drawRef.current()
   }, [appearance])
 
   useEffect(() => {
@@ -131,6 +144,10 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
       const inner = innerRef.current
       if (frozen && outer && inner) {
         scaleHoldFrame(outer, inner, frozen.width, frozen.height)
+        return
+      }
+      if (relaxRef.current && outer && outer.clientWidth > 1 && outer.clientHeight > 1) {
+        fitRef.current(outer.clientWidth, outer.clientHeight)
         return
       }
       drawRef.current()
@@ -180,19 +197,39 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
     }
   }, [model])
 
+  function fitPicture(width: number, height: number, pictureNow: PreviewEvent | null = model.current.picture) {
+    const canvas = pictureRef.current
+    if (!canvas || width <= 0 || height <= 0)
+      return
+    const source = pictureNow
+      ? { t0: pictureNow.waveT0, t1: pictureNow.waveT1 }
+      : { t0: 0, t1: 1 }
+    const placed = pictureNow && kindRef.current !== "loud" ? imagePlacement(source, model.current.range, width) : { x: 0, width }
+    canvas.style.left = `${placed.x}px`
+    canvas.style.width = `${Math.max(1, placed.width)}px`
+    canvas.style.height = `${height}px`
+    canvas.style.maxWidth = "none"
+  }
+  fitRef.current = (width, height) => fitPicture(width, height)
+
   function applyHold(holding: boolean) {
     const outer = outerRef.current
     const inner = innerRef.current
     if (!holding) {
       holdRef.current = false
       frozenRef.current = null
+      relaxRef.current = true
       if (inner)
         clearHoldFrame(inner)
-      if (outer)
-        void outer.offsetHeight
-      drawRef.current()
+      const width = outer?.clientWidth ?? 0
+      const height = outer?.clientHeight ?? 0
+      if (width > 1 && height > 1) {
+        fitPicture(width, height)
+        placePointer(lineRef.current, canvasRef.current, model.current.range, pointerBus.get())
+      }
       return
     }
+    relaxRef.current = false
     if (!outer || !inner || outer.clientWidth < 2 || outer.clientHeight < 2)
       return
     const width = outer.clientWidth
@@ -216,6 +253,10 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
     if (width <= 0 || height <= 0)
       return
     placePointer(lineRef.current, canvas, current.range, pointerBus.get())
+    if (relaxRef.current) {
+      fitPicture(width, height)
+      return
+    }
     drawPicture(width, height, current.picture, current.note)
     drawOverlay(canvas, width, height, current)
   }
@@ -225,14 +266,7 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
     const canvas = pictureRef.current
     if (!canvas)
       return
-    const source = pictureNow
-      ? { t0: pictureNow.waveT0, t1: pictureNow.waveT1 }
-      : { t0: 0, t1: 1 }
-    const placed = pictureNow && kind !== "loud" ? imagePlacement(source, model.current.range, width) : { x: 0, width }
-    canvas.style.left = `${placed.x}px`
-    canvas.style.width = `${Math.max(1, placed.width)}px`
-    canvas.style.height = `${height}px`
-    canvas.style.maxWidth = "none"
+    fitPicture(width, height, pictureNow)
     const color = getCss("--wave")
     canvas.style.imageRendering = "pixelated"
     if (
@@ -256,8 +290,7 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
       return
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     if (!pictureNow || !paneReady(kind, pictureNow)) {
-      canvas.width = Math.max(1, Math.floor(width))
-      canvas.height = Math.max(1, Math.floor(height))
+      resizeSurface(canvas, width, height)
       ctx.fillStyle = getCss("--canvas")
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       drawNote(ctx, canvas.width, canvas.height, note)
@@ -281,23 +314,16 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
         paintedSpecRef.current = pictureNow.indices
       }
     } else if (kind === "wave" || kind === "oto") {
-      canvas.width = Math.max(1, Math.floor(width))
-      canvas.height = Math.max(1, Math.floor(height))
+      resizeSurface(canvas, width, height)
       ctx.fillStyle = getCss("--canvas")
       ctx.fillRect(0, 0, canvas.width, canvas.height)
       drawPeaks(ctx, canvas.width, canvas.height, pictureNow.lo, pictureNow.hi, color)
     } else if (kind === "loud") {
-      const nextWidth = Math.max(1, Math.floor(width))
-      const nextHeight = Math.max(1, Math.floor(height))
-      if (canvas.width !== nextWidth || canvas.height !== nextHeight) {
-        canvas.width = nextWidth
-        canvas.height = nextHeight
-      }
+      resizeSurface(canvas, width, height)
       ctx.fillStyle = getCss("--canvas")
       ctx.fillRect(0, 0, canvas.width, canvas.height)
     } else {
-      canvas.width = Math.max(1, Math.floor(width))
-      canvas.height = Math.max(1, Math.floor(height))
+      resizeSurface(canvas, width, height)
       ctx.fillStyle = getCss("--canvas")
       ctx.fillRect(0, 0, canvas.width, canvas.height)
     }
@@ -740,6 +766,15 @@ function drawLoud(
       ctx.lineTo(x, y)
   })
   ctx.stroke()
+}
+
+function resizeSurface(canvas: HTMLCanvasElement, width: number, height: number) {
+  const nextWidth = Math.max(1, Math.floor(width))
+  const nextHeight = Math.max(1, Math.floor(height))
+  if (canvas.width === nextWidth && canvas.height === nextHeight)
+    return
+  canvas.width = nextWidth
+  canvas.height = nextHeight
 }
 
 function pinHoldFrame(inner: HTMLDivElement, width: number, height: number) {
