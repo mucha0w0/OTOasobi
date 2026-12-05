@@ -108,6 +108,15 @@ sealed class OtoBridge
         }
     }
 
+    public void ClearSpans()
+    {
+        lock (_gate)
+        {
+            foreach (var file in _files)
+                file.Spans.Clear();
+        }
+    }
+
     public void MergeFile(WavFile file)
     {
         lock (_gate)

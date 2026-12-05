@@ -143,7 +143,7 @@ export function EffectsPanel({
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
           <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
             <h2 className="text-base font-semibold">解析データはリセットされますがよろしいですか？</h2>
-            <p className="mt-2 text-sm">original の音声に、オンのエフェクトをかけて、フォルダ直下の音声を上書きします。そのあと解析します。</p>
+            <p className="mt-2 text-sm">original の音声に、オンのエフェクトをかけて、フォルダ直下の音声を上書きします。</p>
             {form.noiseNote && <p className="mt-2 text-sm">{form.noiseNote}</p>}
             <div className="mt-4 flex gap-2">
               <button type="button" className="ghost-button flex-1" onClick={() => setConfirm(false)}>いいえ</button>

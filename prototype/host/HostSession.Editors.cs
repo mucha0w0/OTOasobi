@@ -797,7 +797,9 @@ sealed partial class HostSession
         {
         }
 
-        BeginAnalyze(true);
+        _oto.ClearSpans();
+        PostOto();
+        PostStatus("");
     }
 
     void WatchPanels(bool frq, bool oto)
