@@ -729,12 +729,12 @@ sealed partial class HostSession
                 PostEffects(wave: true);
                 break;
             case "apply":
-                _ = ApplyEffectsAsync();
+                _ = ApplyEffectsAsync(!root.TryGetProperty("clear", out var clear) || clear.ValueKind != JsonValueKind.False);
                 break;
         }
     }
 
-    async Task ApplyEffectsAsync()
+    async Task ApplyEffectsAsync(bool clearAnalysis)
     {
         if (string.IsNullOrEmpty(_folder))
         {
@@ -789,16 +789,20 @@ sealed partial class HostSession
         _waveLoad = null;
         if (_disposed || _folder != folder)
             return;
-        try
+        if (clearAnalysis)
         {
-            FolderState.ClearCache(folder);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
+            try
+            {
+                FolderState.ClearCache(folder);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+            }
+
+            _oto.ClearSpans();
+            PostOto();
         }
 
-        _oto.ClearSpans();
-        PostOto();
         PostStatus("");
     }
 

@@ -255,7 +255,7 @@ describe("対象外", () => {
       { type: "frq", op: "stroke", points: [] },
       { type: "frq", op: "octave", frames: [0], octaves: 1 },
       { type: "frq", op: "clear", frames: [0] },
-      { type: "effects", op: "apply" },
+      { type: "effects", op: "apply", clear: true },
       { type: "record", name: "あ" },
       { type: "recordStop" },
       { type: "bankPick", which: "icon" },
@@ -271,7 +271,7 @@ describe("対象外", () => {
 
   it("フォルダの中身が入れ替わる操作は履歴を空にする印になる", () => {
     expect(clearsHistory({ type: "loadSettings", name: "名" })).toBe(true)
-    expect(clearsHistory({ type: "effects", op: "apply" })).toBe(true)
+    expect(clearsHistory({ type: "effects", op: "apply", clear: false })).toBe(true)
     expect(clearsHistory({ type: "oto", op: "analyze", force: true })).toBe(true)
     expect(clearsHistory({ type: "oto", op: "analyzeFile", names: [] })).toBe(true)
     expect(clearsHistory({ type: "oto", op: "otoSpans" })).toBe(true)

@@ -22,6 +22,7 @@ export function EffectsPanel({
 }) {
   const [form, setForm] = useState(effects)
   const [confirm, setConfirm] = useState(false)
+  const [clearAnalysis, setClearAnalysis] = useState(true)
   const [blocked, setBlocked] = useState("")
   const [draft, setDraft] = useState<{ start: number; end: number } | null>(null)
   useEffect(() => {
@@ -136,18 +137,36 @@ export function EffectsPanel({
             return
           }
           setBlocked("")
+          setClearAnalysis(true)
           setConfirm(true)
         }}>適用</button>
       </div>
       {confirm && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
           <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">解析データはリセットされますがよろしいですか？</h2>
+            <h2 className="text-base font-semibold">エフェクトを適用します</h2>
             <p className="mt-2 text-sm">original の音声に、オンのエフェクトをかけて、フォルダ直下の音声を上書きします。</p>
             {form.noiseNote && <p className="mt-2 text-sm">{form.noiseNote}</p>}
+            <div className="mt-3 grid gap-1" role="radiogroup" aria-label="解析データ">
+              <p className="text-sm">解析データ</p>
+              {([
+                [true, "消す"],
+                [false, "残す"],
+              ] as const).map(([clear, label]) => (
+                <label key={label} className="flex items-start gap-2 text-sm">
+                  <input
+                    type="radio"
+                    name="effects-analysis"
+                    checked={clearAnalysis === clear}
+                    onChange={() => setClearAnalysis(clear)}
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
             <div className="mt-4 flex gap-2">
               <button type="button" className="ghost-button flex-1" onClick={() => setConfirm(false)}>いいえ</button>
-              <button type="button" className="accent-button flex-1" onClick={() => { setConfirm(false); send({ type: "effects", op: "apply" }) }}>はい</button>
+              <button type="button" className="accent-button flex-1" onClick={() => { setConfirm(false); send({ type: "effects", op: "apply", clear: clearAnalysis }) }}>はい</button>
             </div>
           </div>
         </div>

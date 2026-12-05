@@ -35,7 +35,7 @@ export type PageCommand =
   | { type: "effects"; op: "set"; noiseEnabled: boolean; noiseReduction: number; highpassEnabled: boolean; highpassHz: number; highpassSlope: number; eqEnabled: boolean; gains: number[]; compressorEnabled: boolean; compressorRatio: number; compressorReduction: number; normalizeEnabled: boolean; normalizeTarget: number }
   | { type: "effects"; op: "preset"; name: string }
   | { type: "effects"; op: "noise"; file: string; start?: number; end?: number }
-  | { type: "effects"; op: "apply" }
+  | { type: "effects"; op: "apply"; clear: boolean }
   | { type: "watchMic"; on: boolean }
   | { type: "watchPanels"; frq: boolean; oto: boolean }
   | { type: "close" }
