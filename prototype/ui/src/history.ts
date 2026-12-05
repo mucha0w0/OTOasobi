@@ -212,10 +212,14 @@ export function bankFromEvent(event: BankEvent): BankSnapshot {
 }
 
 export function absorbOto(snapshot: EditSnapshot, event: OtoState): EditSnapshot {
-  const rows = event.rows ?? snapshot.oto?.rows ?? []
+  const previousRows = snapshot.oto?.rows
+  const incoming = event.rows
+  const rows = incoming == null || incoming === previousRows
+    ? previousRows ?? []
+    : incoming.map((mark) => ({ ...mark }))
   const markSource = event.marks ?? snapshot.marks
   const spanSource = event.spans ?? snapshot.spans
-  const oto = { ...event, rows: rows.map((mark) => ({ ...mark })), marks: markSource, spans: spanSource }
+  const oto = { ...event, rows, marks: markSource, spans: spanSource }
   return {
     ...snapshot,
     oto,

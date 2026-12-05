@@ -383,8 +383,24 @@ describe("ホストから届いた値", () => {
   it("行の無い原音設定は、持っている表を残す", () => {
     const current = snap()
     const next = absorbOto(current, oto({ rows: null, offset: 0.03, marks: [mark({ offset: 0.2 })] }))
-    expect(next.oto?.rows).toHaveLength(1)
+    expect(next.oto?.rows).toBe(current.oto?.rows)
     expect(next.oto?.offset).toBe(0.03)
     expect(next.marks[0]?.offset).toBe(0.2)
+  })
+
+  it("同じ行配列は複製しない", () => {
+    const current = snap()
+    const rows = current.oto?.rows ?? []
+    const next = absorbOto(current, oto({ rows, offset: 0.04 }))
+    expect(next.oto?.rows).toBe(rows)
+  })
+
+  it("新しい行配列は複製する", () => {
+    const current = snap()
+    const rows = current.oto?.rows ?? []
+    const next = absorbOto(current, oto({ rows: rows.map((row) => ({ ...row })), offset: 0.04 }))
+    expect(next.oto?.rows).not.toBe(rows)
+    expect(next.oto?.rows?.[0]).not.toBe(rows[0])
+    expect(next.oto?.rows?.[0]?.alias).toBe(rows[0]?.alias)
   })
 })

@@ -192,6 +192,12 @@ sealed class OtoAdjustBook
 
     public bool IsEmpty => Mono.Count == 0 && Renzoku.Count == 0 && Cvvc.Count == 0;
 
+    // 表のメモが変わった回数。保存ファイルには出さない。
+    [JsonIgnore]
+    public int Revision { get; private set; }
+
+    public void Touch() => Revision++;
+
     public List<OtoAdjustedEntry> For(string? mode) => mode switch
     {
         "renzoku" => Renzoku,
@@ -230,6 +236,7 @@ sealed class OtoAdjustBook
         stored.Comment = string.IsNullOrEmpty(keptComment) ? null : keptComment;
         if (stored.Any || !string.IsNullOrEmpty(stored.Name) || !string.IsNullOrEmpty(stored.Comment))
             list.Add(stored);
+        Touch();
     }
 
     public void RememberName(string? mode, string file, int index, string autoAlias, string? name)
@@ -246,6 +253,7 @@ sealed class OtoAdjustBook
                 item.Alias = autoAlias;
             if (!item.Any && string.IsNullOrEmpty(item.Name) && string.IsNullOrEmpty(item.Comment))
                 list.RemoveAt(i);
+            Touch();
             return;
         }
 
@@ -258,6 +266,7 @@ sealed class OtoAdjustBook
             Alias = autoAlias,
             Name = cleaned,
         });
+        Touch();
     }
 
     public void RememberComment(string? mode, string file, int index, string autoAlias, string? comment)
@@ -274,6 +283,7 @@ sealed class OtoAdjustBook
                 item.Alias = autoAlias;
             if (!item.Any && string.IsNullOrEmpty(item.Name) && string.IsNullOrEmpty(item.Comment))
                 list.RemoveAt(i);
+            Touch();
             return;
         }
 
@@ -286,6 +296,7 @@ sealed class OtoAdjustBook
             Alias = autoAlias,
             Comment = cleaned,
         });
+        Touch();
     }
 }
 

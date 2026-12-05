@@ -32,6 +32,12 @@ public class OtoIniFileTests
             var again = OtoIniFile.MarksForFile(folder, "a.wav");
             Assert.Equal("あ2", again[0].Alias);
             Assert.Equal("b.wav=い,1,1,1,1,1", File.ReadAllLines(path)[1].Trim());
+            var before = OtoIniFile.Probe(folder);
+            Assert.True(before.Exists);
+            Assert.Equal(new FileInfo(path).Length, before.Length);
+            File.AppendAllText(path, "c.wav=う,0,0,0,0,0\r\n", new System.Text.UTF8Encoding(false));
+            var after = OtoIniFile.Probe(folder);
+            Assert.True(after.Length > before.Length);
         }
         finally
         {

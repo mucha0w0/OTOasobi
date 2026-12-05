@@ -12,8 +12,25 @@ static class OtoIniFile
     static long CachedTicks;
     static long CachedLength;
     static List<string>? CachedLines;
+    public readonly record struct FileStamp(bool Exists, long Ticks, long Length);
+
     public static bool Exists(string? folder) =>
         !string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder, "oto.ini"));
+
+    // 中身は読まない。更新時刻と長さが同じなら、行は変わっていない。
+    public static FileStamp Probe(string? folder)
+    {
+        if (string.IsNullOrEmpty(folder))
+            return default;
+        var path = Path.Combine(folder, "oto.ini");
+        lock (CacheGate)
+        {
+            if (!File.Exists(path))
+                return default;
+            var info = new FileInfo(path);
+            return new FileStamp(true, info.LastWriteTimeUtc.Ticks, info.Length);
+        }
+    }
 
     public static List<OtoMark> MarksForFile(string? folder, string fileName)
     {

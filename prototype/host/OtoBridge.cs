@@ -21,6 +21,7 @@ sealed class OtoBridge
     List<string> _cvvcOrder = [];
     string? _folder;
     IniRow[]? _sentRows;
+    (bool Exists, long Ticks, long Length, int Notes)? _sentStamp;
     bool _locked;
     string _mode = "mono";
     string _preset = OtoPreset.BuiltInName;
@@ -59,6 +60,7 @@ sealed class OtoBridge
             FlushSession();
         _folder = folder;
         _sentRows = null;
+        _sentStamp = null;
         _files.Clear();
         _loudPath = null;
         _loudness = null;
@@ -391,21 +393,38 @@ sealed class OtoBridge
 
     public readonly record struct RowDelivery(object Payload, int RowGen, int? PatchGen);
 
-    // 行が前回と同じときは null。1 行だけ変わって、すでに全行を送っていればその行だけ。
+    // 更新印が前回と同じときは null。印が変わっても行が同じなら送らない。1 行だけ変わって、すでに全行を送っていればその行だけ。
     public RowDelivery? CaptureRows(string? fileName, int viewGeneration, string? patchFile, int patchIndex, Func<bool, (int RowGen, int? PatchGen)> stamp)
     {
         lock (_gate)
         {
+            var before = RowStamp();
+            if (_sentRows != null && _sentStamp == before)
+                return null;
             var rows = BuildRows();
+            var after = RowStamp();
+            var stable = before == after;
             var at = string.IsNullOrEmpty(patchFile) ? -1 : FindRow(rows, patchFile, patchIndex);
             var asPatch = at >= 0 && _sentRows != null;
             if (SameRows(_sentRows, rows))
+            {
+                if (stable)
+                    _sentStamp = before;
                 return null;
+            }
+
             var (rowGen, patchGen) = stamp(asPatch);
             _sentRows = rows;
+            _sentStamp = stable ? after : null;
             var views = asPatch ? new[] { rows[at].View() } : Views(rows);
             return new RowDelivery(View(fileName, views, asPatch, viewGeneration, rowGen, false), rowGen, patchGen);
         }
+    }
+
+    (bool Exists, long Ticks, long Length, int Notes) RowStamp()
+    {
+        var file = OtoIniFile.Probe(_folder);
+        return (file.Exists, file.Ticks, file.Length, _adjust.Revision);
     }
 
     object View(string? fileName, object[]? rows, bool rowPatch, int generation, int rowGeneration, bool includeViewFields) => new
@@ -521,7 +540,10 @@ sealed class OtoBridge
             return true;
         var note = Match(_adjust.For("ini"), fileName!, index, mark.Alias);
         if (note != null)
+        {
             note.Alias = cleaned;
+            _adjust.Touch();
+        }
         return OtoIniFile.TryPatchLine(_folder, fileName!, index, mark, mark.Alias, cleaned);
     }
 
@@ -891,11 +913,14 @@ sealed class OtoBridge
         _adjust.Mono.Clear();
         _adjust.Renzoku.Clear();
         _adjust.Cvvc.Clear();
-        if (book == null)
-            return;
-        _adjust.Mono.AddRange(book.Mono.Select(entry => entry.Copy()));
-        _adjust.Renzoku.AddRange(book.Renzoku.Select(entry => entry.Copy()));
-        _adjust.Cvvc.AddRange(book.Cvvc.Select(entry => entry.Copy()));
+        if (book != null)
+        {
+            _adjust.Mono.AddRange(book.Mono.Select(entry => entry.Copy()));
+            _adjust.Renzoku.AddRange(book.Renzoku.Select(entry => entry.Copy()));
+            _adjust.Cvvc.AddRange(book.Cvvc.Select(entry => entry.Copy()));
+        }
+
+        _adjust.Touch();
     }
 
     OtoSaveFile Capture(bool libraries)

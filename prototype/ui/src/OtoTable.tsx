@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { memo, useEffect, useRef, useState, type KeyboardEvent } from "react"
 import {
   cellStar,
   cellText,
@@ -18,7 +18,7 @@ import {
 import { sameName } from "./filePick"
 import type { OtoMark, PageCommand } from "./protocol"
 
-export function OtoTable({
+export const OtoTable = memo(function OtoTable({
   rows,
   lockedFile,
   send,
@@ -74,6 +74,16 @@ export function OtoTable({
   }, [editAt])
 
   useEffect(() => {
+    let frame = 0
+    let pending: CellPos | null = null
+    const flush = () => {
+      frame = 0
+      const next = pending
+      pending = null
+      if (!next)
+        return
+      setExtent((current) => current.row === next.row && current.col === next.col ? current : next)
+    }
     const move = (event: PointerEvent) => {
       const kind = dragRef.current
       if (!kind)
@@ -85,19 +95,24 @@ export function OtoTable({
       const col = Number(hit.dataset.col)
       if (!Number.isInteger(row) || !Number.isInteger(col))
         return
-      if (kind === "col")
-        setExtent({ row: rowsRef.current.length - 1, col })
-      else
-        setExtent({ row, col })
+      pending = kind === "col" ? { row: rowsRef.current.length - 1, col } : { row, col }
+      if (frame === 0)
+        frame = requestAnimationFrame(flush)
     }
     const up = () => {
       dragRef.current = null
+      if (frame === 0)
+        return
+      cancelAnimationFrame(frame)
+      flush()
     }
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
     return () => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
+      if (frame !== 0)
+        cancelAnimationFrame(frame)
     }
   }, [])
 
@@ -375,7 +390,7 @@ export function OtoTable({
       </div>
     </div>
   )
-}
+}, (prev, next) => prev.rows === next.rows && prev.lockedFile === next.lockedFile)
 
 function onEditorKey(
   event: KeyboardEvent<HTMLInputElement>,

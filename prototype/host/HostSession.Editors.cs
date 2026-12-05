@@ -854,7 +854,14 @@ sealed partial class HostSession
     void PostOtoView()
     {
         var generation = Interlocked.Increment(ref _otoGen);
-        Post(_oto.Snapshot(CurrentWavName(), false, generation), otoGen: generation);
+        var name = CurrentWavName();
+        _ = Task.Run(() =>
+        {
+            if (_disposed || generation != Volatile.Read(ref _otoGen))
+                return;
+            var payload = _oto.Snapshot(name, false, generation);
+            Post(payload, otoGen: generation);
+        });
     }
 
     void PostOtoRows() => PostOtoRows(null, -1);
