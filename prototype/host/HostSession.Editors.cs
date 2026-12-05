@@ -68,11 +68,15 @@ sealed partial class HostSession
                 _ = WriteOtoAsync();
                 break;
             case "tune":
-                if (FileIsAnalyzing(Text(root, "file")))
+            {
+                var tuneFile = Text(root, "file");
+                if (FileIsAnalyzing(tuneFile))
                     break;
-                if (_oto.TunePoint(Text(root, "file"), (int)Math.Round(Number(root, "index")), (int)Math.Round(Number(root, "point")), Number(root, "time")))
-                    RememberOto(true, syncIni: false);
+                var tuneIndex = (int)Math.Round(Number(root, "index"));
+                if (_oto.TunePoint(tuneFile, tuneIndex, (int)Math.Round(Number(root, "point")), Number(root, "time")))
+                    RememberRow(tuneFile, tuneIndex);
                 break;
+            }
             case "spans":
                 if (FileIsAnalyzing(Text(root, "file")))
                     break;
@@ -83,23 +87,35 @@ sealed partial class HostSession
                 }
                 break;
             case "fields":
-                if (FileIsAnalyzing(Text(root, "file")))
+            {
+                var fieldFile = Text(root, "file");
+                if (FileIsAnalyzing(fieldFile))
                     break;
-                if (_oto.TuneFields(Text(root, "file"), (int)Math.Round(Number(root, "index")), Text(root, "alias"), Number(root, "offset"), Number(root, "overlap"), Number(root, "preutter"), Number(root, "consonant"), Number(root, "blank"), Text(root, "mode")))
-                    RememberOto(true);
+                var fieldIndex = (int)Math.Round(Number(root, "index"));
+                if (_oto.TuneFields(fieldFile, fieldIndex, Text(root, "alias"), Number(root, "offset"), Number(root, "overlap"), Number(root, "preutter"), Number(root, "consonant"), Number(root, "blank"), Text(root, "mode")))
+                    RememberRow(fieldFile, fieldIndex);
                 break;
+            }
             case "aliasName":
-                if (FileIsAnalyzing(Text(root, "file")))
+            {
+                var aliasFile = Text(root, "file");
+                if (FileIsAnalyzing(aliasFile))
                     break;
-                if (_oto.TuneAlias(Text(root, "file"), (int)Math.Round(Number(root, "index")), Text(root, "alias"), Text(root, "name"), Text(root, "mode")))
-                    RememberOto(true);
+                var aliasIndex = (int)Math.Round(Number(root, "index"));
+                if (_oto.TuneAlias(aliasFile, aliasIndex, Text(root, "alias"), Text(root, "name"), Text(root, "mode")))
+                    RememberRow(aliasFile, aliasIndex);
                 break;
+            }
             case "comment":
-                if (FileIsAnalyzing(Text(root, "file")))
+            {
+                var commentFile = Text(root, "file");
+                if (FileIsAnalyzing(commentFile))
                     break;
-                if (_oto.TuneComment(Text(root, "file"), (int)Math.Round(Number(root, "index")), Text(root, "alias"), Text(root, "comment"), Text(root, "mode")))
-                    RememberOto(true);
+                var commentIndex = (int)Math.Round(Number(root, "index"));
+                if (_oto.TuneComment(commentFile, commentIndex, Text(root, "alias"), Text(root, "comment"), Text(root, "mode")))
+                    RememberRow(commentFile, commentIndex);
                 break;
+            }
         }
     }
 
@@ -817,6 +833,16 @@ sealed partial class HostSession
         && !string.IsNullOrEmpty(_analyzingName)
         && string.Equals(name, _analyzingName, StringComparison.OrdinalIgnoreCase);
 
+    void RememberRow(string? file, int index)
+    {
+        _otoSave.Stop();
+        _otoSave.Start();
+        _otoRows.Stop();
+        PostOtoView();
+        if (_otoTable && !string.IsNullOrEmpty(file) && index >= 0)
+            PostOtoRows(file, index);
+    }
+
     void PostOto()
     {
         _otoRows.Stop();
@@ -831,19 +857,27 @@ sealed partial class HostSession
         Post(_oto.Snapshot(CurrentWavName(), false, generation), otoGen: generation);
     }
 
-    void PostOtoRows()
+    void PostOtoRows() => PostOtoRows(null, -1);
+
+    void PostOtoRows(string? patchFile, int patchIndex)
     {
         if (_disposed || !_otoTable)
             return;
-        var rowGeneration = Interlocked.Increment(ref _otoRowGen);
         var viewGeneration = Volatile.Read(ref _otoGen);
         var name = CurrentWavName();
         _ = Task.Run(() =>
         {
-            if (_disposed || rowGeneration != Volatile.Read(ref _otoRowGen))
+            if (_disposed)
                 return;
-            var payload = _oto.Snapshot(name, true, viewGeneration, rowGeneration, includeViewFields: false);
-            Post(payload, otoRowGen: rowGeneration);
+            var posted = _oto.CaptureRows(name, viewGeneration, patchFile, patchIndex, asPatch =>
+            {
+                if (asPatch)
+                    return (Volatile.Read(ref _otoRowGen), Interlocked.Increment(ref _otoPatchGen));
+                return (Interlocked.Increment(ref _otoRowGen), (int?)null);
+            });
+            if (posted == null || _disposed)
+                return;
+            Post(posted.Value.Payload, otoRowGen: posted.Value.RowGen, otoPatchGen: posted.Value.PatchGen);
         });
     }
 

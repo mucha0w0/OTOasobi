@@ -69,6 +69,7 @@ sealed partial class HostSession : IDisposable
     int _previewGen;
     int _otoGen;
     int _otoRowGen;
+    int _otoPatchGen;
     int _otoIniSyncGen;
     int _otoIniSyncBusy;
     bool _otoIniSyncPending;
@@ -140,12 +141,13 @@ sealed partial class HostSession : IDisposable
         _prefixReload.Tick += (_, _) => ReloadPrefixFromDisk();
     }
 
-    sealed class Outbound(object payload, int? previewGen, int? otoGen, int? otoRowGen)
+    sealed class Outbound(object payload, int? previewGen, int? otoGen, int? otoRowGen, int? otoPatchGen)
     {
         public object Payload { get; } = payload;
         public int? PreviewGen { get; } = previewGen;
         public int? OtoGen { get; } = otoGen;
         public int? OtoRowGen { get; } = otoRowGen;
+        public int? OtoPatchGen { get; } = otoPatchGen;
     }
 
     sealed class PreviewJob
@@ -783,14 +785,14 @@ sealed partial class HostSession : IDisposable
         _analysis = null;
     }
 
-    void Post(object payload, int? previewGen = null, int? otoGen = null, int? otoRowGen = null)
+    void Post(object payload, int? previewGen = null, int? otoGen = null, int? otoRowGen = null, int? otoPatchGen = null)
     {
         if (_disposed)
             return;
         var start = false;
         lock (_postGate)
         {
-            _outbound.Enqueue(new Outbound(payload, previewGen, otoGen, otoRowGen));
+            _outbound.Enqueue(new Outbound(payload, previewGen, otoGen, otoRowGen, otoPatchGen));
             if (_draining == 0)
             {
                 _draining = 1;
@@ -843,6 +845,8 @@ sealed partial class HostSession : IDisposable
         if (item.OtoGen is int oto && oto != Volatile.Read(ref _otoGen))
             return true;
         if (item.OtoRowGen is int row && row != Volatile.Read(ref _otoRowGen))
+            return true;
+        if (item.OtoPatchGen is int patch && patch != Volatile.Read(ref _otoPatchGen))
             return true;
         return false;
     }

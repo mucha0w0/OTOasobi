@@ -22,6 +22,17 @@ export function selectedAliasIds(rows: OtoMark[], files: string[]): string[] {
   return rows.filter((row) => files.some((file) => sameName(file, row.file))).map(aliasId)
 }
 
+export function applyRowPatch(rows: OtoMark[], patch: OtoMark | undefined): OtoMark[] {
+  if (!patch)
+    return rows
+  const at = rows.findIndex((row) => sameName(row.file, patch.file) && row.index === patch.index && (row.mode ?? "") === (patch.mode ?? ""))
+  if (at < 0)
+    return rows
+  const next = rows.slice()
+  next[at] = patch
+  return next
+}
+
 export function shownAliasId(rows: OtoMark[], file: string, focus: number, mode: string | undefined, pinned: string, stepping: number | null): string {
   if (stepping != null) {
     const row = rows[stepping]

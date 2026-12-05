@@ -1,5 +1,5 @@
 import type { Dispatch, SetStateAction } from "react"
-import { aliasId, markIndexForAlias, pendingAliasReady } from "./aliasList"
+import { aliasId, applyRowPatch, markIndexForAlias, pendingAliasReady } from "./aliasList"
 import { emptyFilePick, pruneFilePick, sameName, type FilePick } from "./filePick"
 import type { FileListHandle } from "./FileList"
 import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
@@ -463,14 +463,19 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
           ctx.otoRowGenRef.current = event.rowGeneration
         const previous = ctx.otoRef.current
         const base = viewFresh || !previous ? event : previous
-        const rows = rowsFresh ? event.rows ?? [] : previous?.rows ?? event.rows ?? []
+        const incoming = rowsFresh ? event.rows ?? [] : null
+        const rows = incoming == null
+          ? previous?.rows ?? event.rows ?? []
+          : event.rowPatch
+            ? applyRowPatch(previous?.rows ?? [], incoming[0])
+            : incoming
         const iniMarks = viewFresh && event.fromIni
           ? iniMarksForFile(event.marks, ctx.fileNameRef.current)
           : ctx.marksRef.current
         const spans = viewFresh && event.spans !== undefined
           ? event.spans
           : ctx.spansRef.current
-        const next = { ...base, rows, marks: iniMarks, spans, generation: ctx.otoGenRef.current, rowGeneration: ctx.otoRowGenRef.current }
+        const next = { ...base, rows, marks: iniMarks, spans, generation: ctx.otoGenRef.current, rowGeneration: ctx.otoRowGenRef.current, rowPatch: false }
         ctx.snapRef.current = absorbOto(ctx.snapRef.current ?? emptySnapshot(), next)
         ctx.otoRef.current = next
         ctx.marksRef.current = iniMarks
@@ -498,7 +503,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
         ctx.setOto(next)
         for (const band of ctx.bands.current)
           band.redraw()
-        if (ctx.autoSelect.current === "aliasList" && rowsFresh) {
+        if (ctx.autoSelect.current === "aliasList" && rowsFresh && !event.rowPatch) {
           const row = rows[0]
           if (ctx.pickRef.current.selected.length > 0)
             ctx.autoSelect.current = null

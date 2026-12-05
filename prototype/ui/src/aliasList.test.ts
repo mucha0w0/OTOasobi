@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { aliasId, aliasPanelMode, aliasStepIndex, aliasWheelIndex, currentAliasId, findAlias, markIndexForAlias, pendingAliasReady, selectedAliasIds, shownAliasId } from "./aliasList"
+import { aliasId, aliasPanelMode, aliasStepIndex, aliasWheelIndex, applyRowPatch, currentAliasId, findAlias, markIndexForAlias, pendingAliasReady, selectedAliasIds, shownAliasId } from "./aliasList"
 import type { OtoMark } from "./protocol"
 
 function mark(over: Partial<OtoMark> = {}): OtoMark {
@@ -43,6 +43,15 @@ describe("エイリアスリスト", () => {
     expect(aliasWheelIndex(rows, "あ.wav", 0, "renzoku", aliasId(rows[2]!), null)).toBe(2)
     expect(aliasWheelIndex(rows, "あい.wav", 1, "renzoku", "", null)).toBe(1)
     expect(aliasWheelIndex(rows, "あ.wav", 0, "renzoku", aliasId(rows[2]!), 1)).toBe(1)
+  })
+
+  it("届いた 1 行だけを差し替える", () => {
+    const next = mark({ alias: "あ2", offset: 0.2 })
+    const patched = applyRowPatch(rows, next)
+    expect(patched[0]).toEqual(next)
+    expect(patched[1]).toBe(rows[1])
+    expect(applyRowPatch(rows, mark({ file: "ない.wav" }))).toBe(rows)
+    expect(applyRowPatch(rows, undefined)).toBe(rows)
   })
 
   it("クリックしたエイリアスを強調する", () => {

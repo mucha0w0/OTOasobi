@@ -135,6 +135,16 @@ describe("ホストのメッセージ", () => {
       spans: undefined,
       rows: [],
     })
+    expect(parseHostEvent({
+      type: "oto",
+      mode: "mono",
+      scope: "all",
+      rowPatch: true,
+      rows: [{ alias: "あ", file: "a.wav", index: 2, offset: 0.25 }],
+    })).toMatchObject({
+      rowPatch: true,
+      rows: [{ alias: "あ", file: "a.wav", index: 2, offset: 0.25 }],
+    })
     const named = parseHostEvent({
       type: "preview",
       name: "あ.wav",

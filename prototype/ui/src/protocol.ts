@@ -347,6 +347,8 @@ export type OtoState = {
   kinds: OtoKind[]
   /** oto.ini の線。行更新だけのイベントでは省略される。 */
   marks?: OtoMark[]
+  /** 1 行だけ届いたとき true。rows はその行。 */
+  rowPatch?: boolean
   rows: OtoMark[] | null
   /** 音素区間。行更新だけのイベントでは省略される。 */
   spans?: PhoneSpan[]
@@ -725,6 +727,7 @@ function parseOto(value: Record<string, unknown>): OtoState | null {
         })
       : [],
     marks: value.marks == null ? undefined : parseMarks(value.marks),
+    rowPatch: value.rowPatch === true,
     rows: Array.isArray(value.rows) ? parseMarks(value.rows) : null,
     spans: value.spans == null ? undefined : parseSpans(value.spans),
   }

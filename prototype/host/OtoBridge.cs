@@ -20,6 +20,7 @@ sealed class OtoBridge
     List<string> _otoOrder = [];
     List<string> _cvvcOrder = [];
     string? _folder;
+    IniRow[]? _sentRows;
     bool _locked;
     string _mode = "mono";
     string _preset = OtoPreset.BuiltInName;
@@ -57,6 +58,7 @@ sealed class OtoBridge
         if (!string.IsNullOrEmpty(_folder) && !string.Equals(_folder, folder, StringComparison.OrdinalIgnoreCase))
             FlushSession();
         _folder = folder;
+        _sentRows = null;
         _files.Clear();
         _loudPath = null;
         _loudness = null;
@@ -384,8 +386,30 @@ sealed class OtoBridge
     public object Snapshot(string? fileName, bool includeRows, int generation, int rowGeneration = 0, bool includeViewFields = true)
     {
         lock (_gate)
-            return new
+            return View(fileName, includeRows ? Views(BuildRows()) : null, false, generation, rowGeneration, includeViewFields);
+    }
+
+    public readonly record struct RowDelivery(object Payload, int RowGen, int? PatchGen);
+
+    // 行が前回と同じときは null。1 行だけ変わって、すでに全行を送っていればその行だけ。
+    public RowDelivery? CaptureRows(string? fileName, int viewGeneration, string? patchFile, int patchIndex, Func<bool, (int RowGen, int? PatchGen)> stamp)
+    {
+        lock (_gate)
         {
+            var rows = BuildRows();
+            var at = string.IsNullOrEmpty(patchFile) ? -1 : FindRow(rows, patchFile, patchIndex);
+            var asPatch = at >= 0 && _sentRows != null;
+            if (SameRows(_sentRows, rows))
+                return null;
+            var (rowGen, patchGen) = stamp(asPatch);
+            _sentRows = rows;
+            var views = asPatch ? new[] { rows[at].View() } : Views(rows);
+            return new RowDelivery(View(fileName, views, asPatch, viewGeneration, rowGen, false), rowGen, patchGen);
+        }
+    }
+
+    object View(string? fileName, object[]? rows, bool rowPatch, int generation, int rowGeneration, bool includeViewFields) => new
+    {
             type = "oto",
             generation,
             rowGeneration,
@@ -428,9 +452,9 @@ sealed class OtoBridge
             fromIni = includeViewFields,
             spans = includeViewFields ? SpansOf(fileName) : null,
             marks = includeViewFields ? FileMarks(fileName) : null,
-            rows = includeRows ? Rows() : null,
-        };
-    }
+            rowPatch,
+            rows,
+    };
 
     public List<OtoAdjustedEntry> Adjustments(string mode) =>
         _adjust.For(mode).Select(entry => entry.Copy()).ToList();
@@ -541,13 +565,74 @@ sealed class OtoBridge
         return true;
     }
 
-    object[] Rows()
+    readonly record struct IniRow(
+        string File,
+        int Index,
+        string Alias,
+        string Comment,
+        double Offset,
+        double Overlap,
+        double Preutter,
+        double Consonant,
+        double Blank)
+    {
+        public object View() => new
+        {
+            file = File,
+            index = Index,
+            mode = "ini",
+            alias = Alias,
+            autoAlias = Alias,
+            name = "",
+            comment = Comment,
+            tuned = new bool[OtoTune.PointCount],
+            offset = Offset,
+            overlap = Overlap,
+            preutter = Preutter,
+            consonant = Consonant,
+            blank = Blank,
+        };
+    }
+
+    static object[] Views(IniRow[] rows)
+    {
+        var views = new object[rows.Length];
+        for (var i = 0; i < rows.Length; i++)
+            views[i] = rows[i].View();
+        return views;
+    }
+
+    static bool SameRows(IniRow[]? left, IniRow[] right)
+    {
+        if (left == null || left.Length != right.Length)
+            return false;
+        for (var i = 0; i < left.Length; i++)
+        {
+            if (left[i] != right[i])
+                return false;
+        }
+
+        return true;
+    }
+
+    static int FindRow(IniRow[] rows, string file, int index)
+    {
+        for (var i = 0; i < rows.Length; i++)
+        {
+            if (rows[i].Index == index && rows[i].File.Equals(file, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+
+        return -1;
+    }
+
+    IniRow[] BuildRows()
     {
         if (string.IsNullOrEmpty(_folder) || !HasIni)
             return [];
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var notes = _adjust.For("ini");
-        var views = new List<object>();
+        var rows = new List<IniRow>();
         foreach (var line in OtoIniFile.ReadLines(_folder))
         {
             if (!OtoIniFile.TryParseLine(line, out var wav, out var alias, out var mark))
@@ -555,25 +640,10 @@ sealed class OtoBridge
             var index = counts.GetValueOrDefault(wav);
             counts[wav] = index + 1;
             var note = Match(notes, wav, index, alias);
-            views.Add(new
-            {
-                file = wav,
-                index,
-                mode = "ini",
-                alias,
-                autoAlias = alias,
-                name = "",
-                comment = note?.Comment ?? "",
-                tuned = new bool[OtoTune.PointCount],
-                offset = mark.Offset,
-                overlap = mark.Overlap,
-                preutter = mark.Preutter,
-                consonant = mark.Consonant,
-                blank = mark.Blank,
-            });
+            rows.Add(new IniRow(wav, index, alias, note?.Comment ?? "", mark.Offset, mark.Overlap, mark.Preutter, mark.Consonant, mark.Blank));
         }
 
-        return views.ToArray();
+        return rows.ToArray();
     }
 
     string Which(string? mode) => mode is "mono" or "renzoku" or "cvvc" ? mode : _mode;

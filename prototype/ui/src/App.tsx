@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { aliasId, aliasPanelMode, aliasStepIndex, aliasWheelIndex, findAlias, markIndexForAlias, selectedAliasIds, shownAliasId } from "./aliasList"
+import { aliasId, aliasPanelMode, aliasStepIndex, aliasWheelIndex, findAlias, markIndexForAlias, shownAliasId } from "./aliasList"
 import type { VoiceTree } from "./Explorer"
 import type { FileListHandle } from "./FileList"
 import { applyFileClick, emptyFilePick, sameName, type FilePick } from "./filePick"
@@ -1204,7 +1204,6 @@ export function App() {
   const recLine = recIndex == null ? null : recList?.lines[recIndex] ?? null
   const selectedNames = names.filter((name) => pick.selected.some((item) => sameName(item, name)))
   const aliasRows = oto?.rows ?? []
-  const aliasSelected = selectedAliasIds(aliasRows, pick.selected)
   const aliasCurrent = shownAliasId(aliasRows, pick.active, focusIndex, oto?.mode, pinnedAlias, aliasStepTarget.current)
   const takeName = useRef("")
   useEffect(() => {
@@ -1253,7 +1252,6 @@ export function App() {
       selectAllFiles={selectAllFiles}
       aliasListRef={aliasListRef}
       aliasRows={aliasRows}
-      aliasSelected={aliasSelected}
       aliasCurrent={aliasCurrent}
       clickAlias={clickAlias}
       modelRef={modelRef}

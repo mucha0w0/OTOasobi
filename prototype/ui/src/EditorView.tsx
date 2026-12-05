@@ -73,7 +73,6 @@ export type EditorProps = {
   selectAllFiles: () => void
   aliasListRef: { current: FileListHandle | null }
   aliasRows: OtoMark[]
-  aliasSelected: string[]
   aliasCurrent: string
   clickAlias: (id: string, shift: boolean, ctrl: boolean) => void
   modelRef: { current: GraphModel }
@@ -253,7 +252,6 @@ export function EditorView(props: EditorProps) {
     selectAllFiles,
     aliasListRef,
     aliasRows,
-    aliasSelected,
     aliasCurrent,
     clickAlias,
     modelRef,
@@ -490,7 +488,7 @@ export function EditorView(props: EditorProps) {
                     ref={aliasListRef}
                     folder={folder}
                     rows={aliasRows}
-                    selected={aliasSelected}
+                    selected={pick.selected}
                     current={aliasCurrent}
                     onSelect={clickAlias}
                     onSelectAll={selectAllFiles}

@@ -4,8 +4,14 @@ using System.Text;
 namespace Otoasobi;
 
 // フォルダの oto.ini を読み、1 ファイル分の OtoMark にする。書き戻しは 1 行ずつ。
+// 更新時刻と長さが同じあいだは、読み直さない。
 static class OtoIniFile
 {
+    static readonly object CacheGate = new();
+    static string? CachedPath;
+    static long CachedTicks;
+    static long CachedLength;
+    static List<string>? CachedLines;
     public static bool Exists(string? folder) =>
         !string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder, "oto.ini"));
 
@@ -68,24 +74,64 @@ static class OtoIniFile
     public static List<string> ReadLines(string folder)
     {
         var path = Path.Combine(folder, "oto.ini");
-        if (!File.Exists(path))
-            return [];
+        lock (CacheGate)
+        {
+            if (!File.Exists(path))
+            {
+                if (CachedPath == path)
+                    ClearCache();
+                return [];
+            }
+
+            var info = new FileInfo(path);
+            if (CachedLines != null && CachedPath == path && CachedTicks == info.LastWriteTimeUtc.Ticks && CachedLength == info.Length)
+                return [.. CachedLines];
+            var lines = LoadLines(path);
+            info.Refresh();
+            CachedPath = path;
+            CachedTicks = info.LastWriteTimeUtc.Ticks;
+            CachedLength = info.Length;
+            CachedLines = lines;
+            return [.. lines];
+        }
+    }
+
+    static List<string> LoadLines(string path)
+    {
         var bytes = File.ReadAllBytes(path);
         var text = VoicebankText.Decode(bytes);
         return text.Split('\n').Select(raw => raw.TrimEnd('\r').Trim()).Where(line => line.Length > 0).ToList();
     }
 
+    static void ClearCache()
+    {
+        CachedPath = null;
+        CachedLines = null;
+        CachedTicks = 0;
+        CachedLength = 0;
+    }
+
     static void WriteLines(string path, IReadOnlyList<string> lines)
     {
-        var bytes = File.Exists(path) ? File.ReadAllBytes(path) : [];
-        var text = lines.Count == 0 ? "" : string.Join("\r\n", lines) + "\r\n";
-        var utf8 = bytes.Length == 0 || VoicebankText.Classify(bytes) == VoicebankText.Utf8Name;
-        if (utf8)
-            File.WriteAllText(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        else
+        lock (CacheGate)
         {
-            Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-            File.WriteAllText(path, text, Encoding.GetEncoding(932));
+            var bytes = File.Exists(path) ? File.ReadAllBytes(path) : [];
+            var text = lines.Count == 0 ? "" : string.Join("\r\n", lines) + "\r\n";
+            var utf8 = bytes.Length == 0 || VoicebankText.Classify(bytes) == VoicebankText.Utf8Name;
+            if (utf8)
+                File.WriteAllText(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+            else
+            {
+                Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+                File.WriteAllText(path, text, Encoding.GetEncoding(932));
+            }
+
+            var info = new FileInfo(path);
+            info.Refresh();
+            CachedPath = path;
+            CachedTicks = info.LastWriteTimeUtc.Ticks;
+            CachedLength = info.Length;
+            CachedLines = lines.ToList();
         }
     }
 
