@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { sameName } from "./filePick"
 import { IconPlay, IconStop } from "./IconButton"
 import { ToneRow } from "./notice"
@@ -10,6 +10,8 @@ const bands = [63, 125, 250, 500, 1000, 2000, 4000, 8000]
 
 export function EffectsPanel({
   effects,
+  folder,
+  voice,
   files,
   audition,
   wave,
@@ -18,6 +20,8 @@ export function EffectsPanel({
   send,
 }: {
   effects: EffectsEvent | null
+  folder: string
+  voice: string
   files: string[]
   audition: EffectAudition
   wave: NoiseWaveEvent | null
@@ -25,13 +29,24 @@ export function EffectsPanel({
   busy: boolean
   send: (command: PageCommand) => void
 }) {
+  const folderKey = `${folder}\0${voice}`
   const [form, setForm] = useState(effects)
   const [confirm, setConfirm] = useState(false)
   const [clearAnalysis, setClearAnalysis] = useState(true)
   const [blocked, setBlocked] = useState("")
   const [draft, setDraft] = useState<{ start: number; end: number } | null>(null)
-  const [file, setFile] = useState("")
+  const [picks, setPicks] = useState<Record<string, string>>({})
   const [asked, setAsked] = useState<"before" | "after" | "">("")
+  const [playKey, setPlayKey] = useState("")
+  const [seenKey, setSeenKey] = useState(folderKey)
+  const sendRef = useRef(send)
+  sendRef.current = send
+  if (seenKey !== folderKey) {
+    setSeenKey(folderKey)
+    setAsked("")
+  }
+  const stored = picks[folderKey] ?? ""
+  const file = files.find((name) => sameName(name, stored)) ?? ""
   useEffect(() => {
     setForm(effects)
     if (!effects?.noiseMessage)
@@ -41,16 +56,15 @@ export function EffectsPanel({
     setAsked("")
   }, [audition])
   useEffect(() => {
-    if (file && !files.some((name) => sameName(name, file))) {
-      setFile("")
-      setAsked("")
-      send({ type: "effects", op: "auditionStop" })
-    }
-  }, [files, file, send])
-  const playing = audition.playing && sameName(audition.file, file) ? audition.which : ""
+    if (!stored || files.some((name) => sameName(name, stored)))
+      return
+    setAsked("")
+    sendRef.current({ type: "effects", op: "auditionStop" })
+  }, [files, stored])
+  const playing = playKey === folderKey && audition.playing && sameName(audition.file, file) ? audition.which : ""
   const shown = asked || playing
   function choose(next: string) {
-    setFile(next)
+    setPicks((prev) => prev[folderKey] === next ? prev : { ...prev, [folderKey]: next })
     setAsked("")
     if (audition.playing || asked)
       send({ type: "effects", op: "auditionStop" })
@@ -64,6 +78,7 @@ export function EffectsPanel({
       return
     }
     setAsked(which)
+    setPlayKey(folderKey)
     send({ type: "effects", op: "audition", which, file })
   }
   if (!form)

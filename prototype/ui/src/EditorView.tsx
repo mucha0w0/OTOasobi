@@ -645,7 +645,7 @@ export function EditorView(props: EditorProps) {
                   />
                 )
               if (id === "source")
-                return <EffectsPanel effects={effects} files={names} audition={effectAudition} wave={noiseWave} appearance={appearance} busy={Boolean(oto?.busy)} send={(command) => sendRef.current(command)} />
+                return <EffectsPanel effects={effects} folder={folder} voice={voice} files={names} audition={effectAudition} wave={noiseWave} appearance={appearance} busy={Boolean(oto?.busy)} send={(command) => sendRef.current(command)} />
               if (id === "bank")
                 return <BankPanel bank={bank} send={(command) => sendRef.current(command)} />
               if (id === "map")
