@@ -48,6 +48,8 @@ sealed partial class HostSession : IDisposable
     readonly Queue<Outbound> _outbound = new();
     int _draining;
     int _analyzeGen;
+    readonly object _otoWorkGate = new();
+    int _otoWork;
     string _analyzingName = "";
     int _cacheGen;
     int _prepareGen;

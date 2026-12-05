@@ -111,7 +111,7 @@ sealed partial class HostSession
 
     async Task AnalyzeAsync(int gen, bool force)
     {
-        _oto.SetBusy(true);
+        var work = HoldOtoWork();
         PostOto();
         PostStatus("解析しています");
         var noted = new string[] { "" };
@@ -141,13 +141,13 @@ sealed partial class HostSession
         finally
         {
             if (gen == _analyzeGen && !_disposed)
-                FinishAnalyzing();
+                FinishAnalyzing(work);
         }
     }
 
     async Task AnalyzeFilesAsync(int gen, IReadOnlyList<string> names)
     {
-        _oto.SetBusy(true);
+        var work = HoldOtoWork();
         PostOto();
         PostStatus(names.Count == 1 ? $"{names[0]} を解析しています" : "解析しています");
         var noted = new string[] { "" };
@@ -182,7 +182,7 @@ sealed partial class HostSession
         finally
         {
             if (gen == _analyzeGen && !_disposed)
-                FinishAnalyzing();
+                FinishAnalyzing(work);
         }
     }
 
@@ -225,9 +225,39 @@ sealed partial class HostSession
             return;
     }
 
-    void FinishAnalyzing()
+    int HoldOtoWork()
     {
-        _oto.SetBusy(false);
+        lock (_otoWorkGate)
+        {
+            _oto.SetBusy(true);
+            return ++_otoWork;
+        }
+    }
+
+    bool ReleaseOtoWork(int token)
+    {
+        lock (_otoWorkGate)
+        {
+            if (_disposed || token != _otoWork)
+                return false;
+            _oto.SetBusy(false);
+            return true;
+        }
+    }
+
+    void AbandonOtoWork()
+    {
+        lock (_otoWorkGate)
+        {
+            _otoWork++;
+            _oto.SetBusy(false);
+        }
+    }
+
+    void FinishAnalyzing(int work)
+    {
+        if (!ReleaseOtoWork(work))
+            return;
         _analyzingName = "";
         Post(new { type = "analyzing", name = "" });
         PostStatus("");
@@ -284,7 +314,7 @@ sealed partial class HostSession
 
     async Task SpansFromOtoAsync(int gen, IReadOnlyList<string>? names)
     {
-        _oto.SetBusy(true);
+        var work = HoldOtoWork();
         PostOto();
         PostStatus(names == null ? "区間を作っています" : names.Count == 1 ? $"{names[0]} の区間を作っています" : "区間を作っています");
         try
@@ -318,9 +348,8 @@ sealed partial class HostSession
         }
         finally
         {
-            if (gen == _analyzeGen && !_disposed)
+            if (gen == _analyzeGen && ReleaseOtoWork(work))
             {
-                _oto.SetBusy(false);
                 PostStatus("");
                 PostOto();
             }

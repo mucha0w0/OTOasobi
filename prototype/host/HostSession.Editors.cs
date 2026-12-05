@@ -235,7 +235,7 @@ sealed partial class HostSession
         _otoIniSync.Stop();
         _otoIniSyncPending = false;
         Interlocked.Increment(ref _otoIniSyncGen);
-        _oto.SetBusy(true);
+        var work = HoldOtoWork();
         PostOto();
         try
         {
@@ -256,11 +256,8 @@ sealed partial class HostSession
         }
         finally
         {
-            if (!_disposed)
-            {
-                _oto.SetBusy(false);
+            if (ReleaseOtoWork(work))
                 PostOto();
-            }
         }
     }
 
@@ -317,7 +314,7 @@ sealed partial class HostSession
             only = list.ToArray();
         }
 
-        _oto.SetBusy(true);
+        var work = HoldOtoWork();
         PostOto();
         PostStatus(".frqを計算しています");
         try
@@ -356,9 +353,8 @@ sealed partial class HostSession
         }
         finally
         {
-            if (!_disposed)
+            if (ReleaseOtoWork(work))
             {
-                _oto.SetBusy(false);
                 PostStatus("");
                 PostOto();
                 PostFrqCount();
@@ -839,9 +835,21 @@ sealed partial class HostSession
             return;
         }
 
-        if (_applying || _preparing || _oto.IsBusy)
+        if (_applying)
         {
-            Post(new { type = "failed", message = _preparing ? "準備が終わるまで待ってください。" : "解析が終わるまで待ってください。" });
+            Post(new { type = "failed", message = "エフェクトを適用しています。" });
+            return;
+        }
+
+        if (_preparing)
+        {
+            Post(new { type = "failed", message = "準備が終わるまで待ってください。" });
+            return;
+        }
+
+        if (_oto.IsBusy)
+        {
+            Post(new { type = "failed", message = "解析が終わるまで待ってください。" });
             return;
         }
 
@@ -861,41 +869,40 @@ sealed partial class HostSession
                         PostStatus(name + "　" + index + " / " + count);
                 });
             }));
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
-        {
-            _applying = false;
             _waves.Bump();
             _waveLoad = null;
-            if (_folder == folder)
+            if (_disposed || _folder != folder)
+                return;
+            if (clearAnalysis)
+            {
+                try
+                {
+                    FolderState.ClearCache(folder);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                }
+
+                _oto.ClearSpans();
+                PostOto();
+            }
+
+            PostStatus("");
+        }
+        catch (Exception ex)
+        {
+            _waves.Bump();
+            _waveLoad = null;
+            if (!_disposed && _folder == folder)
             {
                 PostStatus("");
                 Post(new { type = "failed", message = "適用できませんでした。" + ex.Message });
             }
-
-            return;
         }
-
-        _applying = false;
-        _waves.Bump();
-        _waveLoad = null;
-        if (_disposed || _folder != folder)
-            return;
-        if (clearAnalysis)
+        finally
         {
-            try
-            {
-                FolderState.ClearCache(folder);
-            }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-            }
-
-            _oto.ClearSpans();
-            PostOto();
+            _applying = false;
         }
-
-        PostStatus("");
     }
 
     void WatchPanels(bool frq, bool oto)

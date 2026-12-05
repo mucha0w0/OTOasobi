@@ -75,6 +75,7 @@ sealed partial class HostSession
         }
 
         _analyzeGen++;
+        AbandonOtoWork();
         _analyzingName = "";
         Post(new { type = "analyzing", name = "" });
         _cacheGen++;
@@ -469,6 +470,7 @@ sealed partial class HostSession
         }
 
         _analyzeGen++;
+        AbandonOtoWork();
         _analyzingName = "";
         Post(new { type = "analyzing", name = "" });
         _cacheGen++;
