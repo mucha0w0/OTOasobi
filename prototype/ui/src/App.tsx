@@ -27,7 +27,7 @@ import { connectHost } from "./host"
 import { contains, createDefault, hidePane, idsOf, showPane, type LayoutNode, type PaneBox } from "./layout"
 import { panelWatch, sameWatch } from "./panelWatch"
 import { createLiveBus, type LiveBus } from "./live"
-import { previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
+import { previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectAudition, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
 import type { NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
 import type { GuideFileState } from "./SidePanels"
@@ -180,6 +180,7 @@ export function App() {
   const [bank, setBank] = useState<BankEvent | null>(null)
   const [prefixMap, setPrefixMap] = useState<PrefixEvent | null>(null)
   const [effects, setEffects] = useState<EffectsEvent | null>(null)
+  const [effectAudition, setEffectAudition] = useState<EffectAudition>({ which: "", file: "", playing: false })
   const [noiseWave, setNoiseWave] = useState<NoiseWaveEvent | null>(null)
   const [guideFile, setGuideFile] = useState<GuideFileState>({ manual: true, path: "", label: "", recent: [] })
   const [takeWave, setTakeWave] = useState<{ name: string; lo: number[]; hi: number[]; duration: number } | null>(null)
@@ -1179,6 +1180,7 @@ export function App() {
     setRecIndex,
     setBank,
     setEffects,
+    setEffectAudition,
     recTouched,
     setNote,
     setSemitones,
@@ -1323,6 +1325,7 @@ export function App() {
       takeWave={takeWave}
       takePlay={takePlay}
       effects={effects}
+      effectAudition={effectAudition}
       noiseWave={noiseWave}
       bank={bank}
       prefixMap={prefixMap}

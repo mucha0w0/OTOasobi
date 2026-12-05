@@ -17,7 +17,7 @@ import { OtoTable } from "./OtoTable"
 import { AnalyzePanel, OtoIni, OtoSettings } from "./OtoPanels"
 import { PluginFrame, type PluginContext } from "./PluginFrame"
 import { type PresetLists } from "./previewKeep"
-import type { BankEvent, EffectsEvent, FrqViewEvent, LayoutTemplateItem, NoiseWaveEvent, OtoMark, OtoState, PageCommand, PluginItem, PluginReply, PrefixEvent, RecListEvent, RecLineInfo } from "./protocol"
+import type { BankEvent, EffectAudition, EffectsEvent, FrqViewEvent, LayoutTemplateItem, NoiseWaveEvent, OtoMark, OtoState, PageCommand, PluginItem, PluginReply, PrefixEvent, RecListEvent, RecLineInfo } from "./protocol"
 import { RecListPanel, RecScriptPanel } from "./RecPanels"
 import { LogBar, ToneRow, type NoticeTone } from "./notice"
 import type { PointerBus } from "./ruler"
@@ -144,6 +144,7 @@ export type EditorProps = {
   takeWave: { name: string; lo: number[]; hi: number[]; duration: number } | null
   takePlay: { playing: boolean; position: number; duration: number }
   effects: EffectsEvent | null
+  effectAudition: EffectAudition
   noiseWave: NoiseWaveEvent | null
   bank: BankEvent | null
   prefixMap: PrefixEvent | null
@@ -323,6 +324,7 @@ export function EditorView(props: EditorProps) {
     takeWave,
     takePlay,
     effects,
+    effectAudition,
     noiseWave,
     bank,
     prefixMap,
@@ -643,7 +645,7 @@ export function EditorView(props: EditorProps) {
                   />
                 )
               if (id === "source")
-                return <EffectsPanel effects={effects} wave={noiseWave} appearance={appearance} busy={Boolean(oto?.busy)} send={(command) => sendRef.current(command)} />
+                return <EffectsPanel effects={effects} files={names} audition={effectAudition} wave={noiseWave} appearance={appearance} busy={Boolean(oto?.busy)} send={(command) => sendRef.current(command)} />
               if (id === "bank")
                 return <BankPanel bank={bank} send={(command) => sendRef.current(command)} />
               if (id === "map")

@@ -9,7 +9,7 @@ import { firstRecRow, type ListPane } from "./listSelect"
 import type { LiveBus } from "./live"
 import { noticeTone, type NoticeTone } from "./notice"
 import { mergePreview, rememberPicture, type KeptPicture } from "./previewKeep"
-import { iniMarksForFile, type BankEvent, type DeviceInfo, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
+import { iniMarksForFile, type BankEvent, type DeviceInfo, type EffectAudition, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
 import type { GuideFileState } from "./SidePanels"
 import type { PhoneSpan } from "./spans"
 import type { ThemeChoice } from "./theme"
@@ -124,6 +124,7 @@ export type HostApply = {
   setRecIndex: Dispatch<SetStateAction<number | null>>
   setBank: Dispatch<SetStateAction<BankEvent | null>>
   setEffects: Dispatch<SetStateAction<EffectsEvent | null>>
+  setEffectAudition: Dispatch<SetStateAction<EffectAudition>>
   recTouched: { current: boolean }
   setNote: Dispatch<SetStateAction<string>>
   setSemitones: Dispatch<SetStateAction<number>>
@@ -579,6 +580,9 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       case "effects":
         ctx.snapRef.current = absorbEffects(ctx.snapRef.current ?? emptySnapshot(), event)
         ctx.setEffects(event)
+        break
+      case "effectAudition":
+        ctx.setEffectAudition({ which: event.which, file: event.file, playing: event.playing })
         break
       case "recSettings":
         if (ctx.recTouched.current)

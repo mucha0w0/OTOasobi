@@ -65,6 +65,7 @@ sealed partial class HostSession
         if (_recordSession || _recording || _counting)
             StopRecord();
         _player.Stop();
+        StopAudition();
         try
         {
             _analysis?.Cancel();
@@ -458,6 +459,7 @@ sealed partial class HostSession
         if (_recordSession || _recording || _counting)
             StopRecord();
         _player.Stop();
+        StopAudition();
         try
         {
             _analysis?.Cancel();

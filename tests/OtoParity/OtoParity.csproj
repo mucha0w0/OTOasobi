@@ -45,6 +45,7 @@
     <Compile Include="..\..\prototype\host\logic\RecGuideLap.cs" Link="Logic\RecGuideLap.cs" />
     <Compile Include="..\..\prototype\host\logic\FolderState.cs" Link="Logic\FolderState.cs" />
     <Compile Include="..\..\prototype\host\logic\WavAudio.cs" Link="Logic\WavAudio.cs" />
+    <Compile Include="..\..\prototype\host\logic\EffectSource.cs" Link="Logic\EffectSource.cs" />
     <Compile Include="..\..\prototype\host\logic\RecMonitor.cs" Link="Logic\RecMonitor.cs" />
     <Compile Include="..\..\prototype\host\logic\ProjectFolder.cs" Link="Logic\ProjectFolder.cs" />
     <Compile Include="..\..\prototype\host\logic\VoiceFolder.cs" Link="Logic\VoiceFolder.cs" />

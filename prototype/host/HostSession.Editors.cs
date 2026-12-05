@@ -731,7 +731,98 @@ sealed partial class HostSession
             case "apply":
                 _ = ApplyEffectsAsync(!root.TryGetProperty("clear", out var clear) || clear.ValueKind != JsonValueKind.False);
                 break;
+            case "audition":
+                _ = AuditionAsync(Text(root, "which"), Text(root, "file"));
+                break;
+            case "auditionStop":
+                StopAudition();
+                break;
         }
+    }
+
+    void StopAudition()
+    {
+        Interlocked.Increment(ref _auditionGen);
+        _auditionWhich = "";
+        _auditionFile = "";
+        _audition.Stop();
+        PostAudition("", "", false);
+    }
+
+    void PostAudition(string which, string file, bool playing) =>
+        Post(new { type = "effectAudition", which, file, playing });
+
+    async Task AuditionAsync(string? which, string? file)
+    {
+        var gen = Interlocked.Increment(ref _auditionGen);
+        _audition.Stop();
+        var after = which == "after";
+        if (which is not ("before" or "after"))
+        {
+            PostAudition("", "", false);
+            return;
+        }
+
+        if (string.IsNullOrEmpty(_folder))
+        {
+            Post(new { type = "failed", message = "フォルダを開いてください。" });
+            PostAudition("", "", false);
+            return;
+        }
+
+        if (_applying || _preparing)
+        {
+            Post(new { type = "failed", message = _preparing ? "準備が終わるまで待ってください。" : "エフェクトを適用しています。" });
+            PostAudition("", "", false);
+            return;
+        }
+
+        if (after && _effects.NeedsNoiseRange)
+        {
+            Post(new { type = "failed", message = "ノイズサプレッサーがオンです。原音から無音の範囲を選んでから、適用してください。" });
+            PostAudition("", "", false);
+            return;
+        }
+
+        var name = Path.GetFileName(file ?? "");
+        var path = EffectSource.PathOf(_folder, name);
+        if (path == null)
+        {
+            Post(new { type = "failed", message = "このファイルは存在しません。" });
+            PostAudition("", "", false);
+            return;
+        }
+
+        try
+        {
+            var bytes = await Task.Run(() => AuditionBytes(path, after));
+            if (_disposed || gen != Volatile.Read(ref _auditionGen))
+                return;
+            _audition.Volume = 1;
+            _audition.SetOutput(_outputId);
+            var played = await _audition.PlayAsync(bytes, loop: false);
+            if (_disposed || gen != Volatile.Read(ref _auditionGen))
+                return;
+            _auditionWhich = which;
+            _auditionFile = name;
+            PostAudition(which, name, played);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            if (_disposed || gen != Volatile.Read(ref _auditionGen))
+                return;
+            Post(new { type = "failed", message = ex.Message });
+            PostAudition("", "", false);
+        }
+    }
+
+    byte[] AuditionBytes(string path, bool after)
+    {
+        if (!after)
+            return File.ReadAllBytes(path);
+        var audio = WavAudio.Read(path);
+        _effects.Chain.Render(audio.Samples, audio.Channels, audio.SampleRate);
+        return PreviewWav.Encode(audio.Samples, audio.Channels, audio.SampleRate);
     }
 
     async Task ApplyEffectsAsync(bool clearAnalysis)
@@ -755,6 +846,7 @@ sealed partial class HostSession
         }
 
         var folder = _folder;
+        StopAudition();
         _waves.Bump();
         _waveLoad = null;
         _applying = true;

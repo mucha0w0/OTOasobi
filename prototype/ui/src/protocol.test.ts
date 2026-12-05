@@ -239,6 +239,18 @@ describe("ホストのメッセージ", () => {
       noiseNote: "ノイズサプレッサーは、選んだ 0.50秒の無音で抑えます。",
       noiseMessage: "もう少し長く選んでください。",
     })).toMatchObject({ type: "effects", preset: "標準", noiseNote: "ノイズサプレッサーは、選んだ 0.50秒の無音で抑えます。", noiseMessage: "もう少し長く選んでください。" })
+    expect(parseHostEvent({ type: "effectAudition", which: "after", file: "あ.wav", playing: true })).toEqual({
+      type: "effectAudition",
+      which: "after",
+      file: "あ.wav",
+      playing: true,
+    })
+    expect(parseHostEvent({ type: "effectAudition", which: "other", playing: false })).toEqual({
+      type: "effectAudition",
+      which: "",
+      file: "",
+      playing: false,
+    })
     expect(parseHostEvent({
       type: "noiseWave",
       file: "あ.wav",

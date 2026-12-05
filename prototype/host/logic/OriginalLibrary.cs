@@ -4,7 +4,7 @@ namespace Otoasobi;
 // フォルダ読込み時は、直下と original の WAV を 44100Hz・16bit・モノラルへ揃える。
 static class OriginalLibrary
 {
-    public const string FolderName = "original";
+    public const string FolderName = EffectSource.FolderName;
 
     public static void Ensure(string folder)
     {

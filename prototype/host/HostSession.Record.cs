@@ -21,9 +21,11 @@ sealed partial class HostSession
         _inputId = string.IsNullOrWhiteSpace(inputId) ? null : inputId;
         _outputId = string.IsNullOrWhiteSpace(outputId) ? null : outputId;
         _player.SetOutput(_outputId);
+        _audition.SetOutput(_outputId);
         try
         {
             await _player.ApplyOutputAsync();
+            await _audition.ApplyOutputAsync();
         }
         catch (Exception)
         {

@@ -20,6 +20,7 @@ sealed partial class HostSession : IDisposable
     readonly RecCapture _capture = new();
     readonly PreviewPlayer _player;
     readonly PreviewPlayer _take;
+    readonly PreviewPlayer _audition;
     readonly DispatcherQueueTimer _timer;
     PreviewProcess? _python;
     AnalysisClient? _analysis;
@@ -98,6 +99,9 @@ sealed partial class HostSession : IDisposable
     DateTime _recordStarted;
     bool _takePlaying;
     double _takeDuration;
+    int _auditionGen;
+    string _auditionWhich = "";
+    string _auditionFile = "";
 
     public HostSession(MainWindow window, WebView2 view, Action<string> showMissing)
     {
@@ -114,6 +118,14 @@ sealed partial class HostSession : IDisposable
         {
             _takePlaying = false;
             Post(new { type = "take", playing = false, position = 0, duration = _takeDuration });
+        };
+        _audition = new PreviewPlayer(_queue);
+        _audition.Failed += (_, message) => Post(new { type = "failed", message });
+        _audition.Ended += (_, _) =>
+        {
+            if (_disposed)
+                return;
+            PostAudition(_auditionWhich, _auditionFile, false);
         };
         _timer = _queue.CreateTimer();
         _timer.Interval = TimeSpan.FromMilliseconds(100);
@@ -228,6 +240,7 @@ sealed partial class HostSession : IDisposable
         _capture.Dispose();
         _player.Dispose();
         _take.Dispose();
+        _audition.Dispose();
         _otoSave.Stop();
         _otoIniSync.Stop();
         _otoRows.Stop();

@@ -36,6 +36,8 @@ export type PageCommand =
   | { type: "effects"; op: "preset"; name: string }
   | { type: "effects"; op: "noise"; file: string; start?: number; end?: number }
   | { type: "effects"; op: "apply"; clear: boolean }
+  | { type: "effects"; op: "audition"; which: "before" | "after"; file: string }
+  | { type: "effects"; op: "auditionStop" }
   | { type: "watchMic"; on: boolean }
   | { type: "watchPanels"; frq: boolean; oto: boolean }
   | { type: "close" }
@@ -144,6 +146,7 @@ export type HostEvent =
   | { type: "guideFile"; manual: boolean; path: string; label: string; recent: { path: string; label: string }[] }
   | { type: "take"; playing: boolean; position: number; duration: number }
   | { type: "takeWave"; name: string; lo: number[]; hi: number[]; duration: number }
+  | { type: "effectAudition"; which: "before" | "after" | ""; file: string; playing: boolean }
   | NoiseWaveEvent
   | { type: "recent"; folders: { path: string; name: string }[] }
   | { type: "projectPlace"; which: "record" | "existing"; path: string; name: string }
@@ -257,6 +260,12 @@ export type NoiseWaveEvent = {
   duration: number
   viewStart: number
   viewLength: number
+}
+
+export type EffectAudition = {
+  which: "before" | "after" | ""
+  file: string
+  playing: boolean
 }
 
 export type EffectsEvent = {
@@ -578,6 +587,13 @@ export function parseHostEvent(value: unknown): HostEvent | null {
       }
     case "take":
       return { type: "take", playing: value.playing === true, position: numberOr(value.position, 0), duration: numberOr(value.duration, 0) }
+    case "effectAudition":
+      return {
+        type: "effectAudition",
+        which: value.which === "before" || value.which === "after" ? value.which : "",
+        file: typeof value.file === "string" ? value.file : "",
+        playing: value.playing === true,
+      }
     case "takeWave":
       return {
         type: "takeWave",

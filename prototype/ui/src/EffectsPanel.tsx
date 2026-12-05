@@ -1,20 +1,25 @@
 import { useEffect, useState, type ReactNode } from "react"
 import { sameName } from "./filePick"
+import { IconPlay, IconStop } from "./IconButton"
 import { ToneRow } from "./notice"
 import { formatNoiseSeconds } from "./noiseWave"
 import { NoiseWaveform } from "./NoiseWaveform"
-import type { EffectsEvent, NoiseWaveEvent, PageCommand } from "./protocol"
+import type { EffectAudition, EffectsEvent, NoiseWaveEvent, PageCommand } from "./protocol"
 
 const bands = [63, 125, 250, 500, 1000, 2000, 4000, 8000]
 
 export function EffectsPanel({
   effects,
+  files,
+  audition,
   wave,
   appearance,
   busy,
   send,
 }: {
   effects: EffectsEvent | null
+  files: string[]
+  audition: EffectAudition
   wave: NoiseWaveEvent | null
   appearance: string
   busy: boolean
@@ -25,11 +30,42 @@ export function EffectsPanel({
   const [clearAnalysis, setClearAnalysis] = useState(true)
   const [blocked, setBlocked] = useState("")
   const [draft, setDraft] = useState<{ start: number; end: number } | null>(null)
+  const [file, setFile] = useState("")
+  const [asked, setAsked] = useState<"before" | "after" | "">("")
   useEffect(() => {
     setForm(effects)
     if (!effects?.noiseMessage)
       setDraft(null)
   }, [effects])
+  useEffect(() => {
+    setAsked("")
+  }, [audition])
+  useEffect(() => {
+    if (file && !files.some((name) => sameName(name, file))) {
+      setFile("")
+      setAsked("")
+      send({ type: "effects", op: "auditionStop" })
+    }
+  }, [files, file, send])
+  const playing = audition.playing && sameName(audition.file, file) ? audition.which : ""
+  const shown = asked || playing
+  function choose(next: string) {
+    setFile(next)
+    setAsked("")
+    if (audition.playing || asked)
+      send({ type: "effects", op: "auditionStop" })
+  }
+  function toggle(which: "before" | "after") {
+    if (!file)
+      return
+    if (shown === which) {
+      setAsked("")
+      send({ type: "effects", op: "auditionStop" })
+      return
+    }
+    setAsked(which)
+    send({ type: "effects", op: "audition", which, file })
+  }
   if (!form)
     return <p className="p-3 text-sm text-[var(--muted)]">エフェクトの設定を読み込んでいます。</p>
 
@@ -63,6 +99,7 @@ export function EffectsPanel({
             {form.presets.filter((name) => name !== "カスタム").map((name) => <option key={name}>{name}</option>)}
           </select>
         </label>
+        <Audition title="適用前" files={files} file={file} playing={shown === "before"} onFile={choose} onToggle={() => toggle("before")} />
         <Block title="ノイズサプレッサー" on={form.noiseEnabled} setOn={(noiseEnabled) => push({ ...form, noiseEnabled })}>
           <Slider label="抑える量" min={0} max={16} step={0.5} value={form.noiseReduction} suffix=" dB" onChange={(noiseReduction) => push({ ...form, noiseReduction })} />
           <label className="mt-2 grid gap-1">
@@ -129,8 +166,9 @@ export function EffectsPanel({
           <Slider label="目標" min={-12} max={0} step={0.1} value={form.normalizeTarget} suffix=" dB" onChange={(normalizeTarget) => push({ ...form, normalizeTarget })} />
         </Block>
       </div>
-      <div className="border-t border-[var(--line)] p-3">
-        {blocked && <ToneRow tone="error" className="mb-2">{blocked}</ToneRow>}
+      <div className="grid gap-3 border-t border-[var(--line)] p-3">
+        <Audition title="適用後" files={files} file={file} playing={shown === "after"} onFile={choose} onToggle={() => toggle("after")} />
+        {blocked && <ToneRow tone="error">{blocked}</ToneRow>}
         <button type="button" className="accent-button w-full" disabled={busy} onClick={() => {
           if (form.noiseEnabled && !form.noiseReady) {
             setBlocked("ノイズサプレッサーがオンです。原音から無音の範囲を選んでから、適用してください。")
@@ -172,6 +210,50 @@ export function EffectsPanel({
         </div>
       )}
     </div>
+  )
+}
+
+function Audition({
+  title,
+  files,
+  file,
+  playing,
+  onFile,
+  onToggle,
+}: {
+  title: string
+  files: string[]
+  file: string
+  playing: boolean
+  onFile: (file: string) => void
+  onToggle: () => void
+}) {
+  return (
+    <section className="grid min-w-0 gap-2">
+      <p className="section-title">{title}</p>
+      <div className="flex min-w-0 items-center gap-2">
+        <select
+          className="field min-w-0 flex-1"
+          aria-label={title}
+          value={file}
+          disabled={files.length === 0}
+          onChange={(event) => onFile(event.target.value)}
+        >
+          <option value="">{files.length === 0 ? "WAV がありません" : "選択しない"}</option>
+          {files.map((name) => <option key={name}>{name}</option>)}
+        </select>
+        <button
+          type="button"
+          className="ghost-button monitor-play"
+          aria-label={playing ? "停止" : "再生"}
+          title={playing ? "停止" : "再生"}
+          disabled={!file}
+          onClick={onToggle}
+        >
+          {playing ? <IconStop /> : <IconPlay />}
+        </button>
+      </div>
+    </section>
   )
 }
 
