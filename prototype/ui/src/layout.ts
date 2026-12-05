@@ -465,7 +465,7 @@ function hasFlex(node: LayoutNode, flex: Set<string>): boolean {
   return hasFlex(node.first, flex) || hasFlex(node.second, flex)
 }
 
-type PaneRect = { x: number; y: number; width: number; height: number }
+export type PaneRect = { x: number; y: number; width: number; height: number }
 
 function measureRects(node: LayoutNode, width: number, height: number): Map<string, PaneRect> {
   const found = new Map<string, PaneRect>()

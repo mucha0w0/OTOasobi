@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react"
 import { bitmapRatio, canvasContext, shouldReplaceBitmap } from "./bitmap"
+import { clearHoldFrame, pinHoldFrame, scaleHoldFrame } from "./holdFrame"
+import { layoutHeld, subscribeLayoutHold } from "./layoutHold"
 import {
   clampNoiseView,
   filePeak,
@@ -29,6 +31,8 @@ export function NoiseWaveform({
   onChosen: (start: number, end: number) => void
 }) {
   const frameRef = useRef<HTMLDivElement>(null)
+  const plotRef = useRef<HTMLDivElement>(null)
+  const frozenRef = useRef<{ width: number; height: number } | null>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const barRef = useRef<HTMLDivElement>(null)
   const innerRef = useRef<HTMLDivElement>(null)
@@ -117,10 +121,44 @@ export function NoiseWaveform({
         }
       }
     }
-    const observer = new ResizeObserver(draw)
+    const pin = () => {
+      const inner = plotRef.current
+      if (!inner || frame.clientWidth < 2 || frame.clientHeight < 2)
+        return
+      frozenRef.current = { width: frame.clientWidth, height: frame.clientHeight }
+      pinHoldFrame(inner, frame.clientWidth, frame.clientHeight)
+    }
+    const release = () => {
+      frozenRef.current = null
+      const inner = plotRef.current
+      if (inner)
+        clearHoldFrame(inner)
+      draw()
+    }
+    const observer = new ResizeObserver(() => {
+      const frozen = frozenRef.current
+      const inner = plotRef.current
+      if (frozen && inner && layoutHeld()) {
+        scaleHoldFrame(frame, inner, frozen.width, frozen.height)
+        return
+      }
+      draw()
+    })
     observer.observe(frame)
-    draw()
-    return () => observer.disconnect()
+    const stop = subscribeLayoutHold((next) => {
+      if (next)
+        pin()
+      else
+        release()
+    })
+    if (layoutHeld())
+      pin()
+    else
+      draw()
+    return () => {
+      stop()
+      observer.disconnect()
+    }
   }, [wave, start, end, appearance, view])
 
   useEffect(() => {
@@ -160,7 +198,8 @@ export function NoiseWaveform({
 
   return (
     <div className="min-w-0 overflow-hidden">
-      <div ref={frameRef} className="overflow-hidden rounded bg-[var(--canvas)]" style={{ height: noisePlotHeight }}>
+      <div ref={frameRef} className="relative overflow-hidden rounded bg-[var(--canvas)]" style={{ height: noisePlotHeight }}>
+        <div ref={plotRef} className="h-full w-full">
         <canvas
           ref={canvasRef}
           className="h-full w-full touch-none select-none"
@@ -196,6 +235,7 @@ export function NoiseWaveform({
             onChosen(held.anchor, timeFromEvent(event))
           }}
         />
+        </div>
       </div>
       <div
         ref={barRef}

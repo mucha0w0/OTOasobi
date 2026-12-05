@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { bitmapRatio, canvasContext } from "./bitmap"
+import { layoutHeld, subscribeLayoutHold } from "./layoutHold"
 import { IconButton, IconPen } from "./IconButton"
 import { frqRuler, frqRow, frqUnvoiced, isBlack, midiOf, noteName, pitchSpan } from "./frqRoll"
 import type { FrqViewEvent, PageCommand } from "./protocol"
@@ -94,15 +95,41 @@ export function FrqEditor({
     const xScroll = xScrollRef.current
     if (!yScroll || !xScroll)
       return
-    const sync = () => {
-      const pad = Math.max(0, xScroll.clientWidth - yScroll.clientWidth)
-      setTrackWidth(width + pad)
+    let frameId = 0
+    let pending = 0
+    const publish = (next: number) => {
+      setTrackWidth((current) => current === next ? current : next)
     }
+    const sync = () => {
+      pending = width + Math.max(0, xScroll.clientWidth - yScroll.clientWidth)
+      if (layoutHeld() || frameId !== 0)
+        return
+      frameId = window.requestAnimationFrame(() => {
+        frameId = 0
+        if (layoutHeld())
+          return
+        publish(pending)
+      })
+    }
+    const stop = subscribeLayoutHold((next) => {
+      if (next)
+        return
+      if (frameId !== 0) {
+        window.cancelAnimationFrame(frameId)
+        frameId = 0
+      }
+      publish(pending)
+    })
     sync()
     const observer = new ResizeObserver(sync)
     observer.observe(yScroll)
     observer.observe(xScroll)
-    return () => observer.disconnect()
+    return () => {
+      stop()
+      if (frameId !== 0)
+        window.cancelAnimationFrame(frameId)
+      observer.disconnect()
+    }
   }, [width])
 
   useLayoutEffect(() => {

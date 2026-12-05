@@ -14,6 +14,15 @@ export type DropAim = {
   hot: boolean
 }
 
+// 印の更新は、置き先が変わったときだけ。ポインタの移動そのものでは変えない。
+export function aimKey(aim: DropAim | null) {
+  if (!aim)
+    return ""
+  const edge = aim.edge ?? ""
+  const arms = aim.arms ? 1 : 0
+  return `${edge}|${aim.hot ? 1 : 0}|${arms}|${aim.targetIds.join("\0")}`
+}
+
 const armSize = 28
 // 上下左右の四角が角で重ならないよう、中心からの空きは一辺の半分以上にする。
 const armGap = armSize / 2

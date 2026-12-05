@@ -522,6 +522,8 @@ sealed partial class HostSession : IDisposable
     }
 
     bool _keepRatios;
+    int _layoutSave;
+    readonly object _layoutSaveGate = new();
 
     void SaveLayout(JsonElement message)
     {
@@ -544,7 +546,18 @@ sealed partial class HostSession : IDisposable
         if (root != null && !EditorLayout.IsValid(root))
             return;
         _keepRatios = message.TryGetProperty("keepRatios", out var keep) && keep.ValueKind == JsonValueKind.True;
-        EditorLayoutStore.Save(root, _keepRatios);
+        var generation = Interlocked.Increment(ref _layoutSave);
+        var snapshot = root;
+        var keepRatios = _keepRatios;
+        _ = Task.Run(() =>
+        {
+            lock (_layoutSaveGate)
+            {
+                if (generation != Volatile.Read(ref _layoutSave))
+                    return;
+                EditorLayoutStore.Save(snapshot, keepRatios);
+            }
+        });
     }
 
     void PostLayout()

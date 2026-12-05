@@ -1,90 +1,167 @@
-import { useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
-import { armBox, hitDrop, type DropAim, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
+import { memo, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
+import { aimKey, armBox, hitDrop, type DropAim, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
 import { pickTitleResize, type TitleEdge } from "./dockSplit"
-import { commitMove, hidePane, idsOf, insertedRect, layoutHits, liftPane, paneTitle, type DockSpan, type LayoutNode, type PaneBox } from "./layout"
+import { commitMove, hidePane, idsOf, insertedRect, layoutHits, liftPane, paneTitle, type LayoutNode, type PaneBox, type PaneRect } from "./layout"
 import { IconDown, IconNext, IconPrev, IconUp } from "./IconButton"
-import { PaneHost } from "./paneSlots"
+import { PaneHost, usePaneSlots } from "./paneSlots"
 import { measureFloors, measureSplitters, moveSplitter } from "./splitter"
 
 type Props = {
   layout: LayoutNode | null
   locked: boolean
   boxes: { current: Record<string, PaneBox> }
+  heldPane: { current: string | null }
   onChange: (next: LayoutNode | null, persist: boolean) => void
   onRatio: (next: LayoutNode) => void
   onResizing: (holding: boolean) => void
 }
 
-type NodeProps = Omit<Props, "layout" | "onChange"> & {
+type NodeProps = Omit<Props, "layout" | "onChange" | "heldPane" | "boxes"> & {
   layout: LayoutNode
   node: LayoutNode
   path: number[]
+  gesture: { current: Gesture }
   onTitleDown: (event: ReactPointerEvent<HTMLDivElement>, id: string) => void
   onClose: (id: string) => void
 }
 
-type Ghost = { x: number; y: number; title: string }
+type DragSession = {
+  id: string
+  title: string
+  origin: LayoutNode
+  startX: number
+  startY: number
+  moving: boolean
+  hits: [HitLeaf[], HitRegion[]] | null
+  dock: DOMRect | null
+  aimKey: string
+  drop: DropAim | null
+  rects: Map<string, PaneRect>
+}
 
-export function Dock({ layout, locked, boxes, onChange, onRatio, onResizing }: Props) {
+type Gesture = {
+  splitter: boolean
+  frame: HTMLElement | null
+  live: LayoutNode | null
+}
+
+export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onResizing }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
-  const dragRef = useRef<{ id: string; title: string; origin: LayoutNode; startX: number; startY: number; moving: boolean } | null>(null)
-  const [ghost, setGhost] = useState<Ghost | null>(null)
+  const ghostRef = useRef<HTMLDivElement>(null)
+  const originRef = useRef<DOMRect | null>(null)
+  const dragRef = useRef<DragSession | null>(null)
+  const gesture = useRef<Gesture>({ splitter: false, frame: null, live: null })
+  const slots = usePaneSlots()
   const [aim, setAim] = useState<DropAim | null>(null)
+
+  useLayoutEffect(() => {
+    const current = gesture.current
+    if (current.splitter && current.frame && current.live)
+      applyLayout(current.frame, current.live)
+    if (current.splitter)
+      return
+    const root = rootRef.current
+    if (!root)
+      return
+    for (const section of root.querySelectorAll<HTMLElement>("[data-pane]")) {
+      const id = section.dataset.pane
+      if (!id)
+        continue
+      boxes.current[id] = { width: section.clientWidth, height: section.clientHeight }
+      const host = section.querySelector<HTMLElement>("[data-pane-host]")
+      if (host)
+        slots?.remember(id, host.clientWidth, host.clientHeight)
+    }
+  })
 
   function onTitleDown(event: ReactPointerEvent<HTMLDivElement>, id: string) {
     if (locked || event.button !== 0 || !layout)
       return
-    const session = {
+    const session: DragSession = {
       id,
       title: paneTitle(id),
       origin: layout,
       startX: event.clientX,
       startY: event.clientY,
       moving: false,
+      hits: null,
+      dock: null,
+      aimKey: "",
+      drop: null,
+      rects: new Map(),
     }
     dragRef.current = session
-    const move = (ev: PointerEvent) => {
+    let point: { x: number; y: number } | null = null
+    let frameId = 0
+    const flush = () => {
+      frameId = 0
       const current = dragRef.current
-      if (!current)
+      const at = point
+      if (!current || !at)
         return
-      const dx = ev.clientX - current.startX
-      const dy = ev.clientY - current.startY
       if (!current.moving) {
+        const dx = at.x - current.startX
+        const dy = at.y - current.startY
         if (dx * dx + dy * dy < 16)
           return
+        const root = rootRef.current
+        const dock = root?.getBoundingClientRect() ?? null
+        const span = dock && dock.width >= 1 && dock.height >= 1 ? { width: dock.width, height: dock.height } : undefined
+        const lifted = liftPane(current.origin, current.id, span)
         current.moving = true
+        current.dock = dock
+        current.hits = lifted && dock ? filledHits(lifted, dock) : null
+        originRef.current = dock
+        heldPane.current = current.id
+        placeGhost(ghostRef.current, at.x, at.y, current.title)
         document.documentElement.classList.add("dragging")
         onResizing(true)
-        onChange(liftPane(current.origin, current.id, dockSpan(rootRef.current)), false)
+        onChange(lifted, false)
       }
-      setGhost({ x: ev.clientX, y: ev.clientY, title: current.title })
-      const root = rootRef.current
-      const dock = root?.getBoundingClientRect()
-      const lifted = dock ? liftPane(current.origin, current.id, { width: dock.width, height: dock.height }) : null
-      const hit = lifted && dock ? hitDrop(...filledHits(lifted, dock), current.id, ev.clientX, ev.clientY) : null
-      setAim(hit && dock ? showInsertWidth(hit, current.origin, current.id, dock) : null)
+      placeGhost(ghostRef.current, at.x, at.y, current.title)
+      const hit = current.hits ? hitDrop(...current.hits, current.id, at.x, at.y) : null
+      const shown = hit ? withInsert(current, hit) : null
+      current.drop = shown
+      const key = aimKey(shown)
+      if (key === current.aimKey)
+        return
+      current.aimKey = key
+      setAim(shown)
+    }
+    const move = (ev: PointerEvent) => {
+      point = { x: ev.clientX, y: ev.clientY }
+      if (frameId === 0)
+        frameId = window.requestAnimationFrame(flush)
     }
     const up = (ev: PointerEvent) => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
+      if (frameId !== 0)
+        window.cancelAnimationFrame(frameId)
+      point = { x: ev.clientX, y: ev.clientY }
+      flush()
       const current = dragRef.current
       dragRef.current = null
       document.documentElement.classList.remove("dragging")
-      setGhost(null)
-      setAim(null)
-      if (!current?.moving)
+      hideGhost(ghostRef.current)
+      if (current?.aimKey)
+        setAim(null)
+      if (!current?.moving) {
+        heldPane.current = null
         return
-      const root = rootRef.current
-      const dock = root?.getBoundingClientRect()
-      const lifted = dock ? liftPane(current.origin, current.id, { width: dock.width, height: dock.height }) : null
-      const hit = lifted && dock ? hitDrop(...filledHits(lifted, dock), current.id, ev.clientX, ev.clientY) : null
+      }
+      const hit = current.drop
+      const span = current.dock && current.dock.width >= 1 && current.dock.height >= 1
+        ? { width: current.dock.width, height: current.dock.height }
+        : undefined
       const next = commitMove(
         current.origin,
         current.id,
         hit?.edge && hit.targetIds.length ? hit.targetIds : null,
         hit?.edge ?? null,
-        dockSpan(rootRef.current),
+        span,
       )
+      heldPane.current = null
       onChange(next, true)
       window.requestAnimationFrame(() => window.requestAnimationFrame(() => onResizing(false)))
     }
@@ -92,7 +169,7 @@ export function Dock({ layout, locked, boxes, onChange, onRatio, onResizing }: P
     window.addEventListener("pointerup", up)
   }
 
-  const origin = rootRef.current?.getBoundingClientRect()
+  const origin = originRef.current
   return (
     <div ref={rootRef} data-dock-root="" className="relative h-full min-h-0 min-w-0 overflow-hidden bg-[var(--bg)]">
       {layout && (
@@ -101,7 +178,7 @@ export function Dock({ layout, locked, boxes, onChange, onRatio, onResizing }: P
           node={layout}
           path={[]}
           locked={locked}
-          boxes={boxes}
+          gesture={gesture}
           onRatio={onRatio}
           onResizing={onResizing}
           onTitleDown={onTitleDown}
@@ -110,17 +187,19 @@ export function Dock({ layout, locked, boxes, onChange, onRatio, onResizing }: P
       )}
       {aim?.highlight && origin && <Shade box={aim.highlight} origin={origin} />}
       {aim?.arms && origin && <Arms rect={aim.arms} hot={aim.hot ? aim.edge : null} origin={origin} />}
-      {ghost && (
-        <div
-          className="pointer-events-none fixed z-50 rounded border border-[var(--line)] bg-[var(--panel)] px-2 py-1 text-xs text-[var(--text)] shadow"
-          style={{ left: ghost.x + 14, top: ghost.y + 14 }}
-        >
-          {ghost.title}
-        </div>
-      )}
+      <Ghost ghostRef={ghostRef} />
     </div>
   )
 }
+
+const Ghost = memo(function Ghost({ ghostRef }: { ghostRef: RefObject<HTMLDivElement | null> }) {
+  return (
+    <div
+      ref={ghostRef}
+      className="pointer-events-none invisible fixed top-0 left-0 z-50 rounded border border-[var(--line)] bg-[var(--panel)] px-2 py-1 text-xs text-[var(--text)] shadow"
+    />
+  )
+})
 
 function Shade({ box, origin }: { box: ScreenBox; origin: DOMRect }) {
   return (
@@ -159,20 +238,36 @@ function placed(box: ScreenBox, origin: DOMRect) {
   }
 }
 
-function showInsertWidth(aim: DropAim, origin: LayoutNode, draggedId: string, dock?: DOMRect): DropAim {
+function withInsert(session: DragSession, aim: DropAim): DropAim {
+  const dock = session.dock
   if (!aim.highlight || !aim.edge || !dock || dock.width < 1 || dock.height < 1)
     return aim
-  const rect = insertedRect(origin, draggedId, aim.targetIds, aim.edge, { width: dock.width, height: dock.height })
-  if (!rect)
-    return aim
+  const cacheKey = `${aim.edge}|${aim.targetIds.join("\0")}`
+  let rect = session.rects.get(cacheKey)
+  if (!rect) {
+    const found = insertedRect(session.origin, session.id, aim.targetIds, aim.edge, { width: dock.width, height: dock.height })
+    if (!found)
+      return aim
+    session.rects.set(cacheKey, found)
+    rect = found
+  }
   return { ...aim, highlight: { x: dock.left + rect.x, y: dock.top + rect.y, width: rect.width, height: rect.height } }
 }
 
-function dockSpan(root: HTMLElement | null): DockSpan | undefined {
-  if (!root)
-    return undefined
-  const rect = root.getBoundingClientRect()
-  return rect.width >= 1 && rect.height >= 1 ? { width: rect.width, height: rect.height } : undefined
+function placeGhost(node: HTMLDivElement | null, x: number, y: number, title: string) {
+  if (!node)
+    return
+  node.style.visibility = "visible"
+  node.style.transform = `translate(${x + 14}px, ${y + 14}px)`
+  if (node.textContent !== title)
+    node.textContent = title
+}
+
+function hideGhost(node: HTMLDivElement | null) {
+  if (!node)
+    return
+  node.style.visibility = ""
+  node.style.transform = ""
 }
 
 function filledHits(node: LayoutNode, dock: DOMRect): [HitLeaf[], HitRegion[]] {
@@ -193,7 +288,7 @@ function nodeKey(node: LayoutNode, path: number[]) {
   return "id" in node ? node.id : path.join(".")
 }
 
-function Node({ layout, node, path, locked, boxes, onRatio, onResizing, onTitleDown, onClose }: NodeProps) {
+function Node({ layout, node, path, locked, gesture, onRatio, onResizing, onTitleDown, onClose }: NodeProps) {
   const ids = idsOf(node).join(",")
   if ("id" in node) {
     const title = paneTitle(node.id)
@@ -204,12 +299,6 @@ function Node({ layout, node, path, locked, boxes, onRatio, onResizing, onTitleD
         data-ids={ids}
         data-pane={node.id}
         className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--panel)]"
-        ref={(element) => {
-          if (!element)
-            return
-          const rect = element.getBoundingClientRect()
-          boxes.current[node.id] = { width: rect.width, height: rect.height }
-        }}
       >
         {!locked && (
           <div
@@ -227,7 +316,7 @@ function Node({ layout, node, path, locked, boxes, onRatio, onResizing, onTitleD
                 return onTitleDown(event, node.id)
               clearSplitHot(event.currentTarget)
               event.currentTarget.style.cursor = ""
-              beginResize(event, split, layout, onRatio, onResizing)
+              beginResize(event, split, layout, gesture, onRatio, onResizing)
             }}
           >
             <span className="min-w-0 flex-1 truncate px-2 text-xs leading-none text-[var(--muted)]">{title}</span>
@@ -259,7 +348,7 @@ function Node({ layout, node, path, locked, boxes, onRatio, onResizing, onTitleD
         className="min-h-0 min-w-0"
         style={horizontal ? { width: `${node.ratio * 100}%` } : { height: `${node.ratio * 100}%` }}
       >
-        <Node key={nodeKey(node.first, [...path, 0])} layout={layout} node={node.first} path={[...path, 0]} locked={locked} boxes={boxes} onRatio={onRatio} onResizing={onResizing} onTitleDown={onTitleDown} onClose={onClose} />
+        <Node key={nodeKey(node.first, [...path, 0])} layout={layout} node={node.first} path={[...path, 0]} locked={locked} gesture={gesture} onRatio={onRatio} onResizing={onResizing} onTitleDown={onTitleDown} onClose={onClose} />
       </div>
       <div
         role={locked ? undefined : "separator"}
@@ -272,13 +361,13 @@ function Node({ layout, node, path, locked, boxes, onRatio, onResizing, onTitleD
         className={horizontal ? "split-x" : "split-y"}
         onPointerDown={(event) => {
           if (!locked)
-            beginResize(event, event.currentTarget, layout, onRatio, onResizing)
+            beginResize(event, event.currentTarget, layout, gesture, onRatio, onResizing)
         }}
       >
         <span className="split-line" />
       </div>
       <div className="min-h-0 min-w-0 flex-1">
-        <Node key={nodeKey(node.second, [...path, 1])} layout={layout} node={node.second} path={[...path, 1]} locked={locked} boxes={boxes} onRatio={onRatio} onResizing={onResizing} onTitleDown={onTitleDown} onClose={onClose} />
+        <Node key={nodeKey(node.second, [...path, 1])} layout={layout} node={node.second} path={[...path, 1]} locked={locked} gesture={gesture} onRatio={onRatio} onResizing={onResizing} onTitleDown={onTitleDown} onClose={onClose} />
       </div>
     </div>
   )
@@ -288,6 +377,7 @@ function beginResize(
   event: ReactPointerEvent<HTMLDivElement>,
   split: HTMLElement,
   layout: LayoutNode,
+  gesture: { current: Gesture },
   onRatio: (next: LayoutNode) => void,
   onResizing: (holding: boolean) => void,
 ) {
@@ -308,6 +398,7 @@ function beginResize(
   let applied = layout
   let pending: number | null = null
   let frameId = 0
+  gesture.current = { splitter: true, frame, live: layout }
   onResizing(true)
   document.documentElement.classList.add(horizontal ? "resizing-x" : "resizing-y")
   const line = split.querySelector(".split-line") as HTMLElement | null
@@ -324,6 +415,7 @@ function beginResize(
       return
     latest = next
     applied = next
+    gesture.current.live = next
     applyLayout(frame, next)
   }
   const move = (ev: PointerEvent) => {
@@ -340,6 +432,7 @@ function beginResize(
     document.documentElement.classList.remove("resizing-x", "resizing-y")
     if (line)
       line.style.background = ""
+    gesture.current = { splitter: false, frame: null, live: null }
     onResizing(false)
     if (latest !== layout)
       onRatio(latest)

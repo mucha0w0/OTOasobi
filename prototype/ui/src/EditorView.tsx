@@ -10,6 +10,7 @@ import { FrqEditor } from "./FrqEditor"
 import { FrqPanel } from "./FrqPanel"
 import { GraphBand, type BandHandle, type BandKind, type GraphModel, type LiveTune } from "./GraphBand"
 import { idsOf, pluginPaneId, type LayoutNode, type PaneBox } from "./layout"
+import { setLayoutHold } from "./layoutHold"
 import type { LiveBus } from "./live"
 import { MenuBar } from "./MenuBar"
 import { OtoTable } from "./OtoTable"
@@ -21,7 +22,7 @@ import { RecListPanel, RecScriptPanel } from "./RecPanels"
 import { LogBar, ToneRow, type NoticeTone } from "./notice"
 import type { PointerBus } from "./ruler"
 import { Segmented } from "./Segmented"
-import { PaneSlots } from "./paneSlots"
+import { openPaneIds, PaneSlots } from "./paneSlots"
 import { SettingsDialog, settingsTabs, type TemplateGroup } from "./settings"
 import { GuidePanel, LevelPanel, MonitorPanel, RecPanel, type GuideFileState } from "./SidePanels"
 import type { PhoneSpan } from "./spans"
@@ -157,6 +158,7 @@ export type EditorProps = {
   bindPlugin: (id: string, send: ((reply: PluginReply) => void) | null) => void
   lockPanels: boolean
   boxes: { current: Record<string, PaneBox> }
+  heldPane: { current: string | null }
   commitLayout: (next: LayoutNode | null, keep?: boolean) => void
   setLayout: Dispatch<SetStateAction<LayoutNode | null>>
   bands: { current: Set<BandHandle> }
@@ -336,6 +338,7 @@ export function EditorView(props: EditorProps) {
     bindPlugin,
     lockPanels,
     boxes,
+    heldPane,
     commitLayout,
     setLayout,
     bands,
@@ -457,7 +460,7 @@ export function EditorView(props: EditorProps) {
       {folder ? (
         <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
           <PaneSlots
-            ids={layout ? idsOf(layout) : []}
+            ids={openPaneIds(layout ? idsOf(layout) : [], heldPane.current)}
             render={(id) => {
               if (id === "explorer")
                 return (
@@ -689,6 +692,7 @@ export function EditorView(props: EditorProps) {
               layout={layout}
               locked={lockPanels}
               boxes={boxes}
+              heldPane={heldPane}
               onChange={(next, persist) => {
                 if (persist)
                   commitLayout(next)
@@ -697,6 +701,7 @@ export function EditorView(props: EditorProps) {
               }}
               onRatio={(next) => commitLayout(next, true)}
               onResizing={(holding) => {
+                setLayoutHold(holding)
                 if (holding) {
                   window.cancelAnimationFrame(sharpenRef.current)
                   sharpenRef.current = 0

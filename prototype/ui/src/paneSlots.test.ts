@@ -1,21 +1,18 @@
 import { describe, expect, it } from "vitest"
-import { assignHost } from "./paneSlots"
+import { openPaneIds } from "./paneSlots"
 
 describe("パネルの置き場", () => {
-  it("同じ要素なら置き場を変えない", () => {
-    const element = {}
-    const current = { wave: element }
-    expect(assignHost(current, "wave", element)).toBe(current)
+  it("手の中の id は、木から外れても開いたまま残す", () => {
+    expect(openPaneIds(["file", "wave"], "spec")).toEqual(["file", "wave", "spec"])
   })
 
-  it("外した id は消し、残った面は残す", () => {
-    const wave = {}
-    const spec = {}
-    expect(assignHost({ wave, spec }, "wave", null)).toEqual({ spec })
+  it("すでに開いている id は足さない", () => {
+    const ids = ["file", "wave"]
+    expect(openPaneIds(ids, "wave")).toBe(ids)
   })
 
-  it("無い id を外しても、元の対応を返す", () => {
-    const current = { spec: {} }
-    expect(assignHost(current, "wave", null)).toBe(current)
+  it("持っていなければ、そのまま返す", () => {
+    const ids = ["file"]
+    expect(openPaneIds(ids, null)).toBe(ids)
   })
 })

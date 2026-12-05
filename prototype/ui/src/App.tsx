@@ -25,6 +25,7 @@ import {
 } from "./history"
 import { connectHost } from "./host"
 import { contains, createDefault, hidePane, idsOf, showPane, type LayoutNode, type PaneBox } from "./layout"
+import { panelWatch, sameWatch } from "./panelWatch"
 import { createLiveBus, type LiveBus } from "./live"
 import { previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
 import type { NoticeTone } from "./notice"
@@ -70,6 +71,8 @@ export function App() {
   const applyRef = useRef<(event: HostEvent) => void>(() => undefined)
   const bands = useRef(new Set<BandHandle>())
   const boxes = useRef<Record<string, PaneBox>>({})
+  const heldPane = useRef<string | null>(null)
+  const watchSent = useRef<ReturnType<typeof panelWatch> | null>(null)
   const pictureRef = useRef<PreviewEvent | null>(null)
   const pictureName = useRef("")
   const loadingFile = useRef<string | null>(null)
@@ -352,8 +355,13 @@ export function App() {
   }, [oto])
 
   useEffect(() => {
-    sendRef.current({ type: "watchMic", on: contains(layout, "rec") || contains(layout, "level") || contains(layout, "monitor") })
-    sendRef.current({ type: "watchPanels", frq: contains(layout, "frqEdit"), oto: contains(layout, "otoParams") || contains(layout, "aliasList") })
+    const next = panelWatch(layout, heldPane.current)
+    const prev = watchSent.current
+    if (prev && sameWatch(prev, next))
+      return
+    watchSent.current = next
+    sendRef.current({ type: "watchMic", on: next.mic })
+    sendRef.current({ type: "watchPanels", frq: next.frq, oto: next.oto })
   }, [layout])
 
   useEffect(() => {
@@ -1330,6 +1338,7 @@ export function App() {
       bindPlugin={bindPlugin}
       lockPanels={lockPanels}
       boxes={boxes}
+      heldPane={heldPane}
       commitLayout={commitLayout}
       setLayout={setLayout}
       bands={bands}

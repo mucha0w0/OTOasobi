@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { armBox, halfBox, hitDrop, previewBox, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
+import { aimKey, armBox, halfBox, hitDrop, previewBox, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
 
 const leaf: HitLeaf = { id: "wave", rect: { x: 0, y: 0, width: 400, height: 300 } }
 const outer: HitRegion = { ids: ["wave", "spec"], rect: { x: 0, y: 0, width: 400, height: 300 } }
@@ -12,6 +12,13 @@ function areaOverlap(a: ScreenBox, b: ScreenBox) {
 }
 
 describe("ドロップ先", () => {
+  it("置き先が同じなら、印の鍵は変わらない", () => {
+    const aim = hitDrop([leaf], [inner], "file", 10, 90)
+    const again = hitDrop([leaf], [inner], "file", 14, 90)
+    expect(aimKey(aim)).toBe(aimKey(again))
+    expect(aimKey(aim)).not.toBe(aimKey(hitDrop([leaf], [outer, inner], "file", 10, 150)))
+  })
+
   it("中央の印は、その1枚だけを割る", () => {
     const mark = armBox(leaf.rect, "left")
     const aim = hitDrop([leaf], [outer, inner], "file", mark.x + mark.width / 2, mark.y + mark.height / 2)
