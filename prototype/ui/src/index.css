@@ -286,6 +286,13 @@ html[data-panels-locked="1"] .split-y.is-hot > .split-line {
   padding: 0;
 }
 
+.sheet tr.sheet-pad td {
+  height: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
 .sheet thead th {
   position: sticky;
   top: 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { OtoMark } from "./protocol"
-import { cellText, commitCommands, copyText, normalizeRect, pasteCommands, tabCell } from "./otoSheet"
+import { cellText, commitCommands, copyText, normalizeRect, pasteCommands, sheetColAt, sheetRowAt, tabCell } from "./otoSheet"
 
 const mark = (partial: Partial<OtoMark>): OtoMark => ({
   alias: "あ",
@@ -129,5 +129,22 @@ describe("oto数値表", () => {
   it("Tab は行末で次の行へ進む", () => {
     expect(tabCell({ row: 0, col: 7 }, false, 2)).toEqual({ row: 1, col: 0 })
     expect(tabCell({ row: 1, col: 7 }, false, 2)).toEqual({ row: 1, col: 7 })
+  })
+
+  it("ドラッグの行は、見出しの下を行高で割り、端で留める", () => {
+    expect(sheetRowAt(10, 24, 24, 0)).toBe(0)
+    expect(sheetRowAt(10, 24, 24, 50)).toBe(0)
+    expect(sheetRowAt(24, 24, 24, 50)).toBe(0)
+    expect(sheetRowAt(48, 24, 24, 50)).toBe(1)
+    expect(sheetRowAt(10_000, 24, 24, 50)).toBe(49)
+  })
+
+  it("ドラッグの列は、各列の左端で決める", () => {
+    const edges = [8, 40, 80]
+    expect(sheetColAt(0, edges)).toBe(0)
+    expect(sheetColAt(39, edges)).toBe(0)
+    expect(sheetColAt(40, edges)).toBe(1)
+    expect(sheetColAt(200, edges)).toBe(2)
+    expect(sheetColAt(10, [])).toBe(0)
   })
 })

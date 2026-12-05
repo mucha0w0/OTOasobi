@@ -476,11 +476,12 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
         const spans = viewFresh && event.spans !== undefined
           ? event.spans
           : ctx.spansRef.current
-        const draft = { ...base, rows, marks: iniMarks, spans, generation: ctx.otoGenRef.current, rowGeneration: ctx.otoRowGenRef.current, rowPatch: false }
+        const draft = { ...base, rows, marks: iniMarks, spans, generation: ctx.otoGenRef.current, rowGeneration: ctx.otoRowGenRef.current, rowPatch: rowsFresh && event.rowPatch === true }
         const absorbed = absorbOto(ctx.snapRef.current ?? emptySnapshot(), draft)
-        ctx.snapRef.current = absorbed
-        const liveRows = absorbed.oto?.rows ?? rows
-        const next = liveRows === rows ? draft : { ...draft, rows: liveRows }
+        const stored = absorbed.oto ? { ...absorbed, oto: { ...absorbed.oto, rowPatch: false } } : absorbed
+        ctx.snapRef.current = stored
+        const liveRows = stored.oto?.rows ?? rows
+        const next = { ...draft, rows: liveRows, rowPatch: false }
         ctx.otoRef.current = next
         ctx.marksRef.current = iniMarks
         ctx.spansRef.current = spans

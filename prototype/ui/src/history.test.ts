@@ -403,4 +403,16 @@ describe("ホストから届いた値", () => {
     expect(next.oto?.rows?.[0]).not.toBe(rows[0])
     expect(next.oto?.rows?.[0]?.alias).toBe(rows[0]?.alias)
   })
+
+  it("行パッチは、変わった行以外を複製しない", () => {
+    const first = mark({ file: "あ.wav" })
+    const second = mark({ file: "い.wav", index: 1, alias: "い", autoAlias: "い" })
+    const rows = [first, second]
+    const current = { ...snap(), oto: oto({ rows }) }
+    const patched = [{ ...first, offset: 0.9 }, second]
+    const next = absorbOto(current, oto({ rows: patched, rowPatch: true }))
+    expect(next.oto?.rows).toBe(patched)
+    expect(next.oto?.rows?.[0]?.offset).toBe(0.9)
+    expect(next.oto?.rows?.[1]).toBe(second)
+  })
 })

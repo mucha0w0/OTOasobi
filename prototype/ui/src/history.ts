@@ -216,7 +216,9 @@ export function absorbOto(snapshot: EditSnapshot, event: OtoState): EditSnapshot
   const incoming = event.rows
   const rows = incoming == null || incoming === previousRows
     ? previousRows ?? []
-    : incoming.map((mark) => ({ ...mark }))
+    : event.rowPatch
+      ? incoming
+      : incoming.map((mark) => ({ ...mark }))
   const markSource = event.marks ?? snapshot.marks
   const spanSource = event.spans ?? snapshot.spans
   const oto = { ...event, rows, marks: markSource, spans: spanSource }

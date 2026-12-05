@@ -92,8 +92,14 @@ sealed partial class HostSession
                 if (FileIsAnalyzing(fieldFile))
                     break;
                 var fieldIndex = (int)Math.Round(Number(root, "index"));
-                if (_oto.TuneFields(fieldFile, fieldIndex, Text(root, "alias"), Number(root, "offset"), Number(root, "overlap"), Number(root, "preutter"), Number(root, "consonant"), Number(root, "blank"), Text(root, "mode")))
-                    RememberRow(fieldFile, fieldIndex);
+                var alias = Text(root, "alias");
+                var offset = Number(root, "offset");
+                var overlap = Number(root, "overlap");
+                var preutter = Number(root, "preutter");
+                var consonant = Number(root, "consonant");
+                var blank = Number(root, "blank");
+                var mode = Text(root, "mode");
+                EnqueueRowEdit(() => _oto.TuneFields(fieldFile, fieldIndex, alias, offset, overlap, preutter, consonant, blank, mode), fieldFile, fieldIndex);
                 break;
             }
             case "aliasName":
@@ -102,8 +108,10 @@ sealed partial class HostSession
                 if (FileIsAnalyzing(aliasFile))
                     break;
                 var aliasIndex = (int)Math.Round(Number(root, "index"));
-                if (_oto.TuneAlias(aliasFile, aliasIndex, Text(root, "alias"), Text(root, "name"), Text(root, "mode")))
-                    RememberRow(aliasFile, aliasIndex);
+                var alias = Text(root, "alias");
+                var name = Text(root, "name");
+                var mode = Text(root, "mode");
+                EnqueueRowEdit(() => _oto.TuneAlias(aliasFile, aliasIndex, alias, name, mode), aliasFile, aliasIndex);
                 break;
             }
             case "comment":
@@ -112,8 +120,10 @@ sealed partial class HostSession
                 if (FileIsAnalyzing(commentFile))
                     break;
                 var commentIndex = (int)Math.Round(Number(root, "index"));
-                if (_oto.TuneComment(commentFile, commentIndex, Text(root, "alias"), Text(root, "comment"), Text(root, "mode")))
-                    RememberRow(commentFile, commentIndex);
+                var alias = Text(root, "alias");
+                var comment = Text(root, "comment");
+                var mode = Text(root, "mode");
+                EnqueueRowEdit(() => _oto.TuneComment(commentFile, commentIndex, alias, comment, mode), commentFile, commentIndex);
                 break;
             }
         }
@@ -833,11 +843,47 @@ sealed partial class HostSession
         && !string.IsNullOrEmpty(_analyzingName)
         && string.Equals(name, _analyzingName, StringComparison.OrdinalIgnoreCase);
 
-    void RememberRow(string? file, int index)
+    Task _rowEdits = Task.CompletedTask;
+    readonly object _rowEditGate = new();
+
+    // 数値、エイリアス、メモの確定はメッセージ処理を待たせない。書き戻しは 1 件ずつ。
+    void EnqueueRowEdit(Func<bool> edit, string? file, int index)
     {
+        lock (_rowEditGate)
+        {
+            _rowEdits = _rowEdits.ContinueWith(done =>
+            {
+                _ = done.Exception;
+                if (_disposed)
+                    return;
+                try
+                {
+                    if (!edit())
+                        return;
+                    _queue.TryEnqueue(ArmOtoSave);
+                    DeliverOtoView(Interlocked.Increment(ref _otoGen), CurrentWavName());
+                    if (_otoTable && !string.IsNullOrEmpty(file) && index >= 0)
+                        DeliverOtoRows(file, index);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
+                {
+                }
+            }, CancellationToken.None, TaskContinuationOptions.RunContinuationsAsynchronously, TaskScheduler.Default);
+        }
+    }
+
+    void ArmOtoSave()
+    {
+        if (_disposed)
+            return;
         _otoSave.Stop();
         _otoSave.Start();
         _otoRows.Stop();
+    }
+
+    void RememberRow(string? file, int index)
+    {
+        ArmOtoSave();
         PostOtoView();
         if (_otoTable && !string.IsNullOrEmpty(file) && index >= 0)
             PostOtoRows(file, index);
@@ -855,13 +901,15 @@ sealed partial class HostSession
     {
         var generation = Interlocked.Increment(ref _otoGen);
         var name = CurrentWavName();
-        _ = Task.Run(() =>
-        {
-            if (_disposed || generation != Volatile.Read(ref _otoGen))
-                return;
-            var payload = _oto.Snapshot(name, false, generation);
-            Post(payload, otoGen: generation);
-        });
+        _ = Task.Run(() => DeliverOtoView(generation, name));
+    }
+
+    void DeliverOtoView(int generation, string? name)
+    {
+        if (_disposed || generation != Volatile.Read(ref _otoGen))
+            return;
+        var payload = _oto.Snapshot(name, false, generation);
+        Post(payload, otoGen: generation);
     }
 
     void PostOtoRows() => PostOtoRows(null, -1);
@@ -872,20 +920,27 @@ sealed partial class HostSession
             return;
         var viewGeneration = Volatile.Read(ref _otoGen);
         var name = CurrentWavName();
-        _ = Task.Run(() =>
+        _ = Task.Run(() => DeliverOtoRows(patchFile, patchIndex, viewGeneration, name));
+    }
+
+    void DeliverOtoRows(string? patchFile, int patchIndex)
+    {
+        DeliverOtoRows(patchFile, patchIndex, Volatile.Read(ref _otoGen), CurrentWavName());
+    }
+
+    void DeliverOtoRows(string? patchFile, int patchIndex, int viewGeneration, string? name)
+    {
+        if (_disposed || !_otoTable)
+            return;
+        var posted = _oto.CaptureRows(name, viewGeneration, patchFile, patchIndex, asPatch =>
         {
-            if (_disposed)
-                return;
-            var posted = _oto.CaptureRows(name, viewGeneration, patchFile, patchIndex, asPatch =>
-            {
-                if (asPatch)
-                    return (Volatile.Read(ref _otoRowGen), Interlocked.Increment(ref _otoPatchGen));
-                return (Interlocked.Increment(ref _otoRowGen), (int?)null);
-            });
-            if (posted == null || _disposed)
-                return;
-            Post(posted.Value.Payload, otoRowGen: posted.Value.RowGen, otoPatchGen: posted.Value.PatchGen);
+            if (asPatch)
+                return (Volatile.Read(ref _otoRowGen), Interlocked.Increment(ref _otoPatchGen));
+            return (Interlocked.Increment(ref _otoRowGen), (int?)null);
         });
+        if (posted == null || _disposed)
+            return;
+        Post(posted.Value.Payload, otoRowGen: posted.Value.RowGen, otoPatchGen: posted.Value.PatchGen);
     }
 
     void ScheduleOtoRows()

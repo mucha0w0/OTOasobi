@@ -22,6 +22,7 @@ sealed class OtoBridge
     string? _folder;
     IniRow[]? _sentRows;
     (bool Exists, long Ticks, long Length, int Notes)? _sentStamp;
+    int _dirtyRow = -1;
     bool _locked;
     string _mode = "mono";
     string _preset = OtoPreset.BuiltInName;
@@ -61,6 +62,7 @@ sealed class OtoBridge
         _folder = folder;
         _sentRows = null;
         _sentStamp = null;
+        _dirtyRow = -1;
         _files.Clear();
         _loudPath = null;
         _loudness = null;
@@ -399,8 +401,11 @@ sealed class OtoBridge
         lock (_gate)
         {
             var before = RowStamp();
+            if (TryDirtyPatch(fileName, viewGeneration, patchFile, patchIndex, before, stamp, out var patched))
+                return patched;
             if (_sentRows != null && _sentStamp == before)
                 return null;
+            _dirtyRow = -1;
             var rows = BuildRows();
             var after = RowStamp();
             var stable = before == after;
@@ -419,6 +424,24 @@ sealed class OtoBridge
             var views = asPatch ? new[] { rows[at].View() } : Views(rows);
             return new RowDelivery(View(fileName, views, asPatch, viewGeneration, rowGen, false), rowGen, patchGen);
         }
+    }
+
+    // 確定で差し替えた 1 行は、全行を読み直さずにその行だけ送る。
+    bool TryDirtyPatch(string? fileName, int viewGeneration, string? patchFile, int patchIndex, (bool Exists, long Ticks, long Length, int Notes) before, Func<bool, (int RowGen, int? PatchGen)> stamp, out RowDelivery? delivery)
+    {
+        delivery = null;
+        if (_sentRows == null || _dirtyRow < 0 || _dirtyRow >= _sentRows.Length)
+            return false;
+        if (string.IsNullOrEmpty(patchFile) || patchIndex < 0)
+            return false;
+        var row = _sentRows[_dirtyRow];
+        if (row.Index != patchIndex || !row.File.Equals(patchFile, StringComparison.OrdinalIgnoreCase))
+            return false;
+        _dirtyRow = -1;
+        _sentStamp = before;
+        var (rowGen, patchGen) = stamp(true);
+        delivery = new RowDelivery(View(fileName, [row.View()], true, viewGeneration, rowGen, false), rowGen, patchGen);
+        return true;
     }
 
     (bool Exists, long Ticks, long Length, int Notes) RowStamp()
@@ -523,36 +546,74 @@ sealed class OtoBridge
 
     public bool TuneFields(string? fileName, int index, string? alias, double offset, double overlap, double preutter, double consonant, double blank, string? mode = null)
     {
-        if (!IniLine(fileName, index, alias, out var mark))
-            return false;
-        var placed = OtoIni.FromFields(mark, offset, overlap, preutter, consonant, blank);
-        return OtoIniFile.TryPatchLine(_folder, fileName!, index, placed, mark.Alias);
+        lock (_gate)
+        {
+            if (!LineBasis(fileName, index, alias, out var mark, out var at))
+                return false;
+            var placed = OtoIni.FromFields(mark, offset, overlap, preutter, consonant, blank);
+            if (!OtoIniFile.TryPatchLine(_folder, fileName!, index, placed, mark.Alias))
+                return false;
+            if (at >= 0 && _sentRows != null)
+                StoreSent(at, _sentRows[at] with
+                {
+                    Offset = placed.Offset,
+                    Overlap = placed.Overlap,
+                    Preutter = placed.Preutter,
+                    Consonant = placed.Consonant,
+                    Blank = placed.Blank,
+                });
+            return true;
+        }
     }
 
     public bool TuneAlias(string? fileName, int index, string? alias, string? name, string? mode = null)
     {
-        if (!IniLine(fileName, index, alias, out var mark))
-            return false;
-        var cleaned = OtoIni.CleanAlias(name);
-        if (cleaned == null)
-            return false;
-        if (string.Equals(cleaned, mark.Alias, StringComparison.Ordinal))
-            return true;
-        var note = Match(_adjust.For("ini"), fileName!, index, mark.Alias);
-        if (note != null)
+        lock (_gate)
         {
-            note.Alias = cleaned;
-            _adjust.Touch();
+            if (!LineBasis(fileName, index, alias, out var mark, out var at))
+                return false;
+            var cleaned = OtoIni.CleanAlias(name);
+            if (cleaned == null)
+                return false;
+            if (string.Equals(cleaned, mark.Alias, StringComparison.Ordinal))
+                return true;
+            var note = Match(_adjust.For("ini"), fileName!, index, mark.Alias);
+            if (note != null)
+            {
+                note.Alias = cleaned;
+                _adjust.Touch();
+            }
+            if (!OtoIniFile.TryPatchLine(_folder, fileName!, index, mark, mark.Alias, cleaned))
+                return false;
+            if (at >= 0 && _sentRows != null)
+                StoreSent(at, _sentRows[at] with { Alias = cleaned });
+            return true;
         }
-        return OtoIniFile.TryPatchLine(_folder, fileName!, index, mark, mark.Alias, cleaned);
     }
 
     public bool TuneComment(string? fileName, int index, string? alias, string? comment, string? mode = null)
     {
-        if (!IniLine(fileName, index, alias, out _))
-            return false;
-        _adjust.RememberComment("ini", fileName!, index, alias ?? "", OtoIni.CleanComment(comment));
-        return true;
+        lock (_gate)
+        {
+            if (!LineBasis(fileName, index, alias, out _, out var at))
+                return false;
+            var cleaned = OtoIni.CleanComment(comment);
+            _adjust.RememberComment("ini", fileName!, index, alias ?? "", cleaned);
+            if (at >= 0 && _sentRows != null)
+                StoreSent(at, _sentRows[at] with { Comment = cleaned ?? "" });
+            return true;
+        }
+    }
+
+    void StoreSent(int at, IniRow row)
+    {
+        if (_sentRows == null || at < 0 || at >= _sentRows.Length)
+            return;
+        var copy = (IniRow[])_sentRows.Clone();
+        copy[at] = row;
+        _sentRows = copy;
+        _sentStamp = RowStamp();
+        _dirtyRow = at;
     }
 
     bool IniLine(string? fileName, int index, string? alias, out OtoMark mark)
@@ -564,7 +625,31 @@ sealed class OtoBridge
         if (index < 0 || index >= marks.Count)
             return false;
         mark = marks[index];
-        var left = mark.Alias.Replace("*", "").Trim();
+        return AliasMatches(mark.Alias, alias);
+    }
+
+    // 表に送った行が今の印と一致するときだけ、その行を根拠にする。
+    bool LineBasis(string? fileName, int index, string? alias, out OtoMark mark, out int at)
+    {
+        mark = default;
+        at = -1;
+        if (string.IsNullOrEmpty(_folder) || string.IsNullOrEmpty(fileName) || !HasIni)
+            return false;
+        if (_sentRows != null && _sentStamp == RowStamp())
+        {
+            at = FindRow(_sentRows, fileName, index);
+            if (at < 0)
+                return false;
+            mark = _sentRows[at].ToMark();
+            return AliasMatches(mark.Alias, alias);
+        }
+
+        return IniLine(fileName, index, alias, out mark);
+    }
+
+    static bool AliasMatches(string stored, string? alias)
+    {
+        var left = stored.Replace("*", "").Trim();
         var right = (alias ?? "").Replace("*", "").Trim();
         return left.Equals(right, StringComparison.Ordinal);
     }
@@ -598,6 +683,8 @@ sealed class OtoBridge
         double Consonant,
         double Blank)
     {
+        public OtoMark ToMark() => new(Alias, Offset, Overlap, Preutter, Consonant, Blank);
+
         public object View() => new
         {
             file = File,
@@ -686,11 +773,28 @@ sealed class OtoBridge
             ? null
             : _files.FirstOrDefault(item => string.Equals(item.Name, fileName, StringComparison.OrdinalIgnoreCase));
 
-    // 解析キャッシュが無くても、フォルダの oto.ini からその WAV の行を出す。
-    List<OtoMark> IniMarks(string? fileName) =>
-        string.IsNullOrEmpty(_folder) || string.IsNullOrEmpty(fileName)
-            ? []
-            : OtoIniFile.MarksForFile(_folder, fileName);
+    // 表へ送った行が今の印と一致するあいだは、そこからその WAV の行を出す。
+    List<OtoMark> IniMarks(string? fileName)
+    {
+        if (string.IsNullOrEmpty(_folder) || string.IsNullOrEmpty(fileName))
+            return [];
+        lock (_gate)
+        {
+            if (_sentRows != null && _sentStamp == RowStamp())
+            {
+                var marks = new List<OtoMark>();
+                foreach (var row in _sentRows)
+                {
+                    if (row.File.Equals(fileName, StringComparison.OrdinalIgnoreCase))
+                        marks.Add(row.ToMark());
+                }
+
+                return marks;
+            }
+        }
+
+        return OtoIniFile.MarksForFile(_folder, fileName);
+    }
 
     double DurationOf(string fileName)
     {

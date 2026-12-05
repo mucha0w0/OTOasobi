@@ -1,4 +1,5 @@
-import { memo, useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { memo, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react"
+import { listScrollTop, listWindow } from "./listWindow"
 import {
   cellStar,
   cellText,
@@ -11,7 +12,10 @@ import {
   normalizeRect,
   pasteCommands,
   rectContains,
+  sheetColAt,
   sheetColumns,
+  sheetRowAt,
+  sheetRowHeight,
   tabCell,
   type CellPos,
 } from "./otoSheet"
@@ -29,38 +33,56 @@ export const OtoTable = memo(function OtoTable({
 }) {
   const [active, setActive] = useState<CellPos>({ row: 0, col: 0 })
   const [extent, setExtent] = useState<CellPos>({ row: 0, col: 0 })
-  const [draft, setDraft] = useState("")
   const [editAt, setEditAt] = useState<"cell" | null>(null)
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewHeight, setViewHeight] = useState(0)
+  const [headerHeight, setHeaderHeight] = useState(0)
+  const [rowHeight, setRowHeight] = useState(sheetRowHeight)
   const rowsRef = useRef(rows)
   const activeRef = useRef(active)
   const extentRef = useRef(extent)
-  const draftRef = useRef(draft)
+  const draftRef = useRef("")
   const editRef = useRef(editAt)
   const gridRef = useRef<HTMLDivElement>(null)
+  const scrollEl = useRef<HTMLDivElement>(null)
   const editorRef = useRef<HTMLInputElement>(null)
   const dragRef = useRef<"cell" | "col" | null>(null)
-  const scrollRef = useRef(false)
+  const revealRef = useRef(false)
   const skipCommit = useRef(false)
   const caretRef = useRef(false)
   const lockedRef = useRef(lockedFile)
+  const metrics = useRef({ rowHeight, header: headerHeight, viewHeight, count: rows.length })
   rowsRef.current = rows
   lockedRef.current = lockedFile
   activeRef.current = active
   extentRef.current = extent
-  draftRef.current = draft
   editRef.current = editAt
+  metrics.current = { rowHeight, header: headerHeight, viewHeight, count: rows.length }
+
+  const bodyHeight = Math.max(0, viewHeight - headerHeight)
+  const range = listWindow(scrollTop, bodyHeight, rowHeight, rows.length)
 
   useEffect(() => {
     setActive((pos) => clampPos(pos, rows.length))
     setExtent((pos) => clampPos(pos, rows.length))
   }, [rows.length])
 
-  useEffect(() => {
-    if (!scrollRef.current)
+  useLayoutEffect(() => {
+    const scroll = scrollEl.current
+    if (!scroll)
       return
-    scrollRef.current = false
-    gridRef.current?.querySelector<HTMLElement>("[data-active='true']")?.scrollIntoView({ block: "nearest", inline: "nearest" })
-  }, [active])
+    const live = metrics.current
+    if (revealRef.current) {
+      revealRef.current = false
+      const body = Math.max(0, scroll.clientHeight - live.header)
+      const top = listScrollTop(scroll.scrollTop, body, live.rowHeight, active.row)
+      if (top !== scroll.scrollTop)
+        scroll.scrollTop = top
+    }
+    const cell = scroll.querySelector<HTMLElement>("[data-active='true']")
+    if (cell)
+      revealCellX(scroll, cell)
+  }, [active, scrollTop, rows.length])
 
   useEffect(() => {
     const editor = editorRef.current
@@ -72,6 +94,20 @@ export const OtoTable = memo(function OtoTable({
     else
       editor.select()
   }, [editAt])
+
+  useLayoutEffect(() => {
+    measureSheet(scrollEl.current, setViewHeight, setHeaderHeight, setRowHeight)
+  }, [rows.length, range.start, range.end])
+
+  useEffect(() => {
+    const scroll = scrollEl.current
+    if (!scroll)
+      return
+    const measure = () => measureSheet(scroll, setViewHeight, setHeaderHeight, setRowHeight)
+    const observer = new ResizeObserver(measure)
+    observer.observe(scroll)
+    return () => observer.disconnect()
+  }, [rows.length])
 
   useEffect(() => {
     let frame = 0
@@ -88,14 +124,10 @@ export const OtoTable = memo(function OtoTable({
       const kind = dragRef.current
       if (!kind)
         return
-      const hit = document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-row][data-col]")
+      const hit = hitCell(scrollEl.current, event.clientX, event.clientY, metrics.current)
       if (!hit)
         return
-      const row = Number(hit.dataset.row)
-      const col = Number(hit.dataset.col)
-      if (!Number.isInteger(row) || !Number.isInteger(col))
-        return
-      pending = kind === "col" ? { row: rowsRef.current.length - 1, col } : { row, col }
+      pending = kind === "col" ? { row: rowsRef.current.length - 1, col: hit.col } : hit
       if (frame === 0)
         frame = requestAnimationFrame(flush)
     }
@@ -122,6 +154,8 @@ export const OtoTable = memo(function OtoTable({
   const rect = normalizeRect(active, extent)
   const current = rows[active.row]
   const shown = current ? cellText(current, active.col) : ""
+  const padAbove = range.start * rowHeight
+  const padBelow = (rows.length - range.end) * rowHeight
 
   function focusGrid() {
     gridRef.current?.focus({ preventScroll: true })
@@ -164,12 +198,11 @@ export const OtoTable = memo(function OtoTable({
       return
     caretRef.current = caret
     draftRef.current = initial
-    setDraft(initial)
     setEditAt("cell")
   }
 
   function moveActive(next: CellPos, extend: boolean) {
-    scrollRef.current = true
+    revealRef.current = true
     if (extend)
       setExtent(next)
     else {
@@ -191,6 +224,22 @@ export const OtoTable = memo(function OtoTable({
       setExtent(pos)
     }
     focusGrid()
+  }
+
+  function noteScroll() {
+    const scroll = scrollEl.current
+    if (!scroll)
+      return
+    const next = scroll.scrollTop
+    const live = metrics.current
+    setScrollTop((prev) => {
+      if (prev === next)
+        return prev
+      const body = Math.max(0, live.viewHeight - live.header)
+      const before = listWindow(prev, body, live.rowHeight, live.count)
+      const after = listWindow(next, body, live.rowHeight, live.count)
+      return before.start === after.start && before.end === after.end ? prev : next
+    })
   }
 
   return (
@@ -262,7 +311,7 @@ export const OtoTable = memo(function OtoTable({
         }
       }}
     >
-      <div className="sheet-scroll">
+      <div className="sheet-scroll" ref={scrollEl} onScroll={noteScroll}>
         <table className="sheet">
           <colgroup>
             <col className="sheet-col-file" />
@@ -279,7 +328,6 @@ export const OtoTable = memo(function OtoTable({
               {sheetColumns.map((item, col) => (
                 <th
                   key={item.id}
-                  data-row={0}
                   data-col={col}
                   title={item.title}
                   className={rect.c0 <= col && col <= rect.c1 ? "is-hot" : ""}
@@ -297,100 +345,159 @@ export const OtoTable = memo(function OtoTable({
             </tr>
           </thead>
           <tbody>
-            {rows.map((mark, row) => (
-              <tr key={`${mark.file}:${mark.mode ?? ""}:${mark.index}:${mark.autoAlias}`} className={lockedFile && sameName(mark.file, lockedFile) ? "is-analyzing" : ""}>
-                {sheetColumns.map((item, col) => {
-                  const here = active.row === row && active.col === col
-                  const inside = rectContains(rect, row, col)
-                  const edges = [
-                    inside && row === rect.r0 ? "inset 0 2px 0 var(--accent)" : "",
-                    inside && row === rect.r1 ? "inset 0 -2px 0 var(--accent)" : "",
-                    inside && col === rect.c0 ? "inset 2px 0 0 var(--accent)" : "",
-                    inside && col === rect.c1 ? "inset -2px 0 0 var(--accent)" : "",
-                  ].filter(Boolean).join(", ")
-                  const text = cellText(mark, col)
-                  const star = cellStar(mark, col)
-                  return (
-                    <td
-                      key={item.id}
-                      data-row={row}
-                      data-col={col}
-                      data-active={here ? "true" : "false"}
-                      className={`${item.align === "right" ? "is-num" : ""} ${star ? "is-tuned" : ""} ${inside && !here ? "is-selected" : ""} ${here ? "is-active" : ""}`}
-                      style={edges ? { boxShadow: edges } : undefined}
-                      title={item.kind === "file" ? mark.file : undefined}
-                      onPointerDown={(event) => {
-                        if (event.button !== 0)
-                          return
-                        selectCell({ row, col }, event.shiftKey)
-                        dragRef.current = event.shiftKey ? null : "cell"
-                      }}
-                      onDoubleClick={() => {
-                        if (here)
-                          beginEdit(text, false)
-                      }}
-                    >
-                      {here && editAt === "cell" ? (
-                        <input
-                          ref={editorRef}
-                          className="sheet-editor"
-                          aria-label={item.header}
-                          spellCheck={false}
-                          autoComplete="off"
-                          value={draft}
-                          onPointerDown={(event) => event.stopPropagation()}
-                          onChange={(event) => {
-                            draftRef.current = event.target.value
-                            setDraft(event.target.value)
-                          }}
-                          onBlur={() => {
-                            if (skipCommit.current) {
-                              skipCommit.current = false
-                              return
-                            }
-                            commitEdit()
-                          }}
-                          onPaste={(event) => {
-                            const pasted = event.clipboardData.getData("text/plain")
-                            if (!isBlock(pasted))
-                              return
-                            event.preventDefault()
-                            skipCommit.current = true
-                            editRef.current = null
-                            setEditAt(null)
-                            sendText(pasted, { row, col }, normalizeRect({ row, col }, { row, col }))
-                            focusGrid()
-                          }}
-                          onKeyDown={(event) => onEditorKey(event, commitEdit, () => {
-                            skipCommit.current = true
-                            editRef.current = null
-                            setEditAt(null)
-                            focusGrid()
-                          }, (next) => {
-                            skipCommit.current = true
-                            commitEdit()
-                            moveActive(next, false)
-                            focusGrid()
-                          }, { row, col }, rows.length)}
-                        />
-                      ) : (
-                        <span className="sheet-text">
-                          {star && item.align === "right" && <i className="sheet-star">*</i>}
-                          <span>{text}</span>
-                          {star && item.align === "left" && <i className="sheet-star">*</i>}
-                        </span>
-                      )}
-                    </td>
-                  )
-                })}
+            {padAbove > 0 && (
+              <tr className="sheet-pad" aria-hidden="true">
+                <td colSpan={sheetColumns.length} style={{ height: padAbove }} />
               </tr>
-            ))}
+            )}
+            {rows.slice(range.start, range.end).map((mark, offset) => {
+              const row = range.start + offset
+              return (
+                <tr key={`${mark.file}:${mark.mode ?? ""}:${mark.index}:${mark.autoAlias}`} className={lockedFile && sameName(mark.file, lockedFile) ? "is-analyzing" : ""}>
+                  {sheetColumns.map((item, col) => {
+                    const here = active.row === row && active.col === col
+                    const inside = rectContains(rect, row, col)
+                    const edges = [
+                      inside && row === rect.r0 ? "inset 0 2px 0 var(--accent)" : "",
+                      inside && row === rect.r1 ? "inset 0 -2px 0 var(--accent)" : "",
+                      inside && col === rect.c0 ? "inset 2px 0 0 var(--accent)" : "",
+                      inside && col === rect.c1 ? "inset -2px 0 0 var(--accent)" : "",
+                    ].filter(Boolean).join(", ")
+                    const text = cellText(mark, col)
+                    const star = cellStar(mark, col)
+                    return (
+                      <td
+                        key={item.id}
+                        data-row={row}
+                        data-col={col}
+                        data-active={here ? "true" : "false"}
+                        className={`${item.align === "right" ? "is-num" : ""} ${star ? "is-tuned" : ""} ${inside && !here ? "is-selected" : ""} ${here ? "is-active" : ""}`}
+                        style={edges ? { boxShadow: edges } : undefined}
+                        title={item.kind === "file" ? mark.file : undefined}
+                        onPointerDown={(event) => {
+                          if (event.button !== 0)
+                            return
+                          selectCell({ row, col }, event.shiftKey)
+                          dragRef.current = event.shiftKey ? null : "cell"
+                        }}
+                        onDoubleClick={() => {
+                          if (here)
+                            beginEdit(text, false)
+                        }}
+                      >
+                        {here && editAt === "cell" ? (
+                          <input
+                            key={`${row}:${col}`}
+                            ref={editorRef}
+                            className="sheet-editor"
+                            aria-label={item.header}
+                            spellCheck={false}
+                            autoComplete="off"
+                            defaultValue={draftRef.current}
+                            onPointerDown={(event) => event.stopPropagation()}
+                            onChange={(event) => {
+                              draftRef.current = event.target.value
+                            }}
+                            onBlur={() => {
+                              if (skipCommit.current) {
+                                skipCommit.current = false
+                                return
+                              }
+                              commitEdit()
+                            }}
+                            onPaste={(event) => {
+                              const pasted = event.clipboardData.getData("text/plain")
+                              if (!isBlock(pasted))
+                                return
+                              event.preventDefault()
+                              skipCommit.current = true
+                              editRef.current = null
+                              setEditAt(null)
+                              sendText(pasted, { row, col }, normalizeRect({ row, col }, { row, col }))
+                              focusGrid()
+                            }}
+                            onKeyDown={(event) => onEditorKey(event, commitEdit, () => {
+                              skipCommit.current = true
+                              editRef.current = null
+                              setEditAt(null)
+                              focusGrid()
+                            }, (next) => {
+                              skipCommit.current = true
+                              commitEdit()
+                              moveActive(next, false)
+                              focusGrid()
+                            }, { row, col }, rows.length)}
+                          />
+                        ) : (
+                          <span className="sheet-text">
+                            {star && item.align === "right" && <i className="sheet-star">*</i>}
+                            <span>{text}</span>
+                            {star && item.align === "left" && <i className="sheet-star">*</i>}
+                          </span>
+                        )}
+                      </td>
+                    )
+                  })}
+                </tr>
+              )
+            })}
+            {padBelow > 0 && (
+              <tr className="sheet-pad" aria-hidden="true">
+                <td colSpan={sheetColumns.length} style={{ height: padBelow }} />
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
     </div>
   )
 }, (prev, next) => prev.rows === next.rows && prev.lockedFile === next.lockedFile)
+
+function measureSheet(
+  scroll: HTMLDivElement | null,
+  setViewHeight: Dispatch<SetStateAction<number>>,
+  setHeaderHeight: Dispatch<SetStateAction<number>>,
+  setRowHeight: Dispatch<SetStateAction<number>>,
+) {
+  if (!scroll)
+    return
+  const view = scroll.clientHeight
+  const header = Math.round(scroll.querySelector("thead")?.getBoundingClientRect().height ?? 0)
+  const row = Math.round(scroll.querySelector("tbody tr:not(.sheet-pad)")?.getBoundingClientRect().height ?? 0) || sheetRowHeight
+  setViewHeight((prev) => prev === view ? prev : view)
+  setHeaderHeight((prev) => prev === header ? prev : header)
+  setRowHeight((prev) => prev === row ? prev : row)
+}
+
+function hitCell(
+  scroll: HTMLDivElement | null,
+  clientX: number,
+  clientY: number,
+  metrics: { rowHeight: number; header: number; count: number },
+): CellPos | null {
+  if (!scroll || metrics.count <= 0)
+    return null
+  const heads = scroll.querySelectorAll("thead th")
+  if (heads.length === 0)
+    return null
+  const edges: number[] = []
+  heads.forEach((head) => edges.push(head.getBoundingClientRect().left))
+  const box = scroll.getBoundingClientRect()
+  const contentY = clientY - box.top + scroll.scrollTop
+  return {
+    row: sheetRowAt(contentY, metrics.header, metrics.rowHeight, metrics.count),
+    col: sheetColAt(clientX, edges),
+  }
+}
+
+function revealCellX(scroll: HTMLElement, cell: HTMLElement) {
+  const view = scroll.getBoundingClientRect()
+  const box = cell.getBoundingClientRect()
+  if (box.left < view.left)
+    scroll.scrollLeft -= view.left - box.left
+  else if (box.right > view.right)
+    scroll.scrollLeft += box.right - view.right
+}
 
 function onEditorKey(
   event: KeyboardEvent<HTMLInputElement>,

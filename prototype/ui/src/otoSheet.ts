@@ -50,6 +50,32 @@ export function rectContains(rect: CellRect, row: number, col: number): boolean 
   return row >= rect.r0 && row <= rect.r1 && col >= rect.c0 && col <= rect.c1
 }
 
+export const sheetRowHeight = 24
+
+// contentY はスクロール中身の上端から。見出しの高さより下を行高で割る。
+export function sheetRowAt(contentY: number, headerHeight: number, rowHeight: number, count: number): number {
+  if (count <= 0 || rowHeight <= 0)
+    return 0
+  const row = Math.floor((contentY - headerHeight) / rowHeight)
+  if (row < 0)
+    return 0
+  if (row >= count)
+    return count - 1
+  return row
+}
+
+// edges は各列の左端。ポインタが左端より左なら先頭、最後の列の左端以降なら末尾。
+export function sheetColAt(x: number, edges: readonly number[]): number {
+  if (edges.length === 0)
+    return 0
+  let col = 0
+  for (let i = 1; i < edges.length; i++) {
+    if (x >= edges[i])
+      col = i
+  }
+  return col
+}
+
 export function clampPos(pos: CellPos, rowCount: number, colCount = sheetColumns.length): CellPos {
   const lastRow = Math.max(0, rowCount - 1)
   const lastCol = Math.max(0, colCount - 1)
