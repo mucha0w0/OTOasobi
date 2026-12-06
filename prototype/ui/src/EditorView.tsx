@@ -562,6 +562,10 @@ export function EditorView(props: EditorProps) {
                     blocked={Boolean(recLine?.error)}
                     monitor={monitor}
                     setMonitor={setMonitor}
+                    voice={voice}
+                    folders={tree.flatMap((row) => row.name === "" ? [] : [row.name])}
+                    onVoice={(name) => sendRef.current({ type: "voice", name })}
+                    onCreateFolder={(name) => sendRef.current({ type: "voice", op: "create", name })}
                     send={(command) => sendRef.current(command)}
                   />
                 )

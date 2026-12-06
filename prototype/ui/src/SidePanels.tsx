@@ -23,6 +23,10 @@ export function RecPanel({
   blocked,
   monitor,
   setMonitor,
+  voice,
+  folders,
+  onVoice,
+  onCreateFolder,
   send,
 }: {
   bus: LiveBus
@@ -39,13 +43,78 @@ export function RecPanel({
   blocked?: boolean
   monitor: boolean
   setMonitor: (on: boolean) => void
+  voice: string
+  folders: string[]
+  onVoice: (name: string) => void
+  onCreateFolder: (name: string) => void
   send: (command: PageCommand) => void
 }) {
   const capture = useCapture(bus)
   const recording = capture?.recording ?? false
+  const [naming, setNaming] = useState(false)
+  const [folderName, setFolderName] = useState("")
+  const pendingFolder = useRef<string | null>(null)
+  useEffect(() => {
+    if (pendingFolder.current != null && voice === pendingFolder.current) {
+      pendingFolder.current = null
+      setNaming(false)
+    }
+  }, [voice])
+  const known = folders.includes(voice)
   return (
     <div className="flex h-full flex-col text-sm">
       <div className="flex flex-1 flex-col gap-3 overflow-auto p-3">
+        <label className="grid gap-1">
+          保存場所
+          <select
+            className="field"
+            value={voice}
+            onChange={(event) => {
+              const value = event.target.value
+              if (value === "\u0000") {
+                setNaming(true)
+                setFolderName("")
+                return
+              }
+              setNaming(false)
+              pendingFolder.current = null
+              if (value !== voice)
+                onVoice(value)
+            }}
+          >
+            <option value="">root</option>
+            {folders.map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
+            {voice.length > 0 && !known && <option value={voice}>{voice}</option>}
+            <option value={"\u0000"}>新しいフォルダ</option>
+          </select>
+        </label>
+        {naming && (
+          <form
+            className="grid gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              const name = folderName.trim()
+              if (name.length === 0)
+                return
+              pendingFolder.current = name
+              onCreateFolder(name)
+            }}
+          >
+            <input
+              className="field"
+              aria-label="フォルダ名"
+              value={folderName}
+              autoFocus
+              onChange={(event) => setFolderName(event.target.value)}
+            />
+            <div className="flex gap-2">
+              <button type="button" className="ghost-button flex-1" onClick={() => { pendingFolder.current = null; setNaming(false) }}>キャンセル</button>
+              <button type="submit" className="accent-button flex-1" disabled={folderName.trim().length === 0}>作成</button>
+            </div>
+          </form>
+        )}
         <label className="flex gap-2">
           <input type="checkbox" checked={useGuide} onChange={(event) => setUseGuide(event.target.checked)} />
           ガイドBGMを使用する
