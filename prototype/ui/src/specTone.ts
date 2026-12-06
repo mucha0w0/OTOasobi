@@ -48,7 +48,7 @@ export function decodeBase64(value: string): Uint8Array {
   return bytes
 }
 
-// 0 が 1/4、中央が今の色、1 が 4 倍。上へ動かすほど弱い帯も残る。
+// 0 が 1/4、中央が今の色、1 が 4 倍。右へ動かすほど弱い帯も残る。
 export function specSensitivity(position: number): number {
   const t = Math.min(1, Math.max(0, position))
   return 4 ** ((t - 0.5) * 2)

@@ -12,7 +12,7 @@ describe("スペクトログラムの色", () => {
     expect([...decodeBase64(btoa("\x00\xff"))]).toEqual([0, 255])
   })
 
-  it("中央の強度は色番号のままで、上は明るく下は暗い", () => {
+  it("中央の強度は色番号のままで、右は明るく左は暗い", () => {
     expect(specSensitivity(0.5)).toBe(1)
     expect(specSensitivity(0)).toBeCloseTo(0.25)
     expect(specSensitivity(1)).toBeCloseTo(4)
