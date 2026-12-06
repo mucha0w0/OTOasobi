@@ -27,7 +27,7 @@ import { connectHost } from "./host"
 import { contains, createDefault, hidePane, idsOf, showPane, type LayoutNode, type PaneBox } from "./layout"
 import { panelWatch, sameWatch } from "./panelWatch"
 import { createLiveBus, type LiveBus } from "./live"
-import { previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectAudition, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
+import { previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectAudition, type EffectsEvent, type FrqSpecEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
 import type { NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
 import type { GuideFileState } from "./SidePanels"
@@ -173,6 +173,7 @@ export function App() {
   const [waiting, setWaiting] = useState(false)
   const [frqCount, setFrqCount] = useState({ wavs: 0, frqs: 0, busy: false })
   const [frqView, setFrqView] = useState<FrqViewEvent | null>(null)
+  const [frqSpec, setFrqSpec] = useState<FrqSpecEvent | null>(null)
   const [recList, setRecList] = useState<RecListEvent | null>(null)
   const [recIndex, setRecIndex] = useState<number | null>(null)
   const [recFilter, setRecFilter] = useState<"all" | "todo" | "done" | "extra">("all")
@@ -1184,6 +1185,7 @@ export function App() {
     bands,
     setFrqCount,
     setFrqView,
+    setFrqSpec,
     setRecList,
     recFilterRef,
     setRecIndex,
@@ -1331,6 +1333,7 @@ export function App() {
       frqPreutter={frqPreutter}
       changeFrq={changeFrq}
       frqView={frqView}
+      frqSpec={frqSpec}
       takeWave={takeWave}
       takePlay={takePlay}
       effects={effects}

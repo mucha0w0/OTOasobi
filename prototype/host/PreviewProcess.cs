@@ -62,6 +62,29 @@ sealed class PreviewProcess : IDisposable
         return Read(doc.RootElement);
     }
 
+    public async Task<FrqSpecPicture> LoadFrqSpecAsync(string path)
+    {
+        var id = Interlocked.Increment(ref _nextId);
+        var done = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+        lock (_pending)
+            _pending[id] = new Pending(done, null);
+        var request = JsonSerializer.Serialize(new
+        {
+            id,
+            cmd = "frqSpec",
+            path,
+        });
+        lock (_writeLock)
+        {
+            _input.WriteLine(request);
+            _input.Flush();
+        }
+
+        var line = await done.Task.ConfigureAwait(false);
+        using var doc = JsonDocument.Parse(line);
+        return ReadFrqSpec(doc.RootElement);
+    }
+
     public void Dispose()
     {
         if (_disposed)
@@ -86,6 +109,30 @@ sealed class PreviewProcess : IDisposable
         }
 
         _process.Dispose();
+    }
+
+    static FrqSpecPicture ReadFrqSpec(JsonElement root)
+    {
+        var ok = root.TryGetProperty("ok", out var okValue) && okValue.GetBoolean();
+        string? error = root.TryGetProperty("error", out var errorValue) ? errorValue.GetString() : null;
+        var spec = root.TryGetProperty("spec_index", out var specValue) ? specValue.GetString() ?? "" : "";
+        var skipped = root.TryGetProperty("skipped", out var skippedValue)
+            && skippedValue.ValueKind == JsonValueKind.True;
+        var sampleRate = 0;
+        if (root.TryGetProperty("sr", out var srValue) && srValue.TryGetInt32(out var parsed))
+            sampleRate = parsed;
+        return new FrqSpecPicture(
+            ok,
+            error,
+            spec,
+            Count(root, "spec_columns"),
+            Count(root, "spec_rows"),
+            skipped,
+            Number(root, "spec_t0"),
+            Number(root, "spec_t1"),
+            sampleRate,
+            Number(root, "fmin"),
+            Number(root, "fmax"));
     }
 
     static PreviewPicture Read(JsonElement root)
@@ -211,6 +258,19 @@ sealed class Pending(TaskCompletionSource<string> done, Action<PreviewPicture>? 
     public TaskCompletionSource<string> Done { get; } = done;
     public Action<PreviewPicture>? OnWave { get; } = onWave;
 }
+
+sealed record FrqSpecPicture(
+    bool Ok,
+    string? Error,
+    string Spec,
+    int SpecColumns,
+    int SpecRows,
+    bool Skipped,
+    double SpecT0,
+    double SpecT1,
+    int SampleRate,
+    double Fmin,
+    double Fmax);
 
 sealed record PreviewPicture(
     bool Ok,

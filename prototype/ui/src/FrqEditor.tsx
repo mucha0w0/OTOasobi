@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { bitmapRatio, canvasContext } from "./bitmap"
 import { layoutHeld, subscribeLayoutHold } from "./layoutHold"
-import { IconButton, IconPen } from "./IconButton"
-import { frqRuler, frqRow, frqUnvoiced, isBlack, midiOf, noteName, pitchSpan } from "./frqRoll"
-import type { FrqViewEvent, PageCommand } from "./protocol"
+import { IconButton, IconGraph, IconPen } from "./IconButton"
+import { fillSpecSheet, frqRuler, frqRow, frqUnvoiced, isBlack, midiOf, noteName, pitchSpan, specX } from "./frqRoll"
+import type { FrqSpecEvent, FrqViewEvent, PageCommand } from "./protocol"
+import { specImage } from "./specTone"
 
 function localFrame(origin: HTMLDivElement, clientX: number, scrollLeft: number, pixels: number, length: number) {
   const rect = origin.getBoundingClientRect()
@@ -19,10 +20,12 @@ function keyColor(midi: number, dark: boolean) {
 
 export function FrqEditor({
   view,
+  spec,
   send,
   appearance,
 }: {
   view: FrqViewEvent | null
+  spec: FrqSpecEvent | null
   send: (command: PageCommand) => void
   appearance: string
 }) {
@@ -43,6 +46,10 @@ export function FrqEditor({
       canvasContext(node)
   }, [])
   const [pen, setPen] = useState(false)
+  const [showSpec, setShowSpec] = useState(false)
+  const sendRef = useRef(send)
+  sendRef.current = send
+  const specSheet = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null)
   const [selected, setSelected] = useState<number[]>([])
   const [scrollX, setScrollX] = useState(0)
   const [scrollY, setScrollY] = useState(0)
@@ -61,6 +68,12 @@ export function FrqEditor({
   useEffect(() => {
     setSelected([])
   }, [view?.name])
+
+  useEffect(() => {
+    if (!showSpec || !view?.name || (view.frequency?.length ?? 0) === 0)
+      return
+    sendRef.current({ type: "frq", op: "spec" })
+  }, [showSpec, view?.name, view?.frequency?.length])
 
   useEffect(() => {
     const yScroll = yScrollRef.current
@@ -152,6 +165,27 @@ export function FrqEditor({
       ctx.fillStyle = keyColor(midi, dark)
       ctx.fillRect(0, y, width, frqRow)
     }
+    const background = showSpec && spec && view?.name && spec.name === view.name ? spec : null
+    if (background) {
+      const sheet = specSheetFor(background, span.high)
+      const band = specX(background.specT0, background.specT1, view?.hop ?? 0, view?.sampleRate ?? 0, frequency.length, width)
+      if (sheet && band) {
+        ctx.save()
+        ctx.imageSmoothingEnabled = false
+        ctx.drawImage(sheet, band.x, frqRuler, band.w, sheet.height)
+        ctx.beginPath()
+        ctx.rect(band.x, frqRuler, band.w, sheet.height)
+        ctx.clip()
+        ctx.fillStyle = dark ? "rgba(0, 0, 0, 0.28)" : "rgba(0, 0, 0, 0.16)"
+        for (let midi = span.low; midi <= span.high; midi++) {
+          if (!isBlack(midi))
+            continue
+          const y = frqRuler + (span.high - midi) * frqRow
+          ctx.fillRect(0, y, width, frqRow)
+        }
+        ctx.restore()
+      }
+    }
     const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#0f766e"
     frequency.forEach((hz, frame) => {
       if (!(hz > 0) || !Number.isFinite(hz))
@@ -161,7 +195,29 @@ export function FrqEditor({
       ctx.fillStyle = chosen.has(frame) ? accent : "#fb923c"
       ctx.fillRect(x, y + 4, Math.max(2, pixels - 1), 6)
     })
-  }, [appearance, frequency, pianoHeight, pixels, selected, span.high, span.low, width])
+  }, [appearance, frequency, pianoHeight, pixels, selected, showSpec, spec, span.high, span.low, view?.hop, view?.name, view?.sampleRate, width])
+
+  function specSheetFor(background: FrqSpecEvent, high: number) {
+    const keyHeight = (high - span.low + 1) * frqRow
+    const key = `${background.name}:${background.specColumns}:${background.specRows}:${span.low}:${high}:${background.fmin}:${background.fmax}:${keyHeight}`
+    const cached = specSheet.current
+    if (cached?.key === key)
+      return cached.canvas
+    const image = specImage(background.indices, background.specColumns, background.specRows)
+    if (!image)
+      return null
+    const canvas = document.createElement("canvas")
+    canvas.width = image.width
+    canvas.height = keyHeight
+    const ctx = canvas.getContext("2d")
+    if (!ctx)
+      return null
+    const out = ctx.createImageData(image.width, keyHeight)
+    fillSpecSheet(image.data, image.width, image.height, out.data, keyHeight, high, background.fmin, background.fmax)
+    ctx.putImageData(out, 0, 0)
+    specSheet.current = { key, canvas }
+    return canvas
+  }
 
   useLayoutEffect(() => {
     const canvas = laneRef.current
@@ -274,6 +330,9 @@ export function FrqEditor({
       <div className="frq-tools">
         <IconButton label="ペン" accent={pen} onClick={() => setPen((value) => !value)}>
           <IconPen />
+        </IconButton>
+        <IconButton label="スペクトログラム" accent={showSpec} onClick={() => setShowSpec((value) => !value)}>
+          <IconGraph />
         </IconButton>
         <button type="button" className="ghost-button" disabled={selected.length === 0} onClick={() => send({ type: "frq", op: "octave", frames: selected, octaves: 1 })}>
           +12

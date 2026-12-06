@@ -115,6 +115,17 @@ export function IconPen() {
   )
 }
 
+export function IconGraph() {
+  return (
+    <Glyph>
+      <path d="M2.5 13.5 H13.5" {...stroke} />
+      <path d="M4.5 13.5 V9.5" {...stroke} />
+      <path d="M8 13.5 V4" {...stroke} />
+      <path d="M11.5 13.5 V7" {...stroke} />
+    </Glyph>
+  )
+}
+
 export function IconTrash() {
   return (
     <Glyph>

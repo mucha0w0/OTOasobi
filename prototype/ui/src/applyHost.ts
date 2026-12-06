@@ -9,7 +9,7 @@ import { firstRecRow, type ListPane } from "./listSelect"
 import type { LiveBus } from "./live"
 import { noticeTone, type NoticeTone } from "./notice"
 import { mergePreview, rememberPicture, type KeptPicture } from "./previewKeep"
-import { iniMarksForFile, type BankEvent, type DeviceInfo, type EffectAudition, type EffectsEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
+import { iniMarksForFile, type BankEvent, type DeviceInfo, type EffectAudition, type EffectsEvent, type FrqSpecEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
 import type { GuideFileState } from "./SidePanels"
 import type { PhoneSpan } from "./spans"
 import type { ThemeChoice } from "./theme"
@@ -120,6 +120,7 @@ export type HostApply = {
   bands: { current: Set<BandHandle> }
   setFrqCount: Dispatch<SetStateAction<{ wavs: number; frqs: number; busy: boolean }>>
   setFrqView: Dispatch<SetStateAction<FrqViewEvent | null>>
+  setFrqSpec: Dispatch<SetStateAction<FrqSpecEvent | null>>
   setRecList: Dispatch<SetStateAction<RecListEvent | null>>
   recFilterRef: { current: "all" | "todo" | "done" | "extra" }
   setRecIndex: Dispatch<SetStateAction<number | null>>
@@ -535,6 +536,9 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
         break
       case "frqView":
         ctx.setFrqView(event)
+        break
+      case "frqSpec":
+        ctx.setFrqSpec(event)
         break
       case "recList": {
         const snap = ctx.snapRef.current ?? emptySnapshot()

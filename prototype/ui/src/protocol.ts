@@ -26,6 +26,7 @@ export type PageCommand =
   | { type: "frq"; op: "stroke"; points: { frame: number; midi: number; unvoiced: boolean }[] }
   | { type: "frq"; op: "octave"; frames: number[]; octaves: number }
   | { type: "frq"; op: "clear"; frames: number[] }
+  | { type: "frq"; op: "spec" }
   | { type: "bank"; generation: number; name: string; image: string; sample: string; author: string; web: string; profile: BankRow[]; extra: string; readme: string; voice: string; version: string; locales: BankLocale[]; portrait: string; opacity: number; height: number }
   | { type: "voice"; name: string; op?: "create" }
   | { type: "prefix"; color?: string; note: string; prefix: string; suffix: string; set?: boolean }
@@ -137,6 +138,7 @@ export type HostEvent =
   | { type: "recordCue"; sing: string }
   | { type: "frq"; wavs: number; frqs: number; busy: boolean }
   | FrqViewEvent
+  | FrqSpecEvent
   | RecListEvent
   | RecSettingsEvent
   | BankEvent
@@ -183,6 +185,19 @@ export type FrqViewEvent = {
   sampleRate: number
   frequency: number[]
   error: string | null
+}
+
+export type FrqSpecEvent = {
+  type: "frqSpec"
+  name: string
+  indices: Uint8Array
+  specColumns: number
+  specRows: number
+  specT0: number
+  specT1: number
+  sampleRate: number
+  fmin: number
+  fmax: number
 }
 
 export type RecLineInfo = {
@@ -465,6 +480,19 @@ export function parseHostEvent(value: unknown): HostEvent | null {
           ? value.frequency.filter((item): item is number => typeof item === "number" && Number.isFinite(item))
           : [],
         error: typeof value.error === "string" ? value.error : null,
+      }
+    case "frqSpec":
+      return {
+        type: "frqSpec",
+        name: typeof value.name === "string" ? value.name : "",
+        indices: decodeBase64(typeof value.spec === "string" ? value.spec : ""),
+        specColumns: numberOr(value.specColumns, 0),
+        specRows: numberOr(value.specRows, 0),
+        specT0: numberOr(value.specT0, 0),
+        specT1: numberOr(value.specT1, 0),
+        sampleRate: numberOr(value.sampleRate, 0),
+        fmin: numberOr(value.fmin, 0),
+        fmax: numberOr(value.fmax, 0),
       }
     case "recList":
       return parseRecList(value)

@@ -17,7 +17,7 @@ import { OtoTable } from "./OtoTable"
 import { AnalyzePanel, OtoIni, OtoSettings } from "./OtoPanels"
 import { PluginFrame, type PluginContext } from "./PluginFrame"
 import { type PresetLists } from "./previewKeep"
-import type { BankEvent, EffectAudition, EffectsEvent, FrqViewEvent, LayoutTemplateItem, NoiseWaveEvent, OtoMark, OtoState, PageCommand, PluginItem, PluginReply, PrefixEvent, RecListEvent, RecLineInfo } from "./protocol"
+import type { BankEvent, EffectAudition, EffectsEvent, FrqSpecEvent, FrqViewEvent, LayoutTemplateItem, NoiseWaveEvent, OtoMark, OtoState, PageCommand, PluginItem, PluginReply, PrefixEvent, RecListEvent, RecLineInfo } from "./protocol"
 import { RecListPanel, RecScriptPanel } from "./RecPanels"
 import { LogBar, ToneRow, type NoticeTone } from "./notice"
 import type { PointerBus } from "./ruler"
@@ -151,6 +151,7 @@ export type EditorProps = {
   frqPreutter: FrqRadios["preutter"]
   changeFrq: (next: FrqRadios) => void
   frqView: FrqViewEvent | null
+  frqSpec: FrqSpecEvent | null
   takeWave: { name: string; lo: number[]; hi: number[]; duration: number } | null
   takePlay: { playing: boolean; position: number; duration: number }
   effects: EffectsEvent | null
@@ -332,6 +333,7 @@ export function EditorView(props: EditorProps) {
     frqPreutter,
     changeFrq,
     frqView,
+    frqSpec,
     takeWave,
     takePlay,
     effects,
@@ -643,7 +645,7 @@ export function EditorView(props: EditorProps) {
                   />
                 )
               if (id === "frqEdit")
-                return <FrqEditor view={frqView} appearance={appearance} send={(command) => sendRef.current(command)} />
+                return <FrqEditor view={frqView} spec={frqSpec} appearance={appearance} send={(command) => sendRef.current(command)} />
               if (id === "otoParams")
                 return <OtoTable rows={oto?.rows ?? []} lockedFile={analyzingFile} send={(command) => sendRef.current(command)} />
               if (id === "level")

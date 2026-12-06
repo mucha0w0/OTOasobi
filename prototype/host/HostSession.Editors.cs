@@ -280,7 +280,62 @@ sealed partial class HostSession
                 lock (_frqGate)
                     PostFrqEdit(_frq.ClearPitch(Property(root, "frames")));
                 break;
+            case "spec":
+                RequestFrqSpec();
+                break;
         }
+    }
+
+    void RequestFrqSpec()
+    {
+        if (_disposed || string.IsNullOrEmpty(_wavPath))
+            return;
+        var path = _wavPath;
+        var generation = Interlocked.Increment(ref _frqSpecGen);
+        var name = Path.GetFileNameWithoutExtension(path);
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var picture = await PreviewEngine().LoadFrqSpecAsync(path).ConfigureAwait(false);
+                if (_disposed || generation != Volatile.Read(ref _frqSpecGen))
+                    return;
+                if (!string.Equals(path, _wavPath, StringComparison.OrdinalIgnoreCase))
+                    return;
+                if (!picture.Ok)
+                {
+                    Post(new { type = "failed", message = picture.Error ?? "スペクトログラムを作れませんでした。" });
+                    return;
+                }
+
+                if (picture.Skipped || picture.SpecColumns < 1 || picture.SpecRows < 1)
+                    return;
+                Post(new
+                {
+                    type = "frqSpec",
+                    name,
+                    spec = picture.Spec,
+                    specColumns = picture.SpecColumns,
+                    specRows = picture.SpecRows,
+                    specT0 = picture.SpecT0,
+                    specT1 = picture.SpecT1,
+                    sampleRate = picture.SampleRate,
+                    fmin = picture.Fmin,
+                    fmax = picture.Fmax,
+                });
+            }
+            catch (Exception ex) when (ex is IOException or FileNotFoundException or JsonException)
+            {
+                if (_python != null && !_python.Alive)
+                {
+                    _python.Dispose();
+                    _python = null;
+                }
+
+                if (!_disposed && generation == Volatile.Read(ref _frqSpecGen))
+                    Post(new { type = "failed", message = ex.Message });
+            }
+        });
     }
 
     async Task WriteFrqAsync(string? mode, bool clear, IReadOnlyList<string> names)

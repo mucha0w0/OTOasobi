@@ -70,6 +70,7 @@ sealed partial class HostSession : IDisposable
     bool _ready;
     bool _disposed;
     int _previewGen;
+    int _frqSpecGen;
     int _otoGen;
     int _otoRowGen;
     int _otoPatchGen;

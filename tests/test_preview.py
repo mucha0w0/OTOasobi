@@ -23,6 +23,7 @@ from otoasobi.preview import (  # noqa: E402
     index_wave,
     render_index,
     render_preview,
+    frq_spectrogram,
     spectrogram_only,
     waveform_view,
 )
@@ -107,6 +108,17 @@ class PreviewTests(unittest.TestCase):
             film_for(np.zeros(3000, dtype=np.float64), 8000, key=("n", index))
         self.assertNotIn(("n", 0), preview_module._films)
         self.assertIn(("n", FILM_KEEP), preview_module._films)
+
+    def test_frq_spectrogram_covers_the_file(self) -> None:
+        y = np.zeros(1600, dtype=np.float64)
+        spec, columns, rows, t0, t1, fmin, fmax = frq_spectrogram(y, 8000)
+        self.assertEqual(t0, 0.0)
+        self.assertGreater(t1, t0)
+        self.assertGreater(columns, 0)
+        self.assertGreater(rows, 0)
+        self.assertEqual(len(spec), columns * rows)
+        self.assertLess(fmin, fmax)
+        self.assertLessEqual(fmax, 4000.0)
 
     def test_lut_ends(self) -> None:
         self.assertEqual(_LUT[0].tolist(), [0, 0, 4])

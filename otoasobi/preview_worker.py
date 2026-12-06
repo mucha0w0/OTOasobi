@@ -15,7 +15,15 @@ import traceback
 from collections import OrderedDict, deque
 from collections.abc import Callable
 
-from otoasobi.preview import FilmSkipped, film_ready, index_wave, render_index, render_preview, spectrogram_only
+from otoasobi.preview import (
+    FilmSkipped,
+    film_ready,
+    frq_spectrogram,
+    index_wave,
+    render_index,
+    render_preview,
+    spectrogram_only,
+)
 from otoasobi.wavload import load_wav
 
 _WAV_KEEP = 12
@@ -157,20 +165,24 @@ def _parse_request(line: str) -> dict | None:
     return request
 
 
-def _waiting() -> bool:
-    with _lines_cv:
-        for line in _lines:
-            try:
-                request = json.loads(line)
-            except json.JSONDecodeError:
-                continue
-            if isinstance(request, dict) and request.get("cmd") == "preview":
-                return True
-    return False
+def _waiting_for(cmd: str) -> Callable[[], bool]:
+    def waiting() -> bool:
+        with _lines_cv:
+            for line in _lines:
+                try:
+                    request = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(request, dict) and request.get("cmd") == cmd:
+                    return True
+        return False
+
+    return waiting
 
 
 def _coalesce(request: dict) -> dict:
-    if request.get("cmd") != "preview":
+    cmd = request.get("cmd")
+    if cmd not in ("preview", "frqSpec"):
         return request
     while True:
         line = _pull_line(False)
@@ -179,7 +191,7 @@ def _coalesce(request: dict) -> dict:
         nxt = _parse_request(line)
         if nxt is None:
             continue
-        if nxt.get("cmd") != "preview":
+        if nxt.get("cmd") != cmd:
             with _lines_cv:
                 _lines.appendleft(line)
             return request
@@ -187,15 +199,38 @@ def _coalesce(request: dict) -> dict:
         request = nxt
 
 
+def _frq_spec_payload(path: str, waiting: Callable[[], bool]) -> dict:
+    y, sr, key = _load_cached(path)
+    try:
+        spec, columns, rows, t0, t1, fmin, fmax = frq_spectrogram(y, sr, waiting, key)
+    except FilmSkipped:
+        return {"ok": True, "skipped": True}
+    return {
+        "ok": True,
+        "spec_index": base64.b64encode(spec).decode("ascii"),
+        "spec_columns": columns,
+        "spec_rows": rows,
+        "spec_t0": t0,
+        "spec_t1": t1,
+        "sr": int(sr),
+        "fmin": fmin,
+        "fmax": fmax,
+    }
+
+
 def _dispatch(request: dict) -> None:
     request_id = request.get("id")
     try:
-        if request.get("cmd") != "preview":
+        cmd = request.get("cmd")
+        if cmd not in ("preview", "frqSpec"):
             raise RuntimeError("未対応のコマンドです")
         path = request.get("path")
         if not isinstance(path, str) or not path:
             raise RuntimeError("path がありません")
-        payload = preview_payload(path, request, request_id, _respond, _waiting)
+        if cmd == "frqSpec":
+            payload = _frq_spec_payload(path, _waiting_for("frqSpec"))
+        else:
+            payload = preview_payload(path, request, request_id, _respond, _waiting_for("preview"))
     except Exception as exc:
         traceback.print_exc()
         _respond({"id": request_id, "ok": False, "error": str(exc)})

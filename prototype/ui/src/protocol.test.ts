@@ -185,6 +185,20 @@ describe("ホストのメッセージ", () => {
       sampleRate: 44100,
       frequency: [440, 0],
     })).toMatchObject({ type: "frqView", frequency: [440, 0], error: null })
+    const frqSpec = parseHostEvent({
+      type: "frqSpec",
+      name: "あ",
+      spec: "qqo=",
+      specColumns: 2,
+      specRows: 1,
+      specT0: 0,
+      specT1: 1.2,
+      sampleRate: 44100,
+      fmin: 40,
+      fmax: 8000,
+    })
+    expect(frqSpec && frqSpec.type === "frqSpec" && [...frqSpec.indices]).toEqual([...decodeBase64("qqo=")])
+    expect(frqSpec).toMatchObject({ name: "あ", specColumns: 2, specRows: 1, fmin: 40, fmax: 8000 })
     expect(parseHostEvent({
       type: "templates",
       items: [{ name: "初期配置", builtIn: true }, { name: "原音", builtIn: false }, { name: 1 }],

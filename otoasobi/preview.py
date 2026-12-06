@@ -120,13 +120,19 @@ def waveform_view(
     return lo, hi, wt0, wt1, False
 
 
+def mel_edges(sr: int) -> tuple[float, float]:
+    """表示用メルの下限と上限。フィルムと frq の背景で同じ値を使う。"""
+    fmax = min(8000.0, sr / 2.0) if sr > 0 else 0.0
+    fmin = min(40.0, fmax * 0.25) if fmax > 0 else 0.0
+    return fmin, fmax
+
+
 def _filterbank(sr: int, n_fft: int, n_mels: int) -> np.ndarray:
     key = (sr, n_fft, n_mels)
     cached = _FB.get(key)
     if cached is not None:
         return cached
-    fmax = min(8000.0, sr / 2.0)
-    fmin = min(40.0, fmax * 0.25)
+    fmin, fmax = mel_edges(sr)
     bank, _centers = _mel_filterbank(sr, n_fft, n_mels, fmin, fmax)
     _FB[key] = bank
     return bank
@@ -320,8 +326,7 @@ def _build_film(y: np.ndarray, sr: int, stop=None) -> Film:
     if sr <= 0 or n == 0:
         return Film(np.zeros((n_mels, 1), dtype=np.float32), hop, sr, n)
     emphasized = _preemphasize(y)
-    fmax = min(8000.0, sr / 2.0)
-    fmin = min(40.0, fmax * 0.25)
+    fmin, fmax = mel_edges(sr)
     bank = _filterbank(sr, n_fft, n_mels).T
     pad = win // 2
     padded = np.pad(emphasized, (pad, pad))
@@ -466,6 +471,21 @@ def render_index(
         sr=int(sr),
         duration=duration,
     )
+
+
+def frq_spectrogram(
+    y: np.ndarray,
+    sr: int,
+    stop=None,
+    key: object = None,
+) -> tuple[bytes, int, int, float, float, float, float]:
+    """ファイル全体の色番号。行は高い帯が先。時刻は spec の範囲。"""
+    n = int(np.asarray(y).reshape(-1).shape[0])
+    duration = n / float(sr) if sr > 0 and n else 0.0
+    end = duration if duration > 0 else 1.0
+    spec, columns, rows, t0, t1 = spectrogram_index(y, sr, 0.0, end, INDEX_COLUMNS, stop, key)
+    fmin, fmax = mel_edges(sr)
+    return spec, columns, rows, t0, t1, fmin, fmax
 
 
 def spectrogram_only(
