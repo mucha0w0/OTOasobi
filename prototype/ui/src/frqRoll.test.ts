@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fillSpecSheet, frqRow, frqRuler, hzOfMidi, logImageY, midiAtPixel, midiOf, noteName, pitchSpan, specX } from "./frqRoll"
+import { clampFrqPixels, fillSpecSheet, frqClampScroll, frqPan, frqPixelLimit, frqPixelMax, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqWheelAxes, frqWheelGesture, frqWheelNotches, frqZoomStep, hzOfMidi, logImageY, midiAtPixel, midiOf, noteName, pitchSpan, specX } from "./frqRoll"
 
 function hz(midi: number) {
   return 440 * 2 ** ((midi - 69) / 12)
@@ -92,5 +92,56 @@ describe("frq の背景", () => {
     expect(target[3 * 4]).toBe(255)
     expect(target[4 * 4 + 2]).toBe(255)
     expect(target[7 * 4]).toBe(0)
+  })
+})
+
+describe("frq のホイール", () => {
+  it("ノッチは画素 120、行 1、ページ 20", () => {
+    expect(frqWheelNotches(-120, 0)).toBe(-1)
+    expect(frqWheelNotches(3, 1)).toBe(3)
+    expect(frqWheelNotches(1, 2)).toBe(20)
+  })
+
+  it("Shift は縦ホイールを横に読み、既に横ならそれを使う", () => {
+    expect(frqWheelAxes(0, 120, false)).toEqual({ x: 0, y: 120 })
+    expect(frqWheelAxes(30, 120, false)).toEqual({ x: 30, y: 120 })
+    expect(frqWheelAxes(0, 120, true)).toEqual({ x: 120, y: 0 })
+    expect(frqWheelAxes(120, 40, true)).toEqual({ x: 120, y: 0 })
+  })
+
+  it("ホイールは縦スクロール、Shift は横、Ctrl は縦の拡大、Ctrl+Shift は横の拡大", () => {
+    expect(frqWheelGesture(0, -120, 0, false, false)).toEqual({ kind: "pan", x: 0, y: -1 })
+    expect(frqWheelGesture(0, 120, 0, true, false)).toEqual({ kind: "pan", x: 1, y: 0 })
+    expect(frqWheelGesture(0, -120, 0, false, true)).toEqual({ kind: "zoomY", notches: -1 })
+    expect(frqWheelGesture(0, -120, 0, true, true)).toEqual({ kind: "zoomX", notches: -1 })
+    expect(frqWheelGesture(-120, 0, 0, true, true)).toEqual({ kind: "zoomX", notches: -1 })
+  })
+
+  it("上へ回すと拡大し、端で止まる", () => {
+    expect(frqZoomStep(14, -1, frqRowMin, frqRowMax)).toBeCloseTo(17.5, 5)
+    expect(frqZoomStep(14, 1, frqRowMin, frqRowMax)).toBeCloseTo(11.2, 5)
+    expect(frqZoomStep(frqRowMax, -1, frqRowMin, frqRowMax)).toBe(frqRowMax)
+    expect(frqZoomStep(frqRowMin, 1, frqRowMin, frqRowMax)).toBe(frqRowMin)
+    expect(frqZoomStep(14, 0, frqRowMin, frqRowMax)).toBe(14)
+  })
+
+  it("ポインタの音程と時刻を、拡大のあとにも同じ場所に留める", () => {
+    const top = frqScrollToKeepPitch(100, 50, 14, 28, frqRuler)
+    expect(top).toBeCloseTo(100 + (150 - frqRuler), 5)
+    expect(frqScrollToKeepPitch(0, 10, 14, 28, frqRuler)).toBe(0)
+    expect(frqScrollToKeepPoint(80, 40, 4, 8)).toBe(200)
+  })
+
+  it("スクロールは中身の端で止まる", () => {
+    expect(frqPan(0, -1, 200, 1000)).toBe(0)
+    expect(frqPan(0, 1, 200, 1000)).toBe(30)
+    expect(frqClampScroll(900, 1000, 200)).toBe(800)
+  })
+
+  it("フレーム幅は既定より狭くせず、32px と 12000px で止まる", () => {
+    expect(frqPixelLimit(100, 4)).toBe(frqPixelMax)
+    expect(frqPixelLimit(10000, 2)).toBe(2)
+    expect(clampFrqPixels(0.2, 100, 4)).toBe(frqPixelMin)
+    expect(clampFrqPixels(100, 100, 4)).toBe(frqPixelMax)
   })
 })

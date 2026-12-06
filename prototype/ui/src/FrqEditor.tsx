@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { bitmapRatio, canvasContext } from "./bitmap"
 import { layoutHeld, subscribeLayoutHold } from "./layoutHold"
 import { IconButton, IconGraph, IconPen } from "./IconButton"
-import { fillSpecSheet, frqRuler, frqRow, frqUnvoiced, isBlack, midiOf, noteName, pitchSpan, specX } from "./frqRoll"
+import { clampFrqPixels, fillSpecSheet, frqClampScroll, frqPan, frqPixelLimit, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqUnvoiced, frqWheelGesture, frqZoomStep, isBlack, midiOf, noteName, pitchSpan, specX } from "./frqRoll"
 import type { FrqSpecEvent, FrqViewEvent, PageCommand } from "./protocol"
 import { specImage } from "./specTone"
 
@@ -35,6 +35,10 @@ export function FrqEditor({
   const yScrollRef = useRef<HTMLDivElement>(null)
   const laneBoxRef = useRef<HTMLDivElement>(null)
   const scrollXRef = useRef(0)
+  const scrollRef = useRef({ x: 0, y: 0 })
+  const pendingScroll = useRef<{ x: number; y: number } | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const onWheelRef = useRef<(event: WheelEvent) => void>(() => {})
   const bindPiano = useCallback((node: HTMLCanvasElement | null) => {
     pianoRef.current = node
     if (node)
@@ -56,11 +60,22 @@ export function FrqEditor({
   const [trackWidth, setTrackWidth] = useState(0)
   const dragRef = useRef<{ x: number; y: number; points: { frame: number; midi: number; unvoiced: boolean }[] } | null>(null)
   const spanRef = useRef({ name: "", high: 0 })
+  const fileName = view?.name ?? ""
+  const [zoom, setZoom] = useState({ name: fileName, row: frqRow, scale: 1 })
+  if (zoom.name !== fileName) {
+    pendingScroll.current = null
+    setZoom({ name: fileName, row: frqRow, scale: 1 })
+  }
+  const row = zoom.name === fileName ? zoom.row : frqRow
+  const pixelScale = zoom.name === fileName ? zoom.scale : 1
+  const zoomRef = useRef(zoom)
+  zoomRef.current = { name: fileName, row, scale: pixelScale }
   const frequency = view?.frequency ?? []
-  const pixels = frequency.length === 0 ? 4 : Math.max(2, Math.min(4, 3600 / frequency.length))
+  const basePixels = frequency.length === 0 ? 4 : Math.max(2, Math.min(4, 3600 / frequency.length))
+  const pixels = clampFrqPixels(basePixels * pixelScale, frequency.length, basePixels)
   const span = pitchSpan(frequency)
   const width = Math.max(1, frequency.length) * pixels
-  const pianoHeight = frqRuler + (span.high - span.low + 1) * frqRow
+  const pianoHeight = frqRuler + (span.high - span.low + 1) * row
   const cNotes: number[] = []
   for (let midi = Math.ceil(span.low / 12) * 12; midi <= span.high; midi += 12)
     cNotes.push(midi)
@@ -82,12 +97,13 @@ export function FrqEditor({
       return
     if (spanRef.current.name !== view.name) {
       spanRef.current = { name: view.name, high: span.high }
-      const y = frqRuler + (span.high - span.center) * frqRow + frqRow / 2
+      const y = frqRuler + (span.high - span.center) * row + row / 2
       const align = () => {
         yScroll.scrollTop = Math.max(0, y - yScroll.clientHeight / 2)
         if (xScroll)
           xScroll.scrollLeft = 0
         scrollXRef.current = 0
+        scrollRef.current = { x: 0, y: yScroll.scrollTop }
         setScrollX(0)
         setScrollY(yScroll.scrollTop)
       }
@@ -99,7 +115,8 @@ export function FrqEditor({
     spanRef.current.high = span.high
     if (grown === 0)
       return
-    yScroll.scrollTop += grown * frqRow
+    yScroll.scrollTop += grown * row
+    scrollRef.current.y = yScroll.scrollTop
     setScrollY(yScroll.scrollTop)
   }, [frequency.length, span.center, span.high, view?.name])
 
@@ -145,6 +162,39 @@ export function FrqEditor({
     }
   }, [width])
 
+  useEffect(() => {
+    const node = rootRef.current
+    if (!node)
+      return
+    const wheel = (event: WheelEvent) => onWheelRef.current(event)
+    node.addEventListener("wheel", wheel, { passive: false })
+    return () => node.removeEventListener("wheel", wheel)
+  }, [])
+
+  useLayoutEffect(() => {
+    const pending = pendingScroll.current
+    if (!pending)
+      return
+    pendingScroll.current = null
+    const yScroll = yScrollRef.current
+    const xScroll = xScrollRef.current
+    if (!yScroll || !xScroll)
+      return
+    const track = width + Math.max(0, xScroll.clientWidth - yScroll.clientWidth)
+    const inner = xScroll.firstElementChild
+    if (inner instanceof HTMLElement)
+      inner.style.width = `${track}px`
+    yScroll.scrollTop = pending.y
+    xScroll.scrollLeft = pending.x
+    const left = xScroll.scrollLeft
+    const top = yScroll.scrollTop
+    scrollXRef.current = left
+    scrollRef.current = { x: left, y: top }
+    setScrollX((current) => current === left ? current : left)
+    setScrollY((current) => current === top ? current : top)
+    setTrackWidth((current) => current === track ? current : track)
+  }, [pianoHeight, width])
+
   useLayoutEffect(() => {
     const canvas = pianoRef.current
     if (!canvas || frequency.length === 0)
@@ -161,9 +211,9 @@ export function FrqEditor({
     ctx.fillRect(0, 0, width, pianoHeight)
     const chosen = new Set(selected)
     for (let midi = span.low; midi <= span.high; midi++) {
-      const y = frqRuler + (span.high - midi) * frqRow
+      const y = frqRuler + (span.high - midi) * row
       ctx.fillStyle = keyColor(midi, dark)
-      ctx.fillRect(0, y, width, frqRow)
+      ctx.fillRect(0, y, width, row)
     }
     const background = showSpec && spec && view?.name && spec.name === view.name ? spec : null
     if (background) {
@@ -183,8 +233,8 @@ export function FrqEditor({
         for (let midi = span.low; midi <= span.high; midi++) {
           if (!isBlack(midi))
             continue
-          const y = frqRuler + (span.high - midi) * frqRow
-          ctx.fillRect(0, y, width, frqRow)
+          const y = frqRuler + (span.high - midi) * row
+          ctx.fillRect(0, y, width, row)
         }
         ctx.restore()
       }
@@ -194,14 +244,16 @@ export function FrqEditor({
       if (!(hz > 0) || !Number.isFinite(hz))
         return
       const x = frame * pixels
-      const y = frqRuler + (span.high - midiOf(hz)) * frqRow
+      const y = frqRuler + (span.high - midiOf(hz)) * row
+      const dotH = Math.min(6, Math.max(2, row - 2))
+      const dotW = pixels >= 2 ? Math.max(2, pixels - 1) : 1
       ctx.fillStyle = chosen.has(frame) ? accent : "#fb923c"
-      ctx.fillRect(x, y + 4, Math.max(2, pixels - 1), 6)
+      ctx.fillRect(x, y + (row - dotH) / 2, dotW, dotH)
     })
   }, [appearance, frequency, pianoHeight, pixels, selected, showSpec, spec, span.high, span.low, view?.hop, view?.name, view?.sampleRate, width])
 
   function specSheetFor(background: FrqSpecEvent, high: number, displayWidth: number) {
-    const keyHeight = (high - span.low + 1) * frqRow
+    const keyHeight = (high - span.low + 1) * row
     const sheetWidth = Math.max(1, Math.round(displayWidth))
     const key = `${background.name}:${background.specColumns}:${background.specRows}:${span.low}:${high}:${background.fmin}:${background.fmax}:${keyHeight}:${sheetWidth}`
     const cached = specSheet.current
@@ -217,7 +269,7 @@ export function FrqEditor({
     if (!ctx)
       return null
     const out = ctx.createImageData(sheetWidth, keyHeight)
-    fillSpecSheet(image.data, image.width, image.height, out.data, sheetWidth, keyHeight, high, background.fmin, background.fmax)
+    fillSpecSheet(image.data, image.width, image.height, out.data, sheetWidth, keyHeight, high, background.fmin, background.fmax, row)
     ctx.putImageData(out, 0, 0)
     specSheet.current = { key, canvas }
     return canvas
@@ -242,8 +294,9 @@ export function FrqEditor({
     frequency.forEach((hz, frame) => {
       if (hz > 0 && Number.isFinite(hz))
         return
+      const dotW = pixels >= 2 ? Math.max(2, pixels - 1) : 1
       ctx.fillStyle = chosen.has(frame) ? accent : "#9ca3af"
-      ctx.fillRect(frame * pixels, (frqUnvoiced - 6) / 2, Math.max(2, pixels - 1), 6)
+      ctx.fillRect(frame * pixels, (frqUnvoiced - 6) / 2, dotW, 6)
     })
   }, [appearance, frequency, pixels, selected, width])
 
@@ -260,7 +313,7 @@ export function FrqEditor({
     }
     const rect = yScroll.getBoundingClientRect()
     const y = clientY - rect.top + yScroll.scrollTop
-    const midi = Math.max(span.low, Math.min(span.high, span.high - (y - frqRuler) / frqRow))
+    const midi = Math.max(span.low, Math.min(span.high, span.high - (y - frqRuler) / row))
     return { frame, midi, unvoiced: false }
   }
 
@@ -279,7 +332,7 @@ export function FrqEditor({
       const x = yRect.left - scrollXRef.current + (frame + 0.5) * pixels
       const voiced = hz > 0 && Number.isFinite(hz)
       const y = voiced
-        ? yRect.top - yScroll.scrollTop + frqRuler + (span.high - midiOf(hz) + 0.5) * frqRow
+        ? yRect.top - yScroll.scrollTop + frqRuler + (span.high - midiOf(hz) + 0.5) * row
         : lane
           ? (lane.top + lane.bottom) / 2
           : -1
@@ -319,6 +372,71 @@ export function FrqEditor({
     setSelected(framesIn(drag.x, drag.y, event.clientX, event.clientY))
   }
 
+  onWheelRef.current = (event: WheelEvent) => {
+    if (frequency.length === 0)
+      return
+    const yScroll = yScrollRef.current
+    const xScroll = xScrollRef.current
+    if (!yScroll || !xScroll)
+      return
+    event.preventDefault()
+    const gesture = frqWheelGesture(event.deltaX, event.deltaY, event.deltaMode, event.shiftKey, event.ctrlKey)
+    const viewH = yScroll.clientHeight
+    const viewW = yScroll.clientWidth
+    const current = zoomRef.current
+    const rowNow = current.row
+    const pixelsNow = clampFrqPixels(basePixels * current.scale, frequency.length, basePixels)
+    const contentH = frqRuler + (span.high - span.low + 1) * rowNow
+    const contentW = Math.max(1, frequency.length) * pixelsNow
+    if (gesture.kind === "pan") {
+      const top = gesture.y === 0 ? scrollRef.current.y : frqPan(scrollRef.current.y, gesture.y, viewH, contentH)
+      const left = gesture.x === 0 ? scrollRef.current.x : frqPan(scrollRef.current.x, gesture.x, viewW, contentW)
+      scrollRef.current = { x: left, y: top }
+      if (pendingScroll.current) {
+        pendingScroll.current = { x: left, y: top }
+        return
+      }
+      if (gesture.y !== 0)
+        yScroll.scrollTop = top
+      if (gesture.x !== 0)
+        xScroll.scrollLeft = left
+      return
+    }
+    const rect = yScroll.getBoundingClientRect()
+    if (gesture.kind === "zoomY") {
+      const nextRow = frqZoomStep(rowNow, gesture.notches, frqRowMin, frqRowMax)
+      if (nextRow === rowNow)
+        return
+      const pointerY = event.clientY - rect.top
+      const anchored = pointerY >= 0 && pointerY <= rect.height ? pointerY : viewH / 2
+      const top = frqClampScroll(
+        frqScrollToKeepPitch(scrollRef.current.y, anchored, rowNow, nextRow, frqRuler),
+        frqRuler + (span.high - span.low + 1) * nextRow,
+        viewH,
+      )
+      scrollRef.current = { ...scrollRef.current, y: top }
+      pendingScroll.current = { ...scrollRef.current }
+      const next = { ...current, row: nextRow }
+      zoomRef.current = next
+      setZoom(next)
+      return
+    }
+    const nextPixels = frqZoomStep(pixelsNow, gesture.notches, frqPixelMin, frqPixelLimit(frequency.length, basePixels))
+    if (nextPixels === pixelsNow || !(basePixels > 0))
+      return
+    const pointerX = Math.min(viewW, Math.max(0, event.clientX - rect.left))
+    const left = frqClampScroll(
+      frqScrollToKeepPoint(scrollRef.current.x, pointerX, pixelsNow, nextPixels),
+      contentW * (nextPixels / pixelsNow),
+      viewW,
+    )
+    scrollRef.current = { ...scrollRef.current, x: left }
+    pendingScroll.current = { ...scrollRef.current }
+    const next = { ...current, scale: nextPixels / basePixels }
+    zoomRef.current = next
+    setZoom(next)
+  }
+
   const message = !view
     ? ""
     : view.error
@@ -330,7 +448,7 @@ export function FrqEditor({
   const laneColor = dark ? "#111827" : "#f3f4f6"
 
   return (
-    <div className="relative flex h-full min-h-0 flex-col text-sm">
+    <div ref={rootRef} className="relative flex h-full min-h-0 flex-col text-sm">
       <div className="frq-tools">
         <IconButton label="ペン" accent={pen} onClick={() => setPen((value) => !value)}>
           <IconPen />
@@ -360,7 +478,10 @@ export function FrqEditor({
             <div
               ref={yScrollRef}
               className="h-full overflow-x-hidden overflow-y-auto"
-              onScroll={(event) => setScrollY(event.currentTarget.scrollTop)}
+              onScroll={(event) => {
+                scrollRef.current.y = event.currentTarget.scrollTop
+                setScrollY(event.currentTarget.scrollTop)
+              }}
             >
               <div style={{ width, height: pianoHeight, transform: `translateX(${-scrollX}px)` }}>
                 <canvas ref={bindPiano} style={{ width, height: pianoHeight }} />
@@ -372,7 +493,7 @@ export function FrqEditor({
                   <span
                     key={midi}
                     className="absolute left-1.5 text-[11px] leading-[14px] text-[var(--text)]"
-                    style={{ top: frqRuler + (span.high - midi) * frqRow }}
+                    style={{ top: frqRuler + (span.high - midi) * row }}
                   >
                     {noteName(midi)}
                   </span>
@@ -398,6 +519,7 @@ export function FrqEditor({
             className="shrink-0 overflow-x-auto overflow-y-hidden"
             onScroll={(event) => {
               scrollXRef.current = event.currentTarget.scrollLeft
+              scrollRef.current.x = event.currentTarget.scrollLeft
               setScrollX(event.currentTarget.scrollLeft)
             }}
           >

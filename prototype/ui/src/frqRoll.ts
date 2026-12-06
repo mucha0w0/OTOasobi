@@ -2,6 +2,12 @@ export const frqRow = 14
 export const frqRuler = 20
 export const frqUnvoiced = 22
 export const frqOctaves = 2
+export const frqRowMin = 6
+export const frqRowMax = 56
+export const frqPixelMin = 1
+export const frqPixelMax = 32
+const frqRollMaxWidth = 12000
+const frqPanFraction = 0.15
 
 const names = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
@@ -97,12 +103,13 @@ export function fillSpecSheet(
   high: number,
   fmin: number,
   fmax: number,
+  keyRow = frqRow,
 ) {
   if (sourceWidth < 1 || sourceHeight < 1 || targetWidth < 1 || sourceWidth * sourceHeight * 4 > source.length)
     return
   const stride = targetWidth * 4
   for (let y = 0; y < targetHeight; y++) {
-    const srcY = logImageY(hzOfMidi(midiAtPixel(frqRuler + y, high, frqRuler, frqRow)), fmin, fmax, sourceHeight)
+    const srcY = logImageY(hzOfMidi(midiAtPixel(frqRuler + y, high, frqRuler, keyRow)), fmin, fmax, sourceHeight)
     const dest = y * stride
     if (dest + stride > target.length)
       return
@@ -120,4 +127,101 @@ export function fillSpecSheet(
       target[i + 3] = source[src + 3] ?? 255
     }
   }
+}
+
+// フレーム幅の上限。既定より狭くはせず、全体は 12000px、1 フレームは 32px まで。
+export function frqPixelLimit(frames: number, base: number): number {
+  const floor = Math.max(frqPixelMin, base)
+  if (!(frames > 0))
+    return Math.min(frqPixelMax, floor)
+  return Math.min(frqPixelMax, Math.max(floor, frqRollMaxWidth / frames))
+}
+
+export function clampFrqPixels(pixels: number, frames: number, base: number): number {
+  return Math.min(frqPixelLimit(frames, base), Math.max(frqPixelMin, pixels))
+}
+
+// ホイールの 1 ノッチ。上は負。画素は 120、行は 1、ページは 20 ノッチ。
+export function frqWheelNotches(delta: number, deltaMode: number): number {
+  if (deltaMode === 1)
+    return delta
+  if (deltaMode === 2)
+    return delta * 20
+  return delta / 120
+}
+
+// Shift は縦ホイールを横に読む。ブラウザが deltaX へ移しているときはそれを使う。
+export function frqWheelAxes(deltaX: number, deltaY: number, shiftKey: boolean): { x: number; y: number } {
+  if (!shiftKey)
+    return { x: deltaX, y: deltaY }
+  if (deltaX === 0)
+    return { x: deltaY, y: 0 }
+  return { x: deltaX, y: 0 }
+}
+
+export type FrqWheelGesture =
+  | { kind: "pan"; x: number; y: number }
+  | { kind: "zoomX"; notches: number }
+  | { kind: "zoomY"; notches: number }
+
+export function frqWheelGesture(
+  deltaX: number,
+  deltaY: number,
+  deltaMode: number,
+  shiftKey: boolean,
+  ctrlKey: boolean,
+): FrqWheelGesture {
+  const axes = frqWheelAxes(deltaX, deltaY, shiftKey)
+  if (ctrlKey) {
+    const notches = frqWheelNotches(shiftKey ? axes.x : axes.y, deltaMode)
+    return shiftKey ? { kind: "zoomX", notches } : { kind: "zoomY", notches }
+  }
+  return {
+    kind: "pan",
+    x: frqWheelNotches(axes.x, deltaMode),
+    y: frqWheelNotches(axes.y, deltaMode),
+  }
+}
+
+// 正のノッチは縮小。1 ノッチで 1.25 倍。
+export function frqZoomStep(size: number, notches: number, min: number, max: number): number {
+  const current = Math.min(max, Math.max(min, size))
+  if (notches === 0 || !(size > 0))
+    return current
+  const capped = Math.max(-8, Math.min(8, notches))
+  return Math.min(max, Math.max(min, size * 1.25 ** -capped))
+}
+
+export function frqClampScroll(scroll: number, content: number, viewport: number): number {
+  const max = Math.max(0, content - Math.max(0, viewport))
+  if (!Number.isFinite(scroll))
+    return 0
+  return Math.min(max, Math.max(0, scroll))
+}
+
+export function frqPan(scroll: number, notches: number, viewport: number, content: number): number {
+  const view = viewport > 0 ? viewport : 240
+  return frqClampScroll(scroll + notches * view * frqPanFraction, content, viewport)
+}
+
+// ルーラーは固定し、段の高さが変わってもポインタの音程を同じ場所に留める。
+export function frqScrollToKeepPitch(
+  scrollTop: number,
+  pointerY: number,
+  oldRow: number,
+  newRow: number,
+  ruler: number,
+): number {
+  if (!(oldRow > 0))
+    return scrollTop
+  const contentY = scrollTop + pointerY
+  if (contentY <= ruler)
+    return scrollTop
+  return ruler + ((contentY - ruler) / oldRow) * newRow - pointerY
+}
+
+export function frqScrollToKeepPoint(scroll: number, pointer: number, oldSize: number, newSize: number): number {
+  if (!(oldSize > 0))
+    return scroll
+  return (scroll + pointer) * (newSize / oldSize) - pointer
 }
