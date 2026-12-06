@@ -214,6 +214,15 @@ html[data-panels-locked="1"] .split-y.is-hot > .split-line {
   cursor: cell;
 }
 
+.frq-marquee {
+  position: absolute;
+  z-index: 1;
+  box-sizing: border-box;
+  pointer-events: none;
+  border: 1px solid var(--accent);
+  background: color-mix(in oklab, var(--accent) 28%, transparent);
+}
+
 .sheet-wrap {
   display: flex;
   flex-direction: column;

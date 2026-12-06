@@ -89,6 +89,28 @@ export function strokeFrq(
   }
 }
 
+export function strokeFrames(length: number, frameA: number, frameB: number): number[] {
+  if (length <= 0)
+    return []
+  let from = Math.min(frameA, frameB)
+  let to = Math.max(frameA, frameB)
+  if (to < 0 || from >= length)
+    return []
+  from = Math.max(0, from)
+  to = Math.min(length - 1, to)
+  const frames: number[] = []
+  for (let frame = from; frame <= to; frame++)
+    frames.push(frame)
+  return frames
+}
+
+export function dropFrames(selected: readonly number[], frames: readonly number[]): number[] {
+  if (selected.length === 0 || frames.length === 0)
+    return selected.slice()
+  const drop = new Set(frames)
+  return selected.filter((frame) => !drop.has(frame))
+}
+
 function writeFrq(frequency: number[], frame: number, midi: number, unvoiced: boolean) {
   if (frame < 0 || frame >= frequency.length)
     return

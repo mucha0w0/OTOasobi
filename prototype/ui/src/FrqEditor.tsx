@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react"
 import { bitmapRatio, canvasContext } from "./bitmap"
 import { layoutHeld, subscribeLayoutHold } from "./layoutHold"
-import { IconButton, IconGraph, IconPen } from "./IconButton"
-import { clampFrqPixels, fillSpecSheet, frqChanges, frqClampScroll, frqPan, frqPixelLimit, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqUnvoiced, frqWheelGesture, frqZoomStep, isBlack, midiOf, noteName, pitchSpan, specX, strokeFrq } from "./frqRoll"
+import { IconButton, IconCursor, IconGraph, IconPen } from "./IconButton"
+import { clampFrqPixels, dropFrames, fillSpecSheet, frqChanges, frqClampScroll, frqPan, frqPixelLimit, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqUnvoiced, frqWheelGesture, frqZoomStep, isBlack, midiOf, noteName, pitchSpan, specX, strokeFrames, strokeFrq } from "./frqRoll"
 import type { FrqSpecEvent, FrqViewEvent, PageCommand } from "./protocol"
 import { specImage } from "./specTone"
 
@@ -52,6 +52,7 @@ export function FrqEditor({
       canvasContext(node)
   }, [])
   const [pen, setPen] = useState(false)
+  const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
   const [showSpec, setShowSpec] = useState(false)
   const sendRef = useRef(send)
   sendRef.current = send
@@ -103,6 +104,7 @@ export function FrqEditor({
     const drag = dragRef.current
     seenFile.current = fileName
     dragRef.current = null
+    setMarquee(null)
     if (paint.current) {
       window.cancelAnimationFrame(paint.current)
       paint.current = 0
@@ -419,8 +421,21 @@ export function FrqEditor({
       strokeFrq(hz, last.frame, last.midi, last.unvoiced, point.frame, point.midi, point.unvoiced)
     else
       strokeFrq(hz, point.frame, point.midi, point.unvoiced, point.frame, point.midi, point.unvoiced)
+    const from = last ? last.frame : point.frame
+    const written = strokeFrames(hz.length, from, point.frame)
+    if (written.length > 0) {
+      setSelected((current) => {
+        const next = dropFrames(current, written)
+        return next.length === current.length ? current : next
+      })
+    }
     drag.points.push(point)
     showInk()
+  }
+
+  function pointIn(node: HTMLDivElement, clientX: number, clientY: number) {
+    const rect = node.getBoundingClientRect()
+    return { x: clientX - rect.left, y: clientY - rect.top }
   }
 
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
@@ -437,14 +452,22 @@ export function FrqEditor({
       event.currentTarget.setPointerCapture(event.pointerId)
       return
     }
+    const origin = pointIn(event.currentTarget, event.clientX, event.clientY)
     dragRef.current = { x: event.clientX, y: event.clientY, pen: false, file: fileName, base: [], points: [] }
+    setMarquee({ x0: origin.x, y0: origin.y, x1: origin.x, y1: origin.y })
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
-    if (!dragRef.current?.pen)
+    const drag = dragRef.current
+    if (!drag)
       return
-    drawTo(at(event.clientX, event.clientY))
+    if (drag.pen) {
+      drawTo(at(event.clientX, event.clientY))
+      return
+    }
+    const origin = pointIn(event.currentTarget, event.clientX, event.clientY)
+    setMarquee((current) => current ? { ...current, x1: origin.x, y1: origin.y } : current)
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
@@ -454,6 +477,7 @@ export function FrqEditor({
     }
     const drag = dragRef.current
     dragRef.current = null
+    setMarquee(null)
     if (!drag)
       return
     if (drag.pen) {
@@ -546,7 +570,10 @@ export function FrqEditor({
   return (
     <div ref={rootRef} className="relative flex h-full min-h-0 flex-col text-sm">
       <div className="frq-tools">
-        <IconButton label="ペン" accent={pen} onClick={() => setPen((value) => !value)}>
+        <IconButton label="選択" accent={!pen} onClick={() => setPen(false)}>
+          <IconCursor />
+        </IconButton>
+        <IconButton label="ペン" accent={pen} onClick={() => setPen(true)}>
           <IconPen />
         </IconButton>
         <IconButton label="スペクトログラム" accent={showSpec} onClick={() => setShowSpec((value) => !value)}>
@@ -565,7 +592,7 @@ export function FrqEditor({
       {message && <p className="p-3 pt-12 text-[var(--muted)]">{message}</p>}
       {frequency.length > 0 && (
         <div
-          className={pen ? "frq-pen relative flex min-h-0 flex-1 flex-col touch-none" : "frq-select relative flex min-h-0 flex-1 flex-col touch-none"}
+          className={`${pen ? "frq-pen" : "frq-select"} relative flex min-h-0 flex-1 flex-col touch-none overflow-hidden`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -622,6 +649,17 @@ export function FrqEditor({
           >
             <div style={{ width: trackWidth, height: 1 }} />
           </div>
+          {marquee && (marquee.x0 !== marquee.x1 || marquee.y0 !== marquee.y1) && (
+            <div
+              className="frq-marquee"
+              style={{
+                left: Math.min(marquee.x0, marquee.x1),
+                top: Math.min(marquee.y0, marquee.y1),
+                width: Math.abs(marquee.x1 - marquee.x0),
+                height: Math.abs(marquee.y1 - marquee.y0),
+              }}
+            />
+          )}
         </div>
       )}
     </div>

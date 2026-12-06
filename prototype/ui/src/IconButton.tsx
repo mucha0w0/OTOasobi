@@ -107,6 +107,14 @@ export function IconPlay() {
   )
 }
 
+export function IconCursor() {
+  return (
+    <Glyph>
+      <path d="M3.2 1.8 V12 L5.9 9.4 L8.1 13.5 L9.8 12.6 L7.6 8.5 L11.4 8.2 Z" fill="currentColor" />
+    </Glyph>
+  )
+}
+
 export function IconPen() {
   return (
     <Glyph>
