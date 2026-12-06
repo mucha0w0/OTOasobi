@@ -9,20 +9,24 @@ type Props = {
   tree: VoiceTree[]
   current: string
   onFile: (voice: string, file: string) => void
+  onSelect: (voice: string) => void
 }
 
 const rowClass = "flex w-full min-w-0 items-center gap-1 truncate py-1 pr-3 text-left text-sm"
 const currentClass = `${rowClass} file-current`
 const idleClass = `${rowClass} text-[var(--text)] hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]`
 
-export function Explorer({ folder, voice, tree, current, onFile }: Props) {
+export function Explorer({ folder, voice, tree, current, onFile, onSelect }: Props) {
   const rootName = "root"
-  const [open, setOpen] = useState<Set<string>>(() => new Set([""]))
+  const [open, setOpen] = useState<Set<string>>(() => new Set(["", voice]))
   const voiceNow = useRef(voice)
   voiceNow.current = voice
   useEffect(() => {
     setOpen(new Set(["", voiceNow.current]))
   }, [folder])
+  useEffect(() => {
+    setOpen((prev) => prev.has(voice) ? prev : new Set([...prev, "", voice]))
+  }, [voice])
   function toggle(name: string) {
     setOpen((prev) => {
       const next = new Set(prev)
@@ -46,6 +50,7 @@ export function Explorer({ folder, voice, tree, current, onFile }: Props) {
           current={current}
           voice={voice}
           onToggle={toggle}
+          onSelect={onSelect}
           onFile={onFile}
         >
           {folders.map((row) => (
@@ -59,6 +64,7 @@ export function Explorer({ folder, voice, tree, current, onFile }: Props) {
               current={current}
               voice={voice}
               onToggle={toggle}
+              onSelect={onSelect}
               onFile={onFile}
             />
           ))}
@@ -76,21 +82,40 @@ type RowProps = {
   current: string
   voice: string
   onToggle: (name: string) => void
+  onSelect: (name: string) => void
   onFile: (voice: string, file: string) => void
   children?: ReactNode
 }
 
-function FolderRow({ name, label, files, depth, open, current, voice, onToggle, onFile, children }: RowProps) {
+function FolderRow({ name, label, files, depth, open, current, voice, onToggle, onSelect, onFile, children }: RowProps) {
   const pad = 8 + depth * 16
+  const selected = voice === name
+  const rowRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (selected)
+      rowRef.current?.scrollIntoView({ block: "nearest" })
+  }, [selected])
   return (
     <li>
       <button
+        ref={rowRef}
         type="button"
-        className={idleClass}
+        className={selected ? currentClass : idleClass}
         style={{ paddingLeft: pad }}
         aria-expanded={open}
+        aria-current={selected ? "true" : undefined}
         title={label}
-        onClick={() => onToggle(name)}
+        onClick={(event) => {
+          const mark = event.target instanceof Element && event.target.closest(".tree-mark")
+          if (mark) {
+            onToggle(name)
+            return
+          }
+          if (name !== voice)
+            onSelect(name)
+          if (name === voice || !open)
+            onToggle(name)
+        }}
       >
         <span className={open ? "tree-mark open" : "tree-mark"} aria-hidden />
         <FolderIcon />

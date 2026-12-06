@@ -470,6 +470,7 @@ export function EditorView(props: EditorProps) {
                     tree={tree}
                     current={pick.active}
                     onFile={openExplorerFile}
+                    onSelect={(name) => sendRef.current({ type: "voice", name })}
                   />
                 )
               if (id === "file")
