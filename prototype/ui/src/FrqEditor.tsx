@@ -4,7 +4,7 @@ import { layoutHeld, subscribeLayoutHold } from "./layoutHold"
 import { IconButton, IconCursor, IconGraph, IconPen } from "./IconButton"
 import { clampFrqPixels, dropFrames, fillSpecSheet, frqChanges, frqClampScroll, frqPan, frqPixelLimit, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqUnvoiced, frqWheelGesture, frqZoomStep, isBlack, midiOf, noteName, pitchSpan, specX, strokeFrames, strokeFrq } from "./frqRoll"
 import type { FrqSpecEvent, FrqViewEvent, PageCommand } from "./protocol"
-import { specImage } from "./specTone"
+import { specImage, specSensitivity } from "./specTone"
 
 function localFrame(origin: HTMLDivElement, clientX: number, scrollLeft: number, pixels: number, length: number) {
   const rect = origin.getBoundingClientRect()
@@ -54,6 +54,8 @@ export function FrqEditor({
   const [pen, setPen] = useState(false)
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
   const [showSpec, setShowSpec] = useState(false)
+  const [specLevel, setSpecLevel] = useState(0.5)
+  const [specOpacity, setSpecOpacity] = useState(1)
   const sendRef = useRef(send)
   sendRef.current = send
   const specSheet = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null)
@@ -278,11 +280,14 @@ export function FrqEditor({
       if (sheet && placed) {
         ctx.save()
         ctx.imageSmoothingEnabled = false
+        ctx.globalAlpha = specOpacity
         ctx.drawImage(sheet, placed.x, frqRuler)
+        ctx.globalAlpha = 1
         ctx.beginPath()
         ctx.rect(placed.x, frqRuler, sheet.width, sheet.height)
         ctx.clip()
-        ctx.fillStyle = dark ? "rgba(0, 0, 0, 0.28)" : "rgba(0, 0, 0, 0.16)"
+        const wash = (dark ? 0.28 : 0.16) * specOpacity
+        ctx.fillStyle = `rgba(0, 0, 0, ${wash})`
         for (let midi = span.low; midi <= span.high; midi++) {
           if (!isBlack(midi))
             continue
@@ -303,16 +308,17 @@ export function FrqEditor({
       ctx.fillStyle = chosen.has(frame) ? accent : "#fb923c"
       ctx.fillRect(x, y + (row - dotH) / 2, dotW, dotH)
     })
-  }, [appearance, frequency, pianoHeight, pixels, selected, showSpec, spec, span.high, span.low, view?.hop, view?.name, view?.sampleRate, width])
+  }, [appearance, frequency, pianoHeight, pixels, selected, showSpec, spec, specLevel, specOpacity, span.high, span.low, view?.hop, view?.name, view?.sampleRate, width])
 
   function specSheetFor(background: FrqSpecEvent, high: number, displayWidth: number) {
     const keyHeight = (high - span.low + 1) * row
     const sheetWidth = Math.max(1, Math.round(displayWidth))
-    const key = `${background.name}:${background.specColumns}:${background.specRows}:${span.low}:${high}:${background.fmin}:${background.fmax}:${keyHeight}:${sheetWidth}`
+    const sensitivity = specSensitivity(specLevel)
+    const key = `${background.name}:${background.specColumns}:${background.specRows}:${span.low}:${high}:${background.fmin}:${background.fmax}:${keyHeight}:${sheetWidth}:${sensitivity}`
     const cached = specSheet.current
     if (cached?.key === key)
       return cached.canvas
-    const image = specImage(background.indices, background.specColumns, background.specRows)
+    const image = specImage(background.indices, background.specColumns, background.specRows, sensitivity)
     if (!image)
       return null
     const canvas = document.createElement("canvas")
@@ -493,6 +499,10 @@ export function FrqEditor({
   }
 
   onWheelRef.current = (event: WheelEvent) => {
+    if (event.target instanceof Element && event.target.closest(".frq-spec-control")) {
+      event.preventDefault()
+      return
+    }
     if (frequency.length === 0)
       return
     const yScroll = yScrollRef.current
@@ -579,6 +589,36 @@ export function FrqEditor({
         <IconButton label="スペクトログラム" accent={showSpec} onClick={() => setShowSpec((value) => !value)}>
           <IconGraph />
         </IconButton>
+        {showSpec && (
+          <>
+            <label className="frq-spec-control">
+              <span>強度</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={specLevel}
+                aria-label="強度"
+                title="強度"
+                onChange={(event) => setSpecLevel(Number(event.target.value))}
+              />
+            </label>
+            <label className="frq-spec-control">
+              <span>透明度</span>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={specOpacity}
+                aria-label="透明度"
+                title="透明度"
+                onChange={(event) => setSpecOpacity(Number(event.target.value))}
+              />
+            </label>
+          </>
+        )}
         <button type="button" className="ghost-button" disabled={selected.length === 0} onClick={() => send({ type: "frq", op: "octave", frames: selected, octaves: 1 })}>
           +12
         </button>
