@@ -58,10 +58,13 @@ export function FrqPanel({
             先行発声までを「なし」にする
           </label>
         </section>
-        <label className="flex items-center gap-2">
-          <input type="checkbox" checked={calibrate} onChange={(event) => onCalibrate(event.target.checked)} />
-          キャリブレーションを適用する
-        </label>
+        <section className="grid gap-2">
+          <h2 className="section-title">キャリブレーション</h2>
+          <label className="mt-2 flex gap-2">
+            <input type="checkbox" checked={calibrate} onChange={(event) => onCalibrate(event.target.checked)} />
+            キャリブレーションを適用する
+          </label>
+        </section>
       </div>
       <div className="border-t border-[var(--line)] p-3">
         <button
