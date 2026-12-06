@@ -19,8 +19,8 @@ import soundfile as sf
 from otoasobi.frq import (
     HOP,
     clear_preutterance,
+    correct_steep_octaves,
     estimate_pitch,
-    lower_steep_octaves,
     read_frq,
     read_mono,
     write_folder_frq,
@@ -126,36 +126,56 @@ class FrqTests(unittest.TestCase):
         body = np.full(40, 220.0)
         island = np.full(6, 440.0)
         frequency = np.concatenate([body, island, body])
-        lowered = lower_steep_octaves(frequency)
+        lowered = correct_steep_octaves(frequency)
         np.testing.assert_allclose(lowered[:40], 220.0)
         np.testing.assert_allclose(lowered[40:46], 220.0)
         np.testing.assert_allclose(lowered[46:], 220.0)
 
         gapped = np.concatenate([body, np.zeros(4), island, np.zeros(3), body])
-        lowered = lower_steep_octaves(gapped)
+        lowered = correct_steep_octaves(gapped)
         np.testing.assert_allclose(lowered[44:50], 220.0)
         self.assertEqual(float(np.max(lowered[40:44])), 0.0)
         self.assertEqual(float(np.max(lowered[50:53])), 0.0)
         np.testing.assert_allclose(lowered[:40], 220.0)
 
-    def test_octave_down_and_mild_leap_stay(self) -> None:
+    def test_octave_down_is_raised_toward_the_median(self) -> None:
         body = np.full(40, 440.0)
         dip = np.concatenate([body, np.full(5, 220.0), body])
-        np.testing.assert_allclose(lower_steep_octaves(dip), dip)
+        np.testing.assert_allclose(correct_steep_octaves(dip), np.full(dip.size, 440.0))
+
+    def test_mild_leap_glide_and_even_split_stay(self) -> None:
         fifth = np.concatenate([np.full(30, 220.0), np.full(6, 330.0), np.full(30, 220.0)])
-        np.testing.assert_allclose(lower_steep_octaves(fifth), fifth)
+        np.testing.assert_allclose(correct_steep_octaves(fifth), fifth)
+        fifth_down = np.concatenate([np.full(30, 330.0), np.full(6, 220.0), np.full(30, 330.0)])
+        np.testing.assert_allclose(correct_steep_octaves(fifth_down), fifth_down)
         glide = 220.0 * np.power(2.0, np.linspace(0.0, 1.0, 80))
-        np.testing.assert_allclose(lower_steep_octaves(glide), glide)
+        np.testing.assert_allclose(correct_steep_octaves(glide), glide)
+        even = np.concatenate([np.full(40, 220.0), np.full(40, 440.0)])
+        np.testing.assert_allclose(correct_steep_octaves(even), even)
         held = np.concatenate([np.full(80, 440.0), np.full(4, 880.0)])
-        lowered = lower_steep_octaves(held)
+        lowered = correct_steep_octaves(held)
         np.testing.assert_allclose(lowered[:80], 440.0)
         np.testing.assert_allclose(lowered[80:], 440.0)
 
+    def test_several_octaves_move_toward_the_median(self) -> None:
+        low = np.full(40, 220.0)
+        two_up = np.concatenate([low, np.full(6, 880.0), low])
+        np.testing.assert_allclose(correct_steep_octaves(two_up), np.full(two_up.size, 220.0))
+        three_up = np.concatenate([low, np.full(4, 1760.0), low])
+        np.testing.assert_allclose(correct_steep_octaves(three_up), np.full(three_up.size, 220.0))
+        high = np.full(40, 440.0)
+        two_down = np.concatenate([high, np.full(6, 110.0), high])
+        np.testing.assert_allclose(correct_steep_octaves(two_down), np.full(two_down.size, 440.0))
+        near = np.concatenate([low, np.full(5, 880.0 * 2.0 ** 0.2), low])
+        np.testing.assert_allclose(correct_steep_octaves(near)[40:45], 220.0 * 2.0 ** 0.2)
+        off = np.concatenate([low, np.full(5, 880.0 * 2.0 ** 0.4), low])
+        np.testing.assert_allclose(correct_steep_octaves(off), off)
+
     def test_octave_up_follows_the_median_when_high_outliers_lift_the_mean(self) -> None:
         frequency = np.concatenate([np.full(6, 220.0), np.full(3, 900.0), np.full(6, 220.0), np.full(5, 440.0)])
-        lowered = lower_steep_octaves(frequency)
+        lowered = correct_steep_octaves(frequency)
         np.testing.assert_allclose(lowered[:6], 220.0)
-        np.testing.assert_allclose(lowered[6:9], 900.0)
+        np.testing.assert_allclose(lowered[6:9], 225.0)
         np.testing.assert_allclose(lowered[9:15], 220.0)
         np.testing.assert_allclose(lowered[15:], 220.0)
 
@@ -168,6 +188,17 @@ class FrqTests(unittest.TestCase):
         lowered, _ = estimate_pitch(y, SR, calibrate=True)
         self.assertGreater(float(np.median(kept[island])), 400)
         self.assertLess(float(np.median(lowered[island])), 260)
+
+    def test_calibration_raises_and_folds_several_octaves(self) -> None:
+        gap = np.zeros(int(0.05 * SR))
+        hop = HOP / SR
+        island = slice(int(0.46 / hop), int(0.52 / hop))
+        low = np.concatenate([_sine(440, 0.35), gap, _sine(220, 0.16), gap, _sine(440, 0.35)])
+        two = np.concatenate([_sine(220, 0.35), gap, _sine(880, 0.16), gap, _sine(220, 0.35)])
+        raised, _ = estimate_pitch(low, SR, calibrate=True)
+        folded, _ = estimate_pitch(two, SR, calibrate=True)
+        self.assertGreater(float(np.median(raised[island])), 400)
+        self.assertLess(float(np.median(folded[island])), 260)
 
     def test_clear_preutterance_and_scope(self) -> None:
         frequency = np.full(10, 440.0)

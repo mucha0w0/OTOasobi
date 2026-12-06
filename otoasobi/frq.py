@@ -27,7 +27,7 @@ SILENCE_RMS = 1e-4
 NFFT = 1 << (2 * WIN - 1).bit_length()
 # 1 フレームでこれ以上動いたら別の区間。実音のなだらかな変化はここまで動かない。
 _STEEP_OCTAVES = 0.5
-# 隣との比が 1 オクターブからこの範囲なら、誤推定として半分にする候補。
+# 隣との比が整数オクターブからこの範囲なら、誤推定としてその段数だけ上下する候補。
 _OCTAVE_TOLERANCE = 0.3
 
 
@@ -58,7 +58,7 @@ def estimate_pitch(
 ) -> tuple[np.ndarray, np.ndarray]:
     """YIN。戻り値はフレームごとの周波数（Hz）と、窓の実効値。
 
-    calibrate のとき、全体の推定のあと、隣から急に約 1 オクターブ高く、半分のほうが有声の中央値に近い区間だけを下げる。
+    calibrate のとき、全体の推定のあと、隣から急に整数オクターブずれていて、戻したほうが有声の中央値に近い区間だけを、その段数だけ上下する。
     """
     y = np.asarray(y, dtype=np.float64)
     if y.ndim != 1:
@@ -100,12 +100,15 @@ def estimate_pitch(
         frequency[i] = float(np.median(raw[lo:hi]))
     frequency[raw == 0.0] = 0.0
     if calibrate:
-        frequency = lower_steep_octaves(frequency)
+        frequency = correct_steep_octaves(frequency)
     return frequency, amplitude
 
 
-def lower_steep_octaves(frequency: np.ndarray) -> np.ndarray:
-    """急に約 1 オクターブ上がっている区間を、中央値に近づくときだけ半分にする。"""
+def correct_steep_octaves(frequency: np.ndarray) -> np.ndarray:
+    """急に整数オクターブずれている区間を、中央値に近づくときだけその段数だけ戻す。
+
+    高い側も低い側も、1 オクターブもそれ以上も同じです。区間の形は保ち、全体を 2 の段数で割ります。
+    """
     out = np.array(frequency, dtype=np.float64, copy=True)
     voiced = np.flatnonzero(out > 0.0)
     if voiced.size < 2:
@@ -119,11 +122,9 @@ def lower_steep_octaves(frequency: np.ndarray) -> np.ndarray:
         level = levels[index]
         if level <= 0.0:
             continue
-        neighbors = (index - 1, index + 1)
-        if not any(_one_octave_above(level, levels[other]) for other in neighbors if 0 <= other < len(levels)):
-            continue
-        if abs(level / 2.0 - center) < abs(level - center):
-            out[idx] /= 2.0
+        steps = _closest_octave_steps(level, levels, index, center)
+        if steps != 0:
+            out[idx] /= 2.0 ** steps
     return out
 
 
@@ -140,10 +141,36 @@ def _pitch_segments(voiced: np.ndarray, frequency: np.ndarray) -> list[np.ndarra
     return [voiced[cuts[i] : cuts[i + 1]] for i in range(len(cuts) - 1)]
 
 
-def _one_octave_above(level: float, other: float) -> bool:
-    if other <= 0.0 or level <= other:
-        return False
-    return abs(float(np.log2(level / other)) - 1.0) <= _OCTAVE_TOLERANCE
+def _closest_octave_steps(level: float, levels: list[float], index: int, center: float) -> int:
+    """隣と整数オクターブ付近で、戻した高さが今より中央値に近い段数。無ければ 0。"""
+    best = 0
+    best_distance = abs(level - center)
+    for other in (index - 1, index + 1):
+        if not 0 <= other < len(levels):
+            continue
+        steps = _octave_steps(level, levels[other])
+        if steps == 0:
+            continue
+        distance = abs(level / (2.0 ** steps) - center)
+        nearer = distance < best_distance
+        tighter = distance == best_distance and best != 0 and abs(steps) < abs(best)
+        if nearer or tighter:
+            best = steps
+            best_distance = distance
+    if best_distance < abs(level - center):
+        return best
+    return 0
+
+
+def _octave_steps(level: float, other: float) -> int:
+    """level が other より高い整数オクターブ。付近でなければ 0。負なら level のほうが低い。"""
+    if other <= 0.0 or level <= 0.0:
+        return 0
+    octaves = float(np.log2(level / other))
+    steps = int(np.round(octaves))
+    if steps == 0 or abs(octaves - steps) > _OCTAVE_TOLERANCE:
+        return 0
+    return steps
 
 
 def _yin(frame: np.ndarray, sr: int, tau_min: int, tau_max: int, taus: np.ndarray) -> float:
