@@ -58,7 +58,7 @@ def estimate_pitch(
 ) -> tuple[np.ndarray, np.ndarray]:
     """YIN。戻り値はフレームごとの周波数（Hz）と、窓の実効値。
 
-    calibrate のとき、全体の推定のあと、隣から急に約 1 オクターブ高く、半分のほうが有声の平均に近い区間だけを下げる。
+    calibrate のとき、全体の推定のあと、隣から急に約 1 オクターブ高く、半分のほうが有声の中央値に近い区間だけを下げる。
     """
     y = np.asarray(y, dtype=np.float64)
     if y.ndim != 1:
@@ -105,13 +105,13 @@ def estimate_pitch(
 
 
 def lower_steep_octaves(frequency: np.ndarray) -> np.ndarray:
-    """急に約 1 オクターブ上がっている区間を、平均に近づくときだけ半分にする。"""
+    """急に約 1 オクターブ上がっている区間を、中央値に近づくときだけ半分にする。"""
     out = np.array(frequency, dtype=np.float64, copy=True)
     voiced = np.flatnonzero(out > 0.0)
     if voiced.size < 2:
         return out
-    mean = float(np.mean(out[voiced]))
-    if mean <= 0.0:
+    center = float(np.median(out[voiced]))
+    if center <= 0.0:
         return out
     segments = _pitch_segments(voiced, out)
     levels = [float(np.median(out[idx])) for idx in segments]
@@ -122,7 +122,7 @@ def lower_steep_octaves(frequency: np.ndarray) -> np.ndarray:
         neighbors = (index - 1, index + 1)
         if not any(_one_octave_above(level, levels[other]) for other in neighbors if 0 <= other < len(levels)):
             continue
-        if abs(level / 2.0 - mean) < abs(level - mean):
+        if abs(level / 2.0 - center) < abs(level - center):
             out[idx] /= 2.0
     return out
 

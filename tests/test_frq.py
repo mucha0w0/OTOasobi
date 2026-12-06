@@ -151,6 +151,14 @@ class FrqTests(unittest.TestCase):
         np.testing.assert_allclose(lowered[:80], 440.0)
         np.testing.assert_allclose(lowered[80:], 440.0)
 
+    def test_octave_up_follows_the_median_when_high_outliers_lift_the_mean(self) -> None:
+        frequency = np.concatenate([np.full(6, 220.0), np.full(3, 900.0), np.full(6, 220.0), np.full(5, 440.0)])
+        lowered = lower_steep_octaves(frequency)
+        np.testing.assert_allclose(lowered[:6], 220.0)
+        np.testing.assert_allclose(lowered[6:9], 900.0)
+        np.testing.assert_allclose(lowered[9:15], 220.0)
+        np.testing.assert_allclose(lowered[15:], 220.0)
+
     def test_calibration_flag_keeps_a_real_octave_island(self) -> None:
         gap = np.zeros(int(0.05 * SR))
         y = np.concatenate([_sine(220, 0.35), gap, _sine(440, 0.16), gap, _sine(220, 0.35)])
