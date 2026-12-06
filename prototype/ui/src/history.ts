@@ -53,6 +53,11 @@ export type AppearanceSnapshot = {
   lockPanels: boolean
 }
 
+export type FrqSnapshot = {
+  name: string
+  hz: number[]
+}
+
 export type EditSnapshot = {
   oto: OtoState | null
   marks: OtoMark[]
@@ -66,6 +71,7 @@ export type EditSnapshot = {
   rec: RecSnapshot
   guide: { manual: boolean; path: string }
   recListPath: string
+  frq: FrqSnapshot | null
 }
 
 export type PendingEdit = {
@@ -118,6 +124,7 @@ export function emptySnapshot(): EditSnapshot {
     },
     guide: { manual: true, path: "" },
     recListPath: "",
+    frq: null,
   }
 }
 
@@ -269,6 +276,8 @@ export function describeEdit(command: PageCommand, snapshot: EditSnapshot): Pend
       return describeGuide(command, snapshot)
     case "recList":
       return describeRecList(command, snapshot)
+    case "frq":
+      return describeFrq(command)
     default:
       return null
   }
@@ -365,9 +374,38 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
       if (command.op === "open")
         return { ...snapshot, recListPath: command.path ?? "" }
       return snapshot
+    case "frq":
+      return command.op === "samples" ? applyFrqSamples(snapshot, command.name, command.frames, command.hz) : snapshot
     default:
       return snapshot
   }
+}
+
+function describeFrq(command: PageCommand & { type: "frq" }): PendingEdit | null {
+  if (command.op !== "samples" || !command.previous)
+    return null
+  if (command.frames.length === 0 || command.previous.length !== command.frames.length || command.hz.length !== command.frames.length)
+    return null
+  return edit("frq.pen", false, [
+    { type: "frq", op: "samples", name: command.name, frames: command.frames, hz: command.previous },
+  ], [
+    { type: "frq", op: "samples", name: command.name, frames: command.frames, hz: command.hz },
+  ])
+}
+
+function applyFrqSamples(snapshot: EditSnapshot, name: string, frames: number[], hz: number[]): EditSnapshot {
+  if (!snapshot.frq || snapshot.frq.name !== name)
+    return snapshot
+  const next = snapshot.frq.hz.slice()
+  const count = Math.min(frames.length, hz.length)
+  for (let i = 0; i < count; i++) {
+    const frame = frames[i]!
+    if (frame < 0 || frame >= next.length)
+      continue
+    const value = hz[i]!
+    next[frame] = value > 0 && Number.isFinite(value) ? value : 0
+  }
+  return { ...snapshot, frq: { name, hz: next } }
 }
 
 export function applyCommands(snapshot: EditSnapshot, commands: PageCommand[]): EditSnapshot {

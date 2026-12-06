@@ -51,6 +51,65 @@ export function hzOfMidi(midi: number): number {
   return 440 * 2 ** ((midi - 69) / 12)
 }
 
+// 同じフレームのときは、あとのサンプル（いまのポインタ）を書く。
+// 片側が音程なしのときは、近い側の半分を 0 にし、音程のあいだは補間しない。
+export function strokeFrq(
+  frequency: number[],
+  frameA: number,
+  midiA: number,
+  unvoicedA: boolean,
+  frameB: number,
+  midiB: number,
+  unvoicedB: boolean,
+) {
+  if (frequency.length === 0)
+    return
+  if (frameA === frameB) {
+    writeFrq(frequency, frameA, midiB, unvoicedB)
+    return
+  }
+  const span = frameB - frameA
+  const from = Math.min(frameA, frameB)
+  const to = Math.max(frameA, frameB)
+  for (let frame = from; frame <= to; frame++) {
+    if (frame < 0 || frame >= frequency.length)
+      continue
+    const t = (frame - frameA) / span
+    if (unvoicedA && unvoicedB) {
+      frequency[frame] = 0
+      continue
+    }
+    if (unvoicedA || unvoicedB) {
+      const voiced = unvoicedA ? midiB : midiA
+      const unvoiced = unvoicedA ? t < 0.5 : t >= 0.5
+      frequency[frame] = unvoiced ? 0 : hzOfMidi(voiced)
+      continue
+    }
+    frequency[frame] = hzOfMidi(midiA + (midiB - midiA) * t)
+  }
+}
+
+function writeFrq(frequency: number[], frame: number, midi: number, unvoiced: boolean) {
+  if (frame < 0 || frame >= frequency.length)
+    return
+  frequency[frame] = unvoiced ? 0 : hzOfMidi(midi)
+}
+
+export function frqChanges(before: number[], after: number[]) {
+  const frames: number[] = []
+  const hz: number[] = []
+  const previous: number[] = []
+  const count = Math.min(before.length, after.length)
+  for (let i = 0; i < count; i++) {
+    if (before[i] === after[i])
+      continue
+    frames.push(i)
+    previous.push(before[i]!)
+    hz.push(after[i]!)
+  }
+  return frames.length === 0 ? null : { frames, hz, previous }
+}
+
 // 画素 y の中心の音程。整数 MIDI の段の中央がその音になる。
 export function midiAtPixel(y: number, high: number, ruler: number, row: number): number {
   return high - (y + 0.5 - ruler) / row + 0.5

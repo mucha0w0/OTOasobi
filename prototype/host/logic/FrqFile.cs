@@ -267,6 +267,19 @@ static class FrqPitch
         }
     }
 
+    public static void WriteSamples(double[] frequency, IReadOnlyList<int> frames, IReadOnlyList<double> hz)
+    {
+        var count = Math.Min(frames.Count, hz.Count);
+        for (var i = 0; i < count; i++)
+        {
+            var frame = frames[i];
+            if ((uint)frame >= (uint)frequency.Length)
+                continue;
+            var value = hz[i];
+            frequency[frame] = value > 0 && double.IsFinite(value) ? value : 0;
+        }
+    }
+
     static void Write(double[] frequency, int frame, double midi, bool unvoiced)
     {
         if ((uint)frame >= (uint)frequency.Length)

@@ -61,6 +61,34 @@ sealed class FrqBridge
         return previous == null ? Snapshot() : Commit();
     }
 
+    public object? WriteSamples(string? wavName, string? folder, string? openWav, JsonElement frames, JsonElement hz)
+    {
+        var indices = Frames(frames);
+        var values = Doubles(hz);
+        if (SameOpen(wavName, openWav))
+        {
+            if (_file == null)
+                return null;
+            FrqPitch.WriteSamples(_file.Frequency, indices, values);
+            return Commit();
+        }
+
+        if (!TryOther(wavName, folder, out var frqPath))
+            return new { type = "failed", message = "このファイルの .frq はありません。" };
+        try
+        {
+            var file = FrqFile.Read(frqPath);
+            FrqPitch.WriteSamples(file.Frequency, indices, values);
+            file.Write(frqPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            return new { type = "failed", message = ex.Message };
+        }
+
+        return _file == null ? Empty(Path.GetFileName(openWav ?? ""), _sampleRate, null) : Snapshot();
+    }
+
     public object? Shift(JsonElement frames, int octaves)
     {
         if (_file == null)
@@ -127,6 +155,45 @@ sealed class FrqBridge
         frequency = Array.Empty<double>(),
         error,
     };
+
+    static bool SameOpen(string? wavName, string? openWav)
+    {
+        if (string.IsNullOrEmpty(wavName))
+            return true;
+        if (string.IsNullOrEmpty(openWav))
+            return false;
+        return string.Equals(Path.GetFileName(openWav), wavName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    static bool TryOther(string? wavName, string? folder, out string frqPath)
+    {
+        frqPath = "";
+        if (string.IsNullOrEmpty(wavName) || string.IsNullOrEmpty(folder))
+            return false;
+        if (wavName is "." or ".." || wavName.IndexOfAny(['\\', '/', ':']) >= 0)
+            return false;
+        var root = Path.GetFullPath(folder);
+        var wavPath = Path.GetFullPath(Path.Combine(root, wavName));
+        var prefix = root.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        if (!wavPath.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
+            return false;
+        frqPath = Path.ChangeExtension(wavPath, ".frq");
+        return File.Exists(frqPath);
+    }
+
+    static List<double> Doubles(JsonElement values)
+    {
+        var list = new List<double>();
+        if (values.ValueKind != JsonValueKind.Array)
+            return list;
+        foreach (var item in values.EnumerateArray())
+        {
+            if (item.TryGetDouble(out var value))
+                list.Add(value);
+        }
+
+        return list;
+    }
 
     static List<int> Frames(JsonElement frames)
     {

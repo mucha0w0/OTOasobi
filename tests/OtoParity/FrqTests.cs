@@ -136,6 +136,12 @@ public class FrqTests
         var both = new[] { 50.0, 50.0 };
         FrqPitch.Stroke(both, 0, 0, true, 1, 0, true);
         Assert.Equal([0.0, 0], both);
+
+        var samples = new[] { 10.0, 20.0, 30.0 };
+        FrqPitch.WriteSamples(samples, [1, 9, 2], [440, 100, double.NaN]);
+        Assert.Equal(10, samples[0]);
+        Assert.Equal(440, samples[1]);
+        Assert.Equal(0, samples[2]);
     }
 
     [Fact]

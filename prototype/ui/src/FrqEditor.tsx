@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { bitmapRatio, canvasContext } from "./bitmap"
 import { layoutHeld, subscribeLayoutHold } from "./layoutHold"
 import { IconButton, IconGraph, IconPen } from "./IconButton"
-import { clampFrqPixels, fillSpecSheet, frqClampScroll, frqPan, frqPixelLimit, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqUnvoiced, frqWheelGesture, frqZoomStep, isBlack, midiOf, noteName, pitchSpan, specX } from "./frqRoll"
+import { clampFrqPixels, fillSpecSheet, frqChanges, frqClampScroll, frqPan, frqPixelLimit, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqUnvoiced, frqWheelGesture, frqZoomStep, isBlack, midiOf, noteName, pitchSpan, specX, strokeFrq } from "./frqRoll"
 import type { FrqSpecEvent, FrqViewEvent, PageCommand } from "./protocol"
 import { specImage } from "./specTone"
 
@@ -21,11 +21,13 @@ function keyColor(midi: number, dark: boolean) {
 export function FrqEditor({
   view,
   spec,
+  fileName,
   send,
   appearance,
 }: {
   view: FrqViewEvent | null
   spec: FrqSpecEvent | null
+  fileName: string
   send: (command: PageCommand) => void
   appearance: string
 }) {
@@ -58,9 +60,14 @@ export function FrqEditor({
   const [scrollX, setScrollX] = useState(0)
   const [scrollY, setScrollY] = useState(0)
   const [trackWidth, setTrackWidth] = useState(0)
-  const dragRef = useRef<{ x: number; y: number; points: { frame: number; midi: number; unvoiced: boolean }[] } | null>(null)
+  const [ink, setInk] = useState<number[] | null>(null)
+  const inkFor = useRef("")
+  const inkBuf = useRef<number[] | null>(null)
+  const paint = useRef(0)
+  type PenPoint = { frame: number; midi: number; unvoiced: boolean }
+  type Drag = { x: number; y: number; pen: boolean; file: string; base: number[]; points: PenPoint[] }
+  const dragRef = useRef<Drag | null>(null)
   const spanRef = useRef({ name: "", high: 0 })
-  const fileName = view?.name ?? ""
   const [zoom, setZoom] = useState({ name: fileName, row: frqRow, scale: 1 })
   if (zoom.name !== fileName) {
     pendingScroll.current = null
@@ -70,7 +77,8 @@ export function FrqEditor({
   const pixelScale = zoom.name === fileName ? zoom.scale : 1
   const zoomRef = useRef(zoom)
   zoomRef.current = { name: fileName, row, scale: pixelScale }
-  const frequency = view?.frequency ?? []
+  const stored = view?.frequency ?? []
+  const frequency = ink && inkFor.current === fileName ? ink : stored
   const basePixels = frequency.length === 0 ? 4 : Math.max(2, Math.min(4, 3600 / frequency.length))
   const pixels = clampFrqPixels(basePixels * pixelScale, frequency.length, basePixels)
   const span = pitchSpan(frequency)
@@ -79,6 +87,49 @@ export function FrqEditor({
   const cNotes: number[] = []
   for (let midi = Math.ceil(span.low / 12) * 12; midi <= span.high; midi += 12)
     cNotes.push(midi)
+
+  const seenFile = useRef(fileName)
+  const commitRef = useRef<(name: string, base: number[], hz: number[]) => void>(() => {})
+  commitRef.current = (name, base, hz) => {
+    const change = frqChanges(base, hz)
+    if (!change || !name)
+      return
+    sendRef.current({ type: "frq", op: "samples", name, frames: change.frames, hz: change.hz, previous: change.previous })
+  }
+
+  useLayoutEffect(() => {
+    if (seenFile.current === fileName)
+      return
+    const drag = dragRef.current
+    seenFile.current = fileName
+    dragRef.current = null
+    if (paint.current) {
+      window.cancelAnimationFrame(paint.current)
+      paint.current = 0
+    }
+    if (drag?.pen && drag.file !== fileName && inkBuf.current)
+      commitRef.current(drag.file, drag.base, inkBuf.current)
+    inkBuf.current = null
+    inkFor.current = ""
+    setInk(null)
+  }, [fileName])
+
+  useEffect(() => {
+    if (dragRef.current?.pen)
+      return
+    inkBuf.current = null
+    inkFor.current = ""
+    setInk(null)
+  }, [view?.frequency])
+
+  useEffect(() => () => {
+    const drag = dragRef.current
+    dragRef.current = null
+    if (paint.current)
+      window.cancelAnimationFrame(paint.current)
+    if (drag?.pen && inkBuf.current)
+      commitRef.current(drag.file, drag.base, inkBuf.current)
+  }, [])
 
   useEffect(() => {
     setSelected([])
@@ -342,31 +393,76 @@ export function FrqEditor({
     return frames
   }
 
+  function showInk() {
+    if (paint.current)
+      return
+    paint.current = window.requestAnimationFrame(() => {
+      paint.current = 0
+      const hz = inkBuf.current
+      const drag = dragRef.current
+      if (!hz || !drag?.pen)
+        return
+      inkFor.current = drag.file
+      setInk(hz.slice())
+    })
+  }
+
+  function drawTo(point: PenPoint) {
+    const drag = dragRef.current
+    const hz = inkBuf.current
+    if (!drag?.pen || !hz)
+      return
+    const last = drag.points[drag.points.length - 1]
+    if (last && last.frame === point.frame && last.unvoiced === point.unvoiced && Math.abs(last.midi - point.midi) <= 0.01)
+      return
+    if (last)
+      strokeFrq(hz, last.frame, last.midi, last.unvoiced, point.frame, point.midi, point.unvoiced)
+    else
+      strokeFrq(hz, point.frame, point.midi, point.unvoiced, point.frame, point.midi, point.unvoiced)
+    drag.points.push(point)
+    showInk()
+  }
+
   function onPointerDown(event: ReactPointerEvent<HTMLDivElement>) {
     if (event.button !== 0 || event.target === xScrollRef.current || event.target === yScrollRef.current)
       return
     const point = at(event.clientX, event.clientY)
-    dragRef.current = { x: event.clientX, y: event.clientY, points: [point] }
+    if (pen && frequency.length > 0 && fileName) {
+      const base = frequency.slice()
+      inkBuf.current = base.slice()
+      inkFor.current = fileName
+      dragRef.current = { x: event.clientX, y: event.clientY, pen: true, file: fileName, base, points: [] }
+      drawTo(point)
+      setInk(inkBuf.current.slice())
+      event.currentTarget.setPointerCapture(event.pointerId)
+      return
+    }
+    dragRef.current = { x: event.clientX, y: event.clientY, pen: false, file: fileName, base: [], points: [] }
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
   function onPointerMove(event: ReactPointerEvent<HTMLDivElement>) {
-    const drag = dragRef.current
-    if (!drag || !pen)
+    if (!dragRef.current?.pen)
       return
-    const point = at(event.clientX, event.clientY)
-    const last = drag.points[drag.points.length - 1]
-    if (!last || last.frame !== point.frame || last.unvoiced !== point.unvoiced || Math.abs(last.midi - point.midi) > 0.01)
-      drag.points.push(point)
+    drawTo(at(event.clientX, event.clientY))
   }
 
   function onPointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (paint.current) {
+      window.cancelAnimationFrame(paint.current)
+      paint.current = 0
+    }
     const drag = dragRef.current
     dragRef.current = null
     if (!drag)
       return
-    if (pen) {
-      send({ type: "frq", op: "stroke", points: drag.points })
+    if (drag.pen) {
+      const hz = inkBuf.current
+      if (hz) {
+        inkFor.current = drag.file
+        setInk(hz.slice())
+        commitRef.current(drag.file, drag.base, hz)
+      }
       return
     }
     setSelected(framesIn(drag.x, drag.y, event.clientX, event.clientY))
@@ -473,6 +569,7 @@ export function FrqEditor({
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
         >
           <div className="relative min-h-0 flex-1">
             <div

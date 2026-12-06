@@ -534,9 +534,16 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       case "frq":
         ctx.setFrqCount({ wavs: event.wavs, frqs: event.frqs, busy: event.busy })
         break
-      case "frqView":
+      case "frqView": {
         ctx.setFrqView(event)
+        const name = ctx.fileNameRef.current
+        const stem = name.replace(/\.wav$/i, "")
+        if (!name || (event.name && stem.localeCompare(event.name, undefined, { sensitivity: "accent" }) !== 0))
+          break
+        const snap = ctx.snapRef.current ?? emptySnapshot()
+        ctx.snapRef.current = { ...snap, frq: { name, hz: event.frequency.slice() } }
         break
+      }
       case "frqSpec":
         ctx.setFrqSpec(event)
         break

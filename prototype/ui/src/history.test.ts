@@ -253,6 +253,7 @@ describe("対象外", () => {
       { type: "oto", op: "otoSpansFile", names: ["あ.wav"] },
       { type: "frq", op: "write", mode: "all", clear: false },
       { type: "frq", op: "stroke", points: [] },
+      { type: "frq", op: "samples", name: "あ.wav", frames: [0], hz: [440] },
       { type: "frq", op: "octave", frames: [0], octaves: 1 },
       { type: "frq", op: "clear", frames: [0] },
       { type: "effects", op: "apply", clear: true },
@@ -336,6 +337,27 @@ describe("上限と文字欄", () => {
     expect(textFieldOwnsUndo(true, "あい", "あい")).toBe(false)
     expect(textFieldOwnsUndo(true, "あい", null)).toBe(false)
     expect(textFieldOwnsUndo(false, "あ", "い")).toBe(false)
+  })
+})
+
+describe("frq のペン", () => {
+  it("変えたフレームの高さを戻して、やり直す", () => {
+    const command: PageCommand = {
+      type: "frq",
+      op: "samples",
+      name: "あ.wav",
+      frames: [1, 2],
+      hz: [440, 0],
+      previous: [100, 200],
+    }
+    const edit = describeEdit(command, snap())
+    expect(edit?.key).toBe("frq.pen")
+    expect(edit?.coalesce).toBe(false)
+    expect(edit?.undo).toEqual([{ type: "frq", op: "samples", name: "あ.wav", frames: [1, 2], hz: [100, 200] }])
+    expect(edit?.redo).toEqual([{ type: "frq", op: "samples", name: "あ.wav", frames: [1, 2], hz: [440, 0] }])
+    const next = applySnapshot(snap({ frq: { name: "あ.wav", hz: [0, 100, 200] } }), edit!.redo[0]!)
+    expect(next.frq?.hz).toEqual([0, 440, 0])
+    expect(describeEdit({ ...command, previous: [100] }, snap())).toBeNull()
   })
 })
 

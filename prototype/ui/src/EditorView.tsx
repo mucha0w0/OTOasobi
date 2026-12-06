@@ -645,7 +645,7 @@ export function EditorView(props: EditorProps) {
                   />
                 )
               if (id === "frqEdit")
-                return <FrqEditor view={frqView} spec={frqSpec} appearance={appearance} send={(command) => sendRef.current(command)} />
+                return <FrqEditor view={frqView} spec={frqSpec} fileName={fileName} appearance={appearance} send={(command) => sendRef.current(command)} />
               if (id === "otoParams")
                 return <OtoTable rows={oto?.rows ?? []} lockedFile={analyzingFile} send={(command) => sendRef.current(command)} />
               if (id === "level")

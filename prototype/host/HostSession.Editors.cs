@@ -272,6 +272,10 @@ sealed partial class HostSession
                 lock (_frqGate)
                     PostFrqEdit(_frq.Stroke(Property(root, "points")));
                 break;
+            case "samples":
+                lock (_frqGate)
+                    PostFrqEdit(_frq.WriteSamples(Text(root, "name"), _folder, _wavPath, Property(root, "frames"), Property(root, "hz")));
+                break;
             case "octave":
                 lock (_frqGate)
                     PostFrqEdit(_frq.Shift(Property(root, "frames"), (int)Math.Round(Number(root, "octaves"))));

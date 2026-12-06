@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { clampFrqPixels, fillSpecSheet, frqClampScroll, frqPan, frqPixelLimit, frqPixelMax, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqWheelAxes, frqWheelGesture, frqWheelNotches, frqZoomStep, hzOfMidi, logImageY, midiAtPixel, midiOf, noteName, pitchSpan, specX } from "./frqRoll"
+import { clampFrqPixels, fillSpecSheet, frqChanges, frqClampScroll, frqPan, frqPixelLimit, frqPixelMax, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqWheelAxes, frqWheelGesture, frqWheelNotches, frqZoomStep, hzOfMidi, logImageY, midiAtPixel, midiOf, noteName, pitchSpan, specX, strokeFrq } from "./frqRoll"
 
 function hz(midi: number) {
   return 440 * 2 ** ((midi - 69) / 12)
@@ -136,6 +136,26 @@ describe("frq のホイール", () => {
     expect(frqPan(0, -1, 200, 1000)).toBe(0)
     expect(frqPan(0, 1, 200, 1000)).toBe(30)
     expect(frqClampScroll(900, 1000, 200)).toBe(800)
+  })
+
+  it("ペンは通ったフレームをその場で書き換え、変えた高さだけを残す", () => {
+    const frequency = [100, 100, 100, 100, 100]
+    strokeFrq(frequency, 0, 69, false, 4, 81, false)
+    expect(frequency[0]).toBeCloseTo(440, 4)
+    expect(frequency[2]).toBeCloseTo(hzOfMidi(75), 4)
+    expect(frequency[4]).toBeCloseTo(880, 4)
+    const same = [100]
+    strokeFrq(same, 0, 60, false, 0, 69, false)
+    expect(same[0]).toBeCloseTo(440, 4)
+    const into = [100, 100, 100, 100, 100]
+    strokeFrq(into, 0, 0, true, 4, 69, false)
+    expect(into[0]).toBe(0)
+    expect(into[1]).toBe(0)
+    expect(into[2]).toBeCloseTo(440, 4)
+    const change = frqChanges([100, 100, 100, 100, 100], frequency)
+    expect(change?.frames).toEqual([0, 1, 2, 3, 4])
+    expect(change?.previous).toEqual([100, 100, 100, 100, 100])
+    expect(frqChanges([1, 2], [1, 2])).toBeNull()
   })
 
   it("フレーム幅は既定より狭くせず、32px と 12000px で止まる", () => {

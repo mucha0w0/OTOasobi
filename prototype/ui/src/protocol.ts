@@ -24,6 +24,7 @@ export type PageCommand =
   | { type: "recList"; op: "none" | "pick" | "open"; path?: string }
   | { type: "frq"; op: "write"; mode: "all" | "missing" | "selected"; clear: boolean; names?: string[] }
   | { type: "frq"; op: "stroke"; points: { frame: number; midi: number; unvoiced: boolean }[] }
+  | { type: "frq"; op: "samples"; name: string; frames: number[]; hz: number[]; previous?: number[] }
   | { type: "frq"; op: "octave"; frames: number[]; octaves: number }
   | { type: "frq"; op: "clear"; frames: number[] }
   | { type: "frq"; op: "spec" }
