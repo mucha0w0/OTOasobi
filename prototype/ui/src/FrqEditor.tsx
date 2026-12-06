@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type Pointer
 import { bitmapRatio, canvasContext } from "./bitmap"
 import { layoutHeld, subscribeLayoutHold } from "./layoutHold"
 import { IconButton, IconCursor, IconGraph, IconPen } from "./IconButton"
-import { clampFrqPixels, dropFrames, fillSpecSheet, frqChanges, frqClampScroll, frqPan, frqPixelLimit, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqUnvoiced, frqWheelGesture, frqZoomStep, isBlack, midiOf, noteName, pitchSpan, specX, strokeFrames, strokeFrq } from "./frqRoll"
+import { clampFrqPixels, dropFrames, fillSpecSheet, frqChanges, frqClampScroll, frqPan, frqPixelLimit, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqSelectionStale, frqUnvoiced, frqWheelGesture, frqZoomStep, isBlack, midiOf, noteName, pitchSpan, specX, strokeFrames, strokeFrq } from "./frqRoll"
 import type { FrqSpecEvent, FrqViewEvent, PageCommand } from "./protocol"
 import { specImage, specSensitivity } from "./specTone"
 
@@ -92,12 +92,21 @@ export function FrqEditor({
     cNotes.push(midi)
 
   const seenFile = useRef(fileName)
+  const editSeq = useRef(0)
+  const ownEdits = useRef(new Set<number>())
+  const seenFreq = useRef<number[] | null>(null)
+  const nextEdit = () => {
+    const edit = editSeq.current + 1
+    editSeq.current = edit
+    ownEdits.current.add(edit)
+    return edit
+  }
   const commitRef = useRef<(name: string, base: number[], hz: number[]) => void>(() => {})
   commitRef.current = (name, base, hz) => {
     const change = frqChanges(base, hz)
     if (!change || !name)
       return
-    sendRef.current({ type: "frq", op: "samples", name, frames: change.frames, hz: change.hz, previous: change.previous })
+    sendRef.current({ type: "frq", op: "samples", name, frames: change.frames, hz: change.hz, previous: change.previous, edit: nextEdit() })
   }
 
   useLayoutEffect(() => {
@@ -138,6 +147,16 @@ export function FrqEditor({
   useEffect(() => {
     setSelected([])
   }, [view?.name])
+
+  useEffect(() => {
+    const next = view?.frequency ?? null
+    const before = seenFreq.current
+    seenFreq.current = next
+    const edit = view?.edit ?? 0
+    const own = edit > 0 && ownEdits.current.delete(edit)
+    if (frqSelectionStale(before, next, own))
+      setSelected((current) => current.length === 0 ? current : [])
+  }, [view])
 
   useEffect(() => {
     if (!showSpec || !view?.name || (view.frequency?.length ?? 0) === 0)
@@ -619,13 +638,13 @@ export function FrqEditor({
             </label>
           </>
         )}
-        <button type="button" className="ghost-button" disabled={selected.length === 0} onClick={() => send({ type: "frq", op: "octave", frames: selected, octaves: 1 })}>
+        <button type="button" className="ghost-button" disabled={selected.length === 0} onClick={() => send({ type: "frq", op: "octave", frames: selected, octaves: 1, edit: nextEdit() })}>
           +12
         </button>
-        <button type="button" className="ghost-button" disabled={selected.length === 0} onClick={() => send({ type: "frq", op: "octave", frames: selected, octaves: -1 })}>
+        <button type="button" className="ghost-button" disabled={selected.length === 0} onClick={() => send({ type: "frq", op: "octave", frames: selected, octaves: -1, edit: nextEdit() })}>
           -12
         </button>
-        <button type="button" className="ghost-button" disabled={selected.length === 0} onClick={() => send({ type: "frq", op: "clear", frames: selected })}>
+        <button type="button" className="ghost-button" disabled={selected.length === 0} onClick={() => send({ type: "frq", op: "clear", frames: selected, edit: nextEdit() })}>
           −
         </button>
       </div>

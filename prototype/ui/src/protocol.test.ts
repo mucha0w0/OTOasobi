@@ -184,7 +184,16 @@ describe("ホストのメッセージ", () => {
       hop: 256,
       sampleRate: 44100,
       frequency: [440, 0],
-    })).toMatchObject({ type: "frqView", frequency: [440, 0], error: null })
+    })).toMatchObject({ type: "frqView", frequency: [440, 0], error: null, edit: 0 })
+    expect(parseHostEvent({
+      type: "frqView",
+      missing: false,
+      name: "あ",
+      hop: 256,
+      sampleRate: 44100,
+      frequency: [440],
+      edit: 3,
+    })).toMatchObject({ edit: 3 })
     const frqSpec = parseHostEvent({
       type: "frqSpec",
       name: "あ",

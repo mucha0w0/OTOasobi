@@ -278,15 +278,15 @@ sealed partial class HostSession
                 break;
             case "samples":
                 lock (_frqGate)
-                    PostFrqEdit(_frq.WriteSamples(Text(root, "name"), _folder, _wavPath, Property(root, "frames"), Property(root, "hz")));
+                    PostFrqEdit(_frq.WriteSamples(Text(root, "name"), _folder, _wavPath, Property(root, "frames"), Property(root, "hz"), (int)Math.Round(Number(root, "edit"))));
                 break;
             case "octave":
                 lock (_frqGate)
-                    PostFrqEdit(_frq.Shift(Property(root, "frames"), (int)Math.Round(Number(root, "octaves"))));
+                    PostFrqEdit(_frq.Shift(Property(root, "frames"), (int)Math.Round(Number(root, "octaves")), (int)Math.Round(Number(root, "edit"))));
                 break;
             case "clear":
                 lock (_frqGate)
-                    PostFrqEdit(_frq.ClearPitch(Property(root, "frames")));
+                    PostFrqEdit(_frq.ClearPitch(Property(root, "frames"), (int)Math.Round(Number(root, "edit"))));
                 break;
             case "spec":
                 RequestFrqSpec();

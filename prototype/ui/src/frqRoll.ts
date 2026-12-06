@@ -104,6 +104,18 @@ export function strokeFrames(length: number, frameA: number, frameB: number): nu
   return frames
 }
 
+export function frqSelectionStale(before: readonly number[] | null, after: readonly number[] | null, ownEdit: boolean): boolean {
+  if (ownEdit || !before || !after)
+    return false
+  if (before.length !== after.length)
+    return true
+  for (let i = 0; i < after.length; i++) {
+    if (before[i] !== after[i])
+      return true
+  }
+  return false
+}
+
 export function dropFrames(selected: readonly number[], frames: readonly number[]): number[] {
   if (selected.length === 0 || frames.length === 0)
     return selected.slice()

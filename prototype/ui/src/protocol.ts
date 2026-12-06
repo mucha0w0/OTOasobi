@@ -24,9 +24,9 @@ export type PageCommand =
   | { type: "recList"; op: "none" | "pick" | "open"; path?: string }
   | { type: "frq"; op: "write"; mode: "all" | "missing" | "selected"; clear: boolean; calibrate?: boolean; names?: string[] }
   | { type: "frq"; op: "stroke"; points: { frame: number; midi: number; unvoiced: boolean }[] }
-  | { type: "frq"; op: "samples"; name: string; frames: number[]; hz: number[]; previous?: number[] }
-  | { type: "frq"; op: "octave"; frames: number[]; octaves: number }
-  | { type: "frq"; op: "clear"; frames: number[] }
+  | { type: "frq"; op: "samples"; name: string; frames: number[]; hz: number[]; previous?: number[]; edit?: number }
+  | { type: "frq"; op: "octave"; frames: number[]; octaves: number; edit?: number }
+  | { type: "frq"; op: "clear"; frames: number[]; edit?: number }
   | { type: "frq"; op: "spec" }
   | { type: "bank"; generation: number; name: string; image: string; sample: string; author: string; web: string; profile: BankRow[]; extra: string; readme: string; voice: string; version: string; locales: BankLocale[]; portrait: string; opacity: number; height: number }
   | { type: "voice"; name: string; op?: "create" }
@@ -186,6 +186,7 @@ export type FrqViewEvent = {
   sampleRate: number
   frequency: number[]
   error: string | null
+  edit: number
 }
 
 export type FrqSpecEvent = {
@@ -481,6 +482,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
           ? value.frequency.filter((item): item is number => typeof item === "number" && Number.isFinite(item))
           : [],
         error: typeof value.error === "string" ? value.error : null,
+        edit: numberOr(value.edit, 0),
       }
     case "frqSpec":
       return {

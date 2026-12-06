@@ -61,7 +61,7 @@ sealed class FrqBridge
         return previous == null ? Snapshot() : Commit();
     }
 
-    public object? WriteSamples(string? wavName, string? folder, string? openWav, JsonElement frames, JsonElement hz)
+    public object? WriteSamples(string? wavName, string? folder, string? openWav, JsonElement frames, JsonElement hz, int edit)
     {
         var indices = Frames(frames);
         var values = Doubles(hz);
@@ -70,7 +70,7 @@ sealed class FrqBridge
             if (_file == null)
                 return null;
             FrqPitch.WriteSamples(_file.Frequency, indices, values);
-            return Commit();
+            return Commit(edit);
         }
 
         if (!TryOther(wavName, folder, out var frqPath))
@@ -89,20 +89,20 @@ sealed class FrqBridge
         return _file == null ? Empty(Path.GetFileName(openWav ?? ""), _sampleRate, null) : Snapshot();
     }
 
-    public object? Shift(JsonElement frames, int octaves)
+    public object? Shift(JsonElement frames, int octaves, int edit)
     {
         if (_file == null)
             return null;
         FrqPitch.ShiftOctaves(_file.Frequency, Frames(frames), octaves);
-        return Commit();
+        return Commit(edit);
     }
 
-    public object? ClearPitch(JsonElement frames)
+    public object? ClearPitch(JsonElement frames, int edit)
     {
         if (_file == null)
             return null;
         FrqPitch.Clear(_file.Frequency, Frames(frames));
-        return Commit();
+        return Commit(edit);
     }
 
     public static (int Wavs, int Frqs) Count(string folder)
@@ -121,20 +121,20 @@ sealed class FrqBridge
         return (wavs, frqs);
     }
 
-    object Commit()
+    object Commit(int edit = 0)
     {
         try
         {
             _file!.Write(_path!);
-            return Snapshot();
+            return Snapshot(edit);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            return new { type = "frqView", missing = false, name = Path.GetFileName(_path ?? ""), hop = _file!.Hop, sampleRate = _sampleRate, frequency = _file.Frequency, error = ex.Message };
+            return new { type = "frqView", missing = false, name = Path.GetFileName(_path ?? ""), hop = _file!.Hop, sampleRate = _sampleRate, frequency = _file.Frequency, error = ex.Message, edit };
         }
     }
 
-    object Snapshot() => new
+    object Snapshot(int edit = 0) => new
     {
         type = "frqView",
         missing = false,
@@ -143,6 +143,7 @@ sealed class FrqBridge
         sampleRate = _sampleRate,
         frequency = _file?.Frequency ?? [],
         error = (string?)null,
+        edit,
     };
 
     static object Empty(string name, int sampleRate, string? error) => new
@@ -154,6 +155,7 @@ sealed class FrqBridge
         sampleRate,
         frequency = Array.Empty<double>(),
         error,
+        edit = 0,
     };
 
     static bool SameOpen(string? wavName, string? openWav)

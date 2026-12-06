@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { clampFrqPixels, dropFrames, fillSpecSheet, frqChanges, frqClampScroll, frqPan, frqPixelLimit, frqPixelMax, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqWheelAxes, frqWheelGesture, frqWheelNotches, frqZoomStep, hzOfMidi, logImageY, midiAtPixel, midiOf, noteName, pitchSpan, specX, strokeFrames, strokeFrq } from "./frqRoll"
+import { clampFrqPixels, dropFrames, fillSpecSheet, frqChanges, frqClampScroll, frqPan, frqPixelLimit, frqPixelMax, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqSelectionStale, frqWheelAxes, frqWheelGesture, frqWheelNotches, frqZoomStep, hzOfMidi, logImageY, midiAtPixel, midiOf, noteName, pitchSpan, specX, strokeFrames, strokeFrq } from "./frqRoll"
 
 function hz(midi: number) {
   return 440 * 2 ** ((midi - 69) / 12)
@@ -161,6 +161,11 @@ describe("frq のホイール", () => {
     expect(strokeFrames(3, 1, 1)).toEqual([1])
     expect(dropFrames([0, 2, 4, 6], [2, 3, 4])).toEqual([0, 6])
     expect(dropFrames([1, 2], [8])).toEqual([1, 2])
+    expect(frqSelectionStale([100, 200], [100, 440], false)).toBe(true)
+    expect(frqSelectionStale([100, 200], [100, 440], true)).toBe(false)
+    expect(frqSelectionStale([100], [100, 200], false)).toBe(true)
+    expect(frqSelectionStale([100, 200], [100, 200], false)).toBe(false)
+    expect(frqSelectionStale(null, [100], false)).toBe(false)
   })
 
   it("フレーム幅は既定より狭くせず、32px と 12000px で止まる", () => {
