@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fillSpecSheet, frqRow, frqRuler, hzOfMidi, melImageY, midiAtPixel, midiOf, noteName, pitchSpan, specX } from "./frqRoll"
+import { fillSpecSheet, frqRow, frqRuler, hzOfMidi, logImageY, midiAtPixel, midiOf, noteName, pitchSpan, specX } from "./frqRoll"
 
 function hz(midi: number) {
   return 440 * 2 ** ((midi - 69) / 12)
@@ -41,32 +41,56 @@ describe("frq の背景", () => {
     expect(midiAtPixel(y, 84, frqRuler, frqRow)).toBeCloseTo(60, 5)
   })
 
-  it("高い音ほどメル画像の上に寄る", () => {
-    const high = melImageY(hz(84), 40, 8000, 96)
-    const low = melImageY(hz(36), 40, 8000, 96)
+  it("高い音ほど画像の上に寄る", () => {
+    const high = logImageY(hz(84), 40, 8000, 96)
+    const low = logImageY(hz(36), 40, 8000, 96)
     expect(high).not.toBeNull()
     expect(low).not.toBeNull()
     expect(high!).toBeLessThan(low!)
-    expect(melImageY(20, 40, 8000, 96)).toBeNull()
-    expect(melImageY(9000, 40, 8000, 96)).toBeNull()
+    expect(logImageY(8000, 40, 8000, 96)).toBe(0)
+    expect(logImageY(40, 40, 8000, 96)).toBe(95)
+    expect(logImageY(20, 40, 8000, 96)).toBeNull()
+    expect(logImageY(9000, 40, 8000, 96)).toBeNull()
+  })
+
+  it("段の中央は、その周波数の行になる", () => {
+    const rows = 96
+    const fmin = hz(36)
+    const fmax = hz(96)
+    const y = frqRuler + (84 - 60) * frqRow + frqRow / 2 - 0.5
+    const src = logImageY(hzOfMidi(midiAtPixel(y, 84, frqRuler, frqRow)), fmin, fmax, rows)!
+    const top = midiOf(fmax)
+    const bottom = midiOf(fmin)
+    expect(src).toBeCloseTo(((top - 60) / (top - bottom)) * (rows - 1), 5)
   })
 
   it("スペクトログラムの時刻を、frq の幅へ置く", () => {
     expect(specX(0, 2, 256, 256, 4, 100)).toEqual({ x: 0, w: 50 })
     expect(specX(0, 4, 256, 256, 4, 100)).toEqual({ x: 0, w: 100 })
+    expect(specX(0, 4 * 256 / 44100, 256, 44100, 4, 16)).toEqual({ x: 0, w: 16 })
   })
 
-  it("鍵盤の高さへ、メルの行を写す", () => {
+  it("鍵盤の高さへ、近い行をそのまま写す", () => {
     const source = new Uint8ClampedArray(8)
     source.set([255, 0, 0, 255, 0, 0, 255, 255])
     const target = new Uint8ClampedArray(frqRow * 4)
-    fillSpecSheet(source, 1, 2, target, frqRow, 84, 40, 8000)
-    const top = melImageY(hzOfMidi(midiAtPixel(frqRuler, 84, frqRuler, frqRow)), 40, 8000, 2)!
+    fillSpecSheet(source, 1, 2, target, 1, frqRow, 84, 40, 8000)
+    const top = logImageY(hzOfMidi(midiAtPixel(frqRuler, 84, frqRuler, frqRow)), 40, 8000, 2)!
     const pixel = target.subarray(0, 4)
-    if (top < 1)
-      expect(pixel[0]).toBeGreaterThan(pixel[2])
-    else
-      expect(pixel[2]).toBeGreaterThan(pixel[0])
+    expect(Math.round(top)).toBe(0)
+    expect(pixel[0]).toBe(255)
+    expect(pixel[2]).toBe(0)
     expect(pixel[3]).toBe(255)
+  })
+
+  it("列はフレームの幅へそのまま並ぶ", () => {
+    const source = new Uint8ClampedArray(8)
+    source.set([255, 0, 0, 255, 0, 0, 255, 255])
+    const target = new Uint8ClampedArray(8 * 4)
+    fillSpecSheet(source, 2, 1, target, 8, 1, 60, hz(48), hz(72))
+    expect(target[0]).toBe(255)
+    expect(target[3 * 4]).toBe(255)
+    expect(target[4 * 4 + 2]).toBe(255)
+    expect(target[7 * 4]).toBe(0)
   })
 })

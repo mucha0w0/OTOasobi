@@ -113,12 +113,42 @@ class PreviewTests(unittest.TestCase):
         y = np.zeros(1600, dtype=np.float64)
         spec, columns, rows, t0, t1, fmin, fmax = frq_spectrogram(y, 8000)
         self.assertEqual(t0, 0.0)
-        self.assertGreater(t1, t0)
-        self.assertGreater(columns, 0)
+        self.assertEqual(columns, int(np.ceil(1600 / 256)))
+        self.assertAlmostEqual(t1, columns * 256 / 8000, places=6)
         self.assertGreater(rows, 0)
         self.assertEqual(len(spec), columns * rows)
         self.assertLess(fmin, fmax)
         self.assertLessEqual(fmax, 4000.0)
+
+    def test_frq_spectrogram_peak_sits_on_the_note(self) -> None:
+        sr = 44100
+        f0 = 220.0
+        t = np.arange(sr) / sr
+        y = np.sin(2.0 * np.pi * f0 * t)
+        spec, columns, rows, _t0, _t1, fmin, fmax = frq_spectrogram(y, sr)
+        img = np.frombuffer(spec, dtype=np.uint8).reshape(rows, columns)
+        peak = int(np.argmax(img[:, columns // 2]))
+        top = 69.0 + 12.0 * np.log2(fmax / 440.0)
+        bottom = 69.0 + 12.0 * np.log2(fmin / 440.0)
+        found = top - peak * (top - bottom) / (rows - 1)
+        target = 69.0 + 12.0 * np.log2(f0 / 440.0)
+        self.assertAlmostEqual(found, target, delta=0.5)
+
+    def test_frq_spectrogram_fundamental_is_the_strong_band(self) -> None:
+        sr = 44100
+        f0 = 180.0
+        t = np.arange(sr) / sr
+        y = np.zeros_like(t)
+        for partial, amp in enumerate((1.0, 0.75, 0.55, 0.4, 0.28, 0.2, 0.14, 0.1), start=1):
+            y += amp * np.sin(2.0 * np.pi * f0 * partial * t)
+        spec, columns, rows, _t0, _t1, fmin, fmax = frq_spectrogram(y, sr)
+        img = np.frombuffer(spec, dtype=np.uint8).reshape(rows, columns)
+        peak = int(np.argmax(img[:, columns // 3]))
+        top = 69.0 + 12.0 * np.log2(fmax / 440.0)
+        bottom = 69.0 + 12.0 * np.log2(fmin / 440.0)
+        found = top - peak * (top - bottom) / (rows - 1)
+        target = 69.0 + 12.0 * np.log2(f0 / 440.0)
+        self.assertLess(abs(found - target), 1.0)
 
     def test_lut_ends(self) -> None:
         self.assertEqual(_LUT[0].tolist(), [0, 0, 4])

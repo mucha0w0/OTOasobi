@@ -167,14 +167,17 @@ export function FrqEditor({
     }
     const background = showSpec && spec && view?.name && spec.name === view.name ? spec : null
     if (background) {
-      const sheet = specSheetFor(background, span.high)
       const band = specX(background.specT0, background.specT1, view?.hop ?? 0, view?.sampleRate ?? 0, frequency.length, width)
-      if (sheet && band) {
+      const placed = band && background.specColumns > 0 && Math.abs(band.x) < 1 && Math.abs(band.w - background.specColumns * pixels) < 1
+        ? { x: 0, w: background.specColumns * pixels }
+        : band
+      const sheet = placed ? specSheetFor(background, span.high, placed.w) : null
+      if (sheet && placed) {
         ctx.save()
         ctx.imageSmoothingEnabled = false
-        ctx.drawImage(sheet, band.x, frqRuler, band.w, sheet.height)
+        ctx.drawImage(sheet, placed.x, frqRuler)
         ctx.beginPath()
-        ctx.rect(band.x, frqRuler, band.w, sheet.height)
+        ctx.rect(placed.x, frqRuler, sheet.width, sheet.height)
         ctx.clip()
         ctx.fillStyle = dark ? "rgba(0, 0, 0, 0.28)" : "rgba(0, 0, 0, 0.16)"
         for (let midi = span.low; midi <= span.high; midi++) {
@@ -197,9 +200,10 @@ export function FrqEditor({
     })
   }, [appearance, frequency, pianoHeight, pixels, selected, showSpec, spec, span.high, span.low, view?.hop, view?.name, view?.sampleRate, width])
 
-  function specSheetFor(background: FrqSpecEvent, high: number) {
+  function specSheetFor(background: FrqSpecEvent, high: number, displayWidth: number) {
     const keyHeight = (high - span.low + 1) * frqRow
-    const key = `${background.name}:${background.specColumns}:${background.specRows}:${span.low}:${high}:${background.fmin}:${background.fmax}:${keyHeight}`
+    const sheetWidth = Math.max(1, Math.round(displayWidth))
+    const key = `${background.name}:${background.specColumns}:${background.specRows}:${span.low}:${high}:${background.fmin}:${background.fmax}:${keyHeight}:${sheetWidth}`
     const cached = specSheet.current
     if (cached?.key === key)
       return cached.canvas
@@ -207,13 +211,13 @@ export function FrqEditor({
     if (!image)
       return null
     const canvas = document.createElement("canvas")
-    canvas.width = image.width
+    canvas.width = sheetWidth
     canvas.height = keyHeight
     const ctx = canvas.getContext("2d")
     if (!ctx)
       return null
-    const out = ctx.createImageData(image.width, keyHeight)
-    fillSpecSheet(image.data, image.width, image.height, out.data, keyHeight, high, background.fmin, background.fmax)
+    const out = ctx.createImageData(sheetWidth, keyHeight)
+    fillSpecSheet(image.data, image.width, image.height, out.data, sheetWidth, keyHeight, high, background.fmin, background.fmax)
     ctx.putImageData(out, 0, 0)
     specSheet.current = { key, canvas }
     return canvas

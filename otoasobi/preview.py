@@ -473,19 +473,112 @@ def render_index(
     )
 
 
+# .frq の背景。音素用のメルは約 12 ms でプリエンファシスするので、
+# 基本周波数が太い帯になり、強い色が倍音のほうへ寄る。
+# ここはフレームの中央に長い窓を置き、半音に等しい行へ写す。列は 256 サンプルごと。
+PITCH_HOP = 256
+PITCH_WIN = 8192
+PITCH_FFT = 16384
+PITCH_STEP = 4
+PITCH_LO = 24
+PITCH_HI = 108
+_PITCH_KEEP = 4
+_PITCH_CHUNK = 256
+_pitch: OrderedDict[object, tuple] = OrderedDict()
+
+
+def _hz_midi(hz: float) -> float:
+    return 69.0 + 12.0 * float(np.log2(hz / 440.0))
+
+
+def _pitch_grid(sr: int) -> tuple[np.ndarray, float, float]:
+    """低い行から高い行への中心周波数。端の値は最初と最後の行の中心。"""
+    step = PITCH_STEP
+    hi = float(PITCH_HI)
+    if sr > 0:
+        limit = _hz_midi(sr / 2.0 * 0.99) + 0.5 / step
+        hi = min(hi, np.floor(limit * step) / step)
+    if hi < PITCH_LO + 1:
+        hi = float(PITCH_LO + 1)
+    n_rows = max(1, int(round((hi - PITCH_LO) * step)))
+    centers = PITCH_LO + (np.arange(n_rows) + 0.5) / step
+    hz = 440.0 * 2.0 ** ((centers - 69.0) / 12.0)
+    return hz, float(hz[0]), float(hz[-1])
+
+
+def _pitch_frames(y: np.ndarray) -> np.ndarray:
+    """列 i の窓の中央が、フレーム i の中央サンプルになる。"""
+    n = int(y.shape[0])
+    n_frames = max(1, int(np.ceil(n / float(PITCH_HOP)))) if n else 1
+    half = PITCH_WIN // 2
+    last_end = (n_frames - 1) * PITCH_HOP + PITCH_HOP // 2 + PITCH_WIN
+    buf = np.zeros(last_end, dtype=np.float64)
+    if n:
+        buf[half : half + n] = y
+    view = buf[PITCH_HOP // 2 :]
+    return np.lib.stride_tricks.as_strided(
+        view,
+        shape=(n_frames, PITCH_WIN),
+        strides=(PITCH_HOP * view.strides[0], view.strides[0]),
+        writeable=False,
+    )
+
+
+def _pitch_spectrogram(y: np.ndarray, sr: int, stop=None) -> tuple[bytes, int, int, float, float, float, float]:
+    y = np.asarray(y, dtype=np.float64).reshape(-1)
+    n = int(y.shape[0])
+    centers, fmin, fmax = _pitch_grid(sr if sr > 0 else 8000)
+    n_rows = int(centers.shape[0])
+    if sr <= 0 or n == 0:
+        return bytes(n_rows), 1, n_rows, 0.0, 1.0, fmin, fmax
+    frames = _pitch_frames(y)
+    n_frames = int(frames.shape[0])
+    window = np.hanning(PITCH_WIN)
+    pos = np.clip(centers * (PITCH_FFT / float(sr)), 0.0, PITCH_FFT / 2.0)
+    i0 = np.floor(pos).astype(np.int64)
+    power = np.empty((n_rows, n_frames), dtype=np.float64)
+    for start in range(0, n_frames, _PITCH_CHUNK):
+        if stop is not None and stop():
+            raise FilmSkipped()
+        end = min(n_frames, start + _PITCH_CHUNK)
+        spec = np.abs(np.fft.rfft(frames[start:end] * window, n=PITCH_FFT, axis=1)) ** 2
+        last = spec.shape[1] - 1
+        left = np.minimum(i0, last)
+        right = np.minimum(left + 1, last)
+        frac = pos - left
+        gathered = spec[:, left] * (1.0 - frac) + spec[:, right] * frac
+        power[:, start:end] = gathered.T
+    db = 10.0 * np.log10(np.maximum(power, 1e-10))
+    peak = float(np.max(db))
+    clipped = np.clip(db, peak - 80.0, peak)
+    tone = np.clip(np.rint(spectrogram_tone(clipped) * 255.0), 0, 255).astype(np.uint8)
+    indices = np.ascontiguousarray(tone[::-1])
+    t1 = n_frames * PITCH_HOP / float(sr)
+    return indices.tobytes(), n_frames, n_rows, 0.0, t1, fmin, fmax
+
+
 def frq_spectrogram(
     y: np.ndarray,
     sr: int,
     stop=None,
     key: object = None,
 ) -> tuple[bytes, int, int, float, float, float, float]:
-    """ファイル全体の色番号。行は高い帯が先。時刻は spec の範囲。"""
-    n = int(np.asarray(y).reshape(-1).shape[0])
-    duration = n / float(sr) if sr > 0 and n else 0.0
-    end = duration if duration > 0 else 1.0
-    spec, columns, rows, t0, t1 = spectrogram_index(y, sr, 0.0, end, INDEX_COLUMNS, stop, key)
-    fmin, fmax = mel_edges(sr)
-    return spec, columns, rows, t0, t1, fmin, fmax
+    """ピアノロール用の色番号。行 0 が最高、列 i が .frq のフレーム i。
+
+    fmin と fmax は端の行の中心周波数で、行の間隔は対数（半音）で等しい。
+    """
+    if key is not None:
+        cached = _pitch.get(key)
+        if cached is not None:
+            _pitch.move_to_end(key)
+            return cached
+    result = _pitch_spectrogram(y, sr, stop)
+    if key is not None:
+        _pitch[key] = result
+        _pitch.move_to_end(key)
+        while len(_pitch) > _PITCH_KEEP:
+            _pitch.popitem(last=False)
+    return result
 
 
 def spectrogram_only(

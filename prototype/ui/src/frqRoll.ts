@@ -50,19 +50,19 @@ export function midiAtPixel(y: number, high: number, ruler: number, row: number)
   return high - (y + 0.5 - ruler) / row + 0.5
 }
 
-function hzToMel(hz: number): number {
-  return 2595 * Math.log10(1 + hz / 700)
-}
-
-// メル画像の上端からの位置。0 が fmax、rows が fmin。範囲の外は null。
-export function melImageY(hz: number, fmin: number, fmax: number, rows: number): number | null {
-  if (!(hz > 0) || !(fmax > fmin) || rows < 1 || hz < fmin || hz > fmax)
+// 対数スペクトログラムの行。0 が fmax、最後の行が fmin。どちらもその行の中心で、間隔は半音で等しい。
+export function logImageY(hz: number, fmin: number, fmax: number, rows: number): number | null {
+  if (!(hz > 0) || !(fmax > fmin) || rows < 1)
     return null
-  const low = hzToMel(fmin)
-  const high = hzToMel(fmax)
-  if (!(high > low))
+  const top = midiOf(fmax)
+  const bottom = midiOf(fmin)
+  const span = top - bottom
+  if (!(span > 0))
     return null
-  return (1 - (hzToMel(hz) - low) / (high - low)) * rows
+  const y = rows === 1 ? 0 : ((top - midiOf(hz)) / span) * (rows - 1)
+  if (y < -0.5 || y > rows - 0.5)
+    return null
+  return y
 }
 
 // frq の全フレームが占める時間へ、スペクトログラムの区間を置く。
@@ -92,32 +92,32 @@ export function fillSpecSheet(
   sourceWidth: number,
   sourceHeight: number,
   target: Uint8ClampedArray,
+  targetWidth: number,
   targetHeight: number,
   high: number,
   fmin: number,
   fmax: number,
 ) {
-  const rowBytes = sourceWidth * 4
-  if (sourceWidth < 1 || sourceHeight < 1 || rowBytes * sourceHeight > source.length)
+  if (sourceWidth < 1 || sourceHeight < 1 || targetWidth < 1 || sourceWidth * sourceHeight * 4 > source.length)
     return
+  const stride = targetWidth * 4
   for (let y = 0; y < targetHeight; y++) {
-    const srcY = melImageY(hzOfMidi(midiAtPixel(frqRuler + y, high, frqRuler, frqRow)), fmin, fmax, sourceHeight)
+    const srcY = logImageY(hzOfMidi(midiAtPixel(frqRuler + y, high, frqRuler, frqRow)), fmin, fmax, sourceHeight)
+    const dest = y * stride
+    if (dest + stride > target.length)
+      return
     if (srcY == null)
       continue
-    const y0 = Math.min(sourceHeight - 1, Math.max(0, Math.floor(srcY)))
-    const y1 = Math.min(sourceHeight - 1, y0 + 1)
-    const frac = Math.min(1, Math.max(0, srcY - y0))
-    const dest = y * rowBytes
-    if (dest + rowBytes > target.length)
-      return
-    const a = y0 * rowBytes
-    const b = y1 * rowBytes
-    const blend = 1 - frac
-    for (let i = 0; i < rowBytes; i += 4) {
-      target[dest + i] = Math.round((source[a + i] ?? 0) * blend + (source[b + i] ?? 0) * frac)
-      target[dest + i + 1] = Math.round((source[a + i + 1] ?? 0) * blend + (source[b + i + 1] ?? 0) * frac)
-      target[dest + i + 2] = Math.round((source[a + i + 2] ?? 0) * blend + (source[b + i + 2] ?? 0) * frac)
-      target[dest + i + 3] = 255
+    const row = Math.min(sourceHeight - 1, Math.max(0, Math.round(srcY)))
+    const rowStart = row * sourceWidth
+    for (let x = 0; x < targetWidth; x++) {
+      const col = Math.min(sourceWidth - 1, Math.max(0, Math.round((x + 0.5) * sourceWidth / targetWidth - 0.5)))
+      const src = (rowStart + col) * 4
+      const i = dest + x * 4
+      target[i] = source[src] ?? 0
+      target[i + 1] = source[src + 1] ?? 0
+      target[i + 2] = source[src + 2] ?? 0
+      target[i + 3] = source[src + 3] ?? 255
     }
   }
 }
