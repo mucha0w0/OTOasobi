@@ -18,16 +18,35 @@ function keyColor(midi: number, dark: boolean) {
   return isBlack(midi) ? "#e5e7eb" : "#fafafa"
 }
 
+// ファイルやフォルダを替えても残す。配置と履歴には入れない。
+const frqSession = {
+  row: frqRow,
+  scale: 1,
+  scrollX: 0,
+  scrollY: 0,
+  placed: false,
+  specLevel: 0.5,
+  specOpacity: 1,
+}
+
+function rememberFrqScroll(x: number, y: number) {
+  frqSession.scrollX = x
+  frqSession.scrollY = y
+  frqSession.placed = true
+}
+
 export function FrqEditor({
   view,
   spec,
   fileName,
+  folder,
   send,
   appearance,
 }: {
   view: FrqViewEvent | null
   spec: FrqSpecEvent | null
   fileName: string
+  folder: string
   send: (command: PageCommand) => void
   appearance: string
 }) {
@@ -36,8 +55,8 @@ export function FrqEditor({
   const xScrollRef = useRef<HTMLDivElement>(null)
   const yScrollRef = useRef<HTMLDivElement>(null)
   const laneBoxRef = useRef<HTMLDivElement>(null)
-  const scrollXRef = useRef(0)
-  const scrollRef = useRef({ x: 0, y: 0 })
+  const scrollXRef = useRef(frqSession.scrollX)
+  const scrollRef = useRef({ x: frqSession.scrollX, y: frqSession.scrollY })
   const pendingScroll = useRef<{ x: number; y: number } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const onWheelRef = useRef<(event: WheelEvent) => void>(() => {})
@@ -54,14 +73,14 @@ export function FrqEditor({
   const [pen, setPen] = useState(false)
   const [marquee, setMarquee] = useState<{ x0: number; y0: number; x1: number; y1: number } | null>(null)
   const [showSpec, setShowSpec] = useState(false)
-  const [specLevel, setSpecLevel] = useState(0.5)
-  const [specOpacity, setSpecOpacity] = useState(1)
+  const [specLevel, setSpecLevel] = useState(frqSession.specLevel)
+  const [specOpacity, setSpecOpacity] = useState(frqSession.specOpacity)
   const sendRef = useRef(send)
   sendRef.current = send
   const specSheet = useRef<{ key: string; canvas: HTMLCanvasElement } | null>(null)
   const [selected, setSelected] = useState<number[]>([])
-  const [scrollX, setScrollX] = useState(0)
-  const [scrollY, setScrollY] = useState(0)
+  const [scrollX, setScrollX] = useState(frqSession.scrollX)
+  const [scrollY, setScrollY] = useState(frqSession.scrollY)
   const [trackWidth, setTrackWidth] = useState(0)
   const [ink, setInk] = useState<number[] | null>(null)
   const inkFor = useRef("")
@@ -71,15 +90,16 @@ export function FrqEditor({
   type Drag = { x: number; y: number; pen: boolean; file: string; base: number[]; points: PenPoint[] }
   const dragRef = useRef<Drag | null>(null)
   const spanRef = useRef({ name: "", high: 0 })
-  const [zoom, setZoom] = useState({ name: fileName, row: frqRow, scale: 1 })
-  if (zoom.name !== fileName) {
-    pendingScroll.current = null
-    setZoom({ name: fileName, row: frqRow, scale: 1 })
+  const [zoom, setZoomState] = useState({ row: frqSession.row, scale: frqSession.scale })
+  const setZoom = (next: { row: number; scale: number }) => {
+    frqSession.row = next.row
+    frqSession.scale = next.scale
+    setZoomState(next)
   }
-  const row = zoom.name === fileName ? zoom.row : frqRow
-  const pixelScale = zoom.name === fileName ? zoom.scale : 1
+  const row = zoom.row
+  const pixelScale = zoom.scale
   const zoomRef = useRef(zoom)
-  zoomRef.current = { name: fileName, row, scale: pixelScale }
+  zoomRef.current = zoom
   const stored = view?.frequency ?? []
   const frequency = ink && inkFor.current === fileName ? ink : stored
   const basePixels = frequency.length === 0 ? 4 : Math.max(2, Math.min(4, 3600 / frequency.length))
@@ -164,26 +184,47 @@ export function FrqEditor({
     sendRef.current({ type: "frq", op: "spec" })
   }, [showSpec, view?.name, view?.frequency?.length])
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const yScroll = yScrollRef.current
     const xScroll = xScrollRef.current
     if (!yScroll || !view?.name || frequency.length === 0)
       return
-    if (spanRef.current.name !== view.name) {
-      spanRef.current = { name: view.name, high: span.high }
-      const y = frqRuler + (span.high - span.center) * row + row / 2
+    const spanKey = `${folder}\0${view.name}`
+    if (spanRef.current.name !== spanKey) {
+      const place = !frqSession.placed
+      const wantedX = place ? 0 : frqSession.scrollX
+      const wantedY = place ? null : frqSession.scrollY
+      const centerPitch = frqRuler + (span.high - span.center) * row + row / 2
+      spanRef.current = { name: spanKey, high: span.high }
       const align = () => {
-        yScroll.scrollTop = Math.max(0, y - yScroll.clientHeight / 2)
-        if (xScroll)
-          xScroll.scrollLeft = 0
-        scrollXRef.current = 0
-        scrollRef.current = { x: 0, y: yScroll.scrollTop }
-        setScrollX(0)
-        setScrollY(yScroll.scrollTop)
+        if (!yScroll.isConnected)
+          return
+        const viewH = yScroll.clientHeight
+        const viewW = yScroll.clientWidth
+        if (viewH <= 0)
+          return
+        const top = frqClampScroll(wantedY ?? Math.max(0, centerPitch - viewH / 2), pianoHeight, viewH)
+        yScroll.scrollTop = top
+        let left = wantedX
+        if (xScroll) {
+          const track = width + Math.max(0, xScroll.clientWidth - viewW)
+          const inner = xScroll.firstElementChild
+          if (inner instanceof HTMLElement)
+            inner.style.width = `${track}px`
+          left = frqClampScroll(wantedX, track, xScroll.clientWidth)
+          xScroll.scrollLeft = left
+        }
+        const nextLeft = xScroll?.scrollLeft ?? left
+        const nextTop = yScroll.scrollTop
+        scrollXRef.current = nextLeft
+        scrollRef.current = { x: nextLeft, y: nextTop }
+        rememberFrqScroll(nextLeft, nextTop)
+        setScrollX((current) => current === nextLeft ? current : nextLeft)
+        setScrollY((current) => current === nextTop ? current : nextTop)
       }
       align()
-      requestAnimationFrame(align)
-      return
+      const frame = requestAnimationFrame(align)
+      return () => cancelAnimationFrame(frame)
     }
     const grown = span.high - spanRef.current.high
     spanRef.current.high = span.high
@@ -191,8 +232,9 @@ export function FrqEditor({
       return
     yScroll.scrollTop += grown * row
     scrollRef.current.y = yScroll.scrollTop
+    rememberFrqScroll(scrollRef.current.x, yScroll.scrollTop)
     setScrollY(yScroll.scrollTop)
-  }, [frequency.length, span.center, span.high, view?.name])
+  }, [folder, frequency.length, pianoHeight, row, span.center, span.high, view?.name, width])
 
   useEffect(() => {
     const yScroll = yScrollRef.current
@@ -264,6 +306,7 @@ export function FrqEditor({
     const top = yScroll.scrollTop
     scrollXRef.current = left
     scrollRef.current = { x: left, y: top }
+    rememberFrqScroll(left, top)
     setScrollX((current) => current === left ? current : left)
     setScrollY((current) => current === top ? current : top)
     setTrackWidth((current) => current === track ? current : track)
@@ -541,6 +584,7 @@ export function FrqEditor({
       const top = gesture.y === 0 ? scrollRef.current.y : frqPan(scrollRef.current.y, gesture.y, viewH, contentH)
       const left = gesture.x === 0 ? scrollRef.current.x : frqPan(scrollRef.current.x, gesture.x, viewW, contentW)
       scrollRef.current = { x: left, y: top }
+      rememberFrqScroll(left, top)
       if (pendingScroll.current) {
         pendingScroll.current = { x: left, y: top }
         return
@@ -565,6 +609,7 @@ export function FrqEditor({
       )
       scrollRef.current = { ...scrollRef.current, y: top }
       pendingScroll.current = { ...scrollRef.current }
+      rememberFrqScroll(scrollRef.current.x, top)
       const next = { ...current, row: nextRow }
       zoomRef.current = next
       setZoom(next)
@@ -581,6 +626,7 @@ export function FrqEditor({
     )
     scrollRef.current = { ...scrollRef.current, x: left }
     pendingScroll.current = { ...scrollRef.current }
+    rememberFrqScroll(left, scrollRef.current.y)
     const next = { ...current, scale: nextPixels / basePixels }
     zoomRef.current = next
     setZoom(next)
@@ -620,7 +666,11 @@ export function FrqEditor({
                 value={specLevel}
                 aria-label="強度"
                 title="強度"
-                onChange={(event) => setSpecLevel(Number(event.target.value))}
+                onChange={(event) => {
+                  const value = Number(event.target.value)
+                  frqSession.specLevel = value
+                  setSpecLevel(value)
+                }}
               />
             </label>
             <label className="frq-spec-control">
@@ -633,7 +683,11 @@ export function FrqEditor({
                 value={specOpacity}
                 aria-label="透明度"
                 title="透明度"
-                onChange={(event) => setSpecOpacity(Number(event.target.value))}
+                onChange={(event) => {
+                  const value = Number(event.target.value)
+                  frqSession.specOpacity = value
+                  setSpecOpacity(value)
+                }}
               />
             </label>
           </>
@@ -662,8 +716,10 @@ export function FrqEditor({
               ref={yScrollRef}
               className="h-full overflow-x-hidden overflow-y-auto"
               onScroll={(event) => {
-                scrollRef.current.y = event.currentTarget.scrollTop
-                setScrollY(event.currentTarget.scrollTop)
+                const top = event.currentTarget.scrollTop
+                scrollRef.current.y = top
+                rememberFrqScroll(scrollRef.current.x, top)
+                setScrollY(top)
               }}
             >
               <div style={{ width, height: pianoHeight, transform: `translateX(${-scrollX}px)` }}>
@@ -701,9 +757,11 @@ export function FrqEditor({
             ref={xScrollRef}
             className="shrink-0 overflow-x-auto overflow-y-hidden"
             onScroll={(event) => {
-              scrollXRef.current = event.currentTarget.scrollLeft
-              scrollRef.current.x = event.currentTarget.scrollLeft
-              setScrollX(event.currentTarget.scrollLeft)
+              const left = event.currentTarget.scrollLeft
+              scrollXRef.current = left
+              scrollRef.current.x = left
+              rememberFrqScroll(left, scrollRef.current.y)
+              setScrollX(left)
             }}
           >
             <div style={{ width: trackWidth, height: 1 }} />
