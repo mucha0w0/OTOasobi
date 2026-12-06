@@ -109,12 +109,12 @@ describe("frq のホイール", () => {
     expect(frqWheelAxes(120, 40, true)).toEqual({ x: 120, y: 0 })
   })
 
-  it("ホイールは縦スクロール、Shift は横、Ctrl は縦の拡大、Ctrl+Shift は横の拡大", () => {
+  it("ホイールは縦スクロール、Shift は横、Ctrl は横の拡大、Ctrl+Shift は縦の拡大", () => {
     expect(frqWheelGesture(0, -120, 0, false, false)).toEqual({ kind: "pan", x: 0, y: -1 })
     expect(frqWheelGesture(0, 120, 0, true, false)).toEqual({ kind: "pan", x: 1, y: 0 })
-    expect(frqWheelGesture(0, -120, 0, false, true)).toEqual({ kind: "zoomY", notches: -1 })
-    expect(frqWheelGesture(0, -120, 0, true, true)).toEqual({ kind: "zoomX", notches: -1 })
-    expect(frqWheelGesture(-120, 0, 0, true, true)).toEqual({ kind: "zoomX", notches: -1 })
+    expect(frqWheelGesture(0, -120, 0, false, true)).toEqual({ kind: "zoomX", notches: -1 })
+    expect(frqWheelGesture(0, -120, 0, true, true)).toEqual({ kind: "zoomY", notches: -1 })
+    expect(frqWheelGesture(-120, 0, 0, true, true)).toEqual({ kind: "zoomY", notches: -1 })
   })
 
   it("上へ回すと拡大し、端で止まる", () => {

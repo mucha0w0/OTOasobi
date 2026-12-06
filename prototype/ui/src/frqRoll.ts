@@ -174,7 +174,7 @@ export function frqWheelGesture(
   const axes = frqWheelAxes(deltaX, deltaY, shiftKey)
   if (ctrlKey) {
     const notches = frqWheelNotches(shiftKey ? axes.x : axes.y, deltaMode)
-    return shiftKey ? { kind: "zoomX", notches } : { kind: "zoomY", notches }
+    return shiftKey ? { kind: "zoomY", notches } : { kind: "zoomX", notches }
   }
   return {
     kind: "pan",
