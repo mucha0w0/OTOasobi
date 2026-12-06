@@ -22,7 +22,7 @@ export type PageCommand =
   | { type: "recordStop" }
   | { type: "recSettings"; note: string; semitones: number; speed: number; volume: number; countBeats: number; countBeatsAfter: number; bpm: number; moras: number; moraBeats: number; advance: boolean; useGuide: boolean; recStartAfter: number; recEndBefore: number }
   | { type: "recList"; op: "none" | "pick" | "open"; path?: string }
-  | { type: "frq"; op: "write"; mode: "all" | "missing" | "selected"; clear: boolean; names?: string[] }
+  | { type: "frq"; op: "write"; mode: "all" | "missing" | "selected"; clear: boolean; calibrate?: boolean; names?: string[] }
   | { type: "frq"; op: "stroke"; points: { frame: number; midi: number; unvoiced: boolean }[] }
   | { type: "frq"; op: "samples"; name: string; frames: number[]; hz: number[]; previous?: number[] }
   | { type: "frq"; op: "octave"; frames: number[]; octaves: number }

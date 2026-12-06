@@ -363,12 +363,14 @@ describe("frq のペン", () => {
 
 describe("frq のラジオ", () => {
   it("生成ボタンではなく、対象と先行発声の変更を1手にする", () => {
-    const step = frqStep({ mode: "all", preutter: "keep" }, { mode: "missing", preutter: "keep" }, 0)
+    const kept = { mode: "all" as const, preutter: "keep" as const, calibrate: true }
+    const step = frqStep(kept, { mode: "missing", preutter: "keep", calibrate: true }, 0)
     expect(step?.key).toBe("frq.mode")
     expect(step?.undo).toEqual([])
-    expect(step?.undoFrq).toEqual({ mode: "all", preutter: "keep" })
+    expect(step?.undoFrq).toEqual(kept)
     const history = pushStep(emptyHistory(), step!)
     expect(undoHistory(history)?.step.undoFrq?.mode).toBe("all")
+    expect(frqStep(kept, { ...kept, calibrate: false }, 0)?.key).toBe("frq.calibrate")
   })
 })
 

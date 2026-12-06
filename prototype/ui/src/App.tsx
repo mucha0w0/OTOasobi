@@ -213,6 +213,7 @@ export function App() {
   const [updatePrompt, setUpdatePrompt] = useState<{ phase: string; title: string; body: string } | null>(null)
   const [frqMode, setFrqMode] = useState<FrqRadios["mode"]>("all")
   const [frqPreutter, setFrqPreutter] = useState<FrqRadios["preutter"]>("keep")
+  const [frqCalibrate, setFrqCalibrate] = useState(true)
   const [canUndo, setCanUndo] = useState(false)
   const [canRedo, setCanRedo] = useState(false)
   const layoutTouched = useRef(false)
@@ -1054,17 +1055,19 @@ export function App() {
     if (radios) {
       setFrqMode(radios.mode)
       setFrqPreutter(radios.preutter)
+      setFrqCalibrate(radios.calibrate)
     }
     publishEdit(commands)
     window.requestAnimationFrame(stampActiveText)
   }
 
   function changeFrq(next: FrqRadios) {
-    const step = frqStep({ mode: frqMode, preutter: frqPreutter }, next, Date.now())
+    const step = frqStep({ mode: frqMode, preutter: frqPreutter, calibrate: frqCalibrate }, next, Date.now())
     if (!step)
       return
     setFrqMode(next.mode)
     setFrqPreutter(next.preutter)
+    setFrqCalibrate(next.calibrate)
     if (batchQueued.current)
       flushBatch()
     historyRef.current = pushStep(historyRef.current, step)
@@ -1331,6 +1334,7 @@ export function App() {
       selectedNames={selectedNames}
       frqMode={frqMode}
       frqPreutter={frqPreutter}
+      frqCalibrate={frqCalibrate}
       changeFrq={changeFrq}
       frqView={frqView}
       frqSpec={frqSpec}

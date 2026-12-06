@@ -149,6 +149,7 @@ export type EditorProps = {
   selectedNames: string[]
   frqMode: FrqRadios["mode"]
   frqPreutter: FrqRadios["preutter"]
+  frqCalibrate: boolean
   changeFrq: (next: FrqRadios) => void
   frqView: FrqViewEvent | null
   frqSpec: FrqSpecEvent | null
@@ -331,6 +332,7 @@ export function EditorView(props: EditorProps) {
     selectedNames,
     frqMode,
     frqPreutter,
+    frqCalibrate,
     changeFrq,
     frqView,
     frqSpec,
@@ -639,8 +641,10 @@ export function EditorView(props: EditorProps) {
                     selectedNames={selectedNames}
                     mode={frqMode}
                     preutter={frqPreutter}
-                    onMode={(mode) => changeFrq({ mode, preutter: frqPreutter })}
-                    onPreutter={(preutter) => changeFrq({ mode: frqMode, preutter })}
+                    calibrate={frqCalibrate}
+                    onMode={(mode) => changeFrq({ mode, preutter: frqPreutter, calibrate: frqCalibrate })}
+                    onPreutter={(preutter) => changeFrq({ mode: frqMode, preutter, calibrate: frqCalibrate })}
+                    onCalibrate={(calibrate) => changeFrq({ mode: frqMode, preutter: frqPreutter, calibrate })}
                     send={(command) => sendRef.current(command)}
                   />
                 )

@@ -186,11 +186,12 @@ sealed class AnalysisClient : IDisposable
         string mode,
         object? only,
         object? clear,
+        bool calibrate = true,
         Action<int, int>? onProgress = null,
         Action<string, double, string>? onFile = null)
     {
         using var doc = await SendAsync(
-            id => JsonSerializer.Serialize(new { id, cmd = "frq", folder, mode, only, clear }),
+            id => JsonSerializer.Serialize(new { id, cmd = "frq", folder, mode, only, clear, calibrate }),
             onProgress,
             onFile).ConfigureAwait(true);
         var root = doc.RootElement;

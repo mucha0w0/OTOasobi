@@ -54,10 +54,11 @@ def estimate_pitch(
     y: np.ndarray,
     sr: int,
     on_step: Callable[[float], None] | None = None,
+    calibrate: bool = True,
 ) -> tuple[np.ndarray, np.ndarray]:
     """YIN。戻り値はフレームごとの周波数（Hz）と、窓の実効値。
 
-    全体の推定のあと、隣から急に約 1 オクターブ高く、半分のほうが有声の平均に近い区間だけを下げる。
+    calibrate のとき、全体の推定のあと、隣から急に約 1 オクターブ高く、半分のほうが有声の平均に近い区間だけを下げる。
     """
     y = np.asarray(y, dtype=np.float64)
     if y.ndim != 1:
@@ -98,7 +99,9 @@ def estimate_pitch(
         hi = min(n, i + 3)
         frequency[i] = float(np.median(raw[lo:hi]))
     frequency[raw == 0.0] = 0.0
-    return lower_steep_octaves(frequency), amplitude
+    if calibrate:
+        frequency = lower_steep_octaves(frequency)
+    return frequency, amplitude
 
 
 def lower_steep_octaves(frequency: np.ndarray) -> np.ndarray:
@@ -267,6 +270,7 @@ def write_folder_frq(
     mode: str = "all",
     only: str | list[str] | None = None,
     clear: dict[str, list[tuple[float, float]]] | None = None,
+    calibrate: bool = True,
 ) -> FrqBatch:
     """直下の WAV に .frq を書く。mode は all、missing、selected。"""
     folder = Path(folder)
@@ -296,7 +300,7 @@ def write_folder_frq(
                 if on_file is not None:
                     on_file(name, 0.05 + 0.9 * fraction, "周波数を計算しています")
 
-            frequency, amplitude = estimate_pitch(y, sr, step)
+            frequency, amplitude = estimate_pitch(y, sr, step, calibrate)
             if clear is not None:
                 ranges = clear.get(wav.name.casefold())
                 if ranges is None:

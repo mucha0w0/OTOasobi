@@ -49,6 +49,7 @@ write の adjustments は、ドラッグで直した位置。file、index、alia
 frq はフォルダ直下の WAV に、同じ名前の .frq（FREQ0003）を書く。original は見ない。区間や oto.ini は変えない。
 mode は all（上書き）、missing（.frq が無いものだけ）、selected（only のファイルを上書き）。only はファイル名か、その配列。
 clear は、ファイル名と [開始秒, 終了秒] の組。推定のあと、その範囲の周波数を 0 にしてから書く。null のときは触らない。
+calibrate が false のときは、推定のあとの 1 オクターブ補正をしない。無いときと true のときはする。
 応答: {"id": 5, "ok": true, "written": 12, "notice": "..."}
 書く対象が無く、失敗もないときは ok が true で written は 0。失敗だけで 1 件も書けないときは ok が false。
 """
@@ -435,6 +436,7 @@ def _frq(request_id: object, folder: str, request: dict) -> dict:
         mode=mode,
         only=only,
         clear=_clear_ranges(request.get("clear")),
+        calibrate=request.get("calibrate") is not False,
     )
     notes = list(batch.notes)
     if batch.failed:

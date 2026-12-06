@@ -151,6 +151,16 @@ class FrqTests(unittest.TestCase):
         np.testing.assert_allclose(lowered[:80], 440.0)
         np.testing.assert_allclose(lowered[80:], 440.0)
 
+    def test_calibration_flag_keeps_a_real_octave_island(self) -> None:
+        gap = np.zeros(int(0.05 * SR))
+        y = np.concatenate([_sine(220, 0.35), gap, _sine(440, 0.16), gap, _sine(220, 0.35)])
+        hop = HOP / SR
+        island = slice(int(0.46 / hop), int(0.52 / hop))
+        kept, _ = estimate_pitch(y, SR, calibrate=False)
+        lowered, _ = estimate_pitch(y, SR, calibrate=True)
+        self.assertGreater(float(np.median(kept[island])), 400)
+        self.assertLess(float(np.median(lowered[island])), 260)
+
     def test_clear_preutterance_and_scope(self) -> None:
         frequency = np.full(10, 440.0)
         hop_s = HOP / SR

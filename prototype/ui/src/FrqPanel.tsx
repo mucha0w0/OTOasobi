@@ -7,8 +7,10 @@ export function FrqPanel({
   selectedNames,
   mode,
   preutter,
+  calibrate,
   onMode,
   onPreutter,
+  onCalibrate,
   send,
 }: {
   wavs: number
@@ -17,8 +19,10 @@ export function FrqPanel({
   selectedNames: string[]
   mode: "all" | "missing" | "selected"
   preutter: "keep" | "zero" | "none"
+  calibrate: boolean
   onMode: (mode: "all" | "missing" | "selected") => void
   onPreutter: (preutter: "keep" | "zero" | "none") => void
+  onCalibrate: (calibrate: boolean) => void
   send: (command: PageCommand) => void
 }) {
   return (
@@ -54,13 +58,17 @@ export function FrqPanel({
             先行発声までを「なし」にする
           </label>
         </section>
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={calibrate} onChange={(event) => onCalibrate(event.target.checked)} />
+          キャリブレーションを適用する
+        </label>
       </div>
       <div className="border-t border-[var(--line)] p-3">
         <button
           type="button"
           className="accent-button w-full"
           disabled={busy || wavs === 0 || (mode === "selected" && !hasFile)}
-          onClick={() => send({ type: "frq", op: "write", mode, clear: preutter !== "keep", names: mode === "selected" ? selectedNames : [] })}
+          onClick={() => send({ type: "frq", op: "write", mode, clear: preutter !== "keep", calibrate, names: mode === "selected" ? selectedNames : [] })}
         >
           .frqを生成
         </button>

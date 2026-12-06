@@ -266,7 +266,11 @@ sealed partial class HostSession
         switch (Text(root, "op"))
         {
             case "write":
-                _ = WriteFrqAsync(Text(root, "mode"), root.TryGetProperty("clear", out var clear) && clear.ValueKind == JsonValueKind.True, ListedNames(root));
+                _ = WriteFrqAsync(
+                    Text(root, "mode"),
+                    root.TryGetProperty("clear", out var clear) && clear.ValueKind == JsonValueKind.True,
+                    ListedNames(root),
+                    !root.TryGetProperty("calibrate", out var calibrate) || calibrate.ValueKind != JsonValueKind.False);
                 break;
             case "stroke":
                 lock (_frqGate)
@@ -342,7 +346,7 @@ sealed partial class HostSession
         });
     }
 
-    async Task WriteFrqAsync(string? mode, bool clear, IReadOnlyList<string> names)
+    async Task WriteFrqAsync(string? mode, bool clear, IReadOnlyList<string> names, bool calibrate)
     {
         if (_disposed || string.IsNullOrEmpty(_folder))
             return;
@@ -383,6 +387,7 @@ sealed partial class HostSession
                 mode,
                 only,
                 clear ? _oto.PreutterClears() : null,
+                calibrate,
                 (done, total) => PostStatus($".frqを計算しています　{done} / {total} ファイル"),
                 (name, _, label) => PostStatus(string.IsNullOrEmpty(label) ? name : $"{name}　{label}"));
             if (_disposed)

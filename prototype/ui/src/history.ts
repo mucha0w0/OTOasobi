@@ -10,6 +10,7 @@ export const coalesceMs = 400
 export type FrqRadios = {
   mode: "all" | "missing" | "selected"
   preutter: "keep" | "zero" | "none"
+  calibrate: boolean
 }
 
 export type RecSnapshot = {
@@ -190,11 +191,14 @@ export function textFieldOwnsUndo(text: boolean, value: string, committed: strin
 }
 
 export function frqStep(current: FrqRadios, next: FrqRadios, at: number): HistoryStep | null {
-  if (current.mode === next.mode && current.preutter === next.preutter)
+  const changed = [
+    current.mode !== next.mode ? "mode" : "",
+    current.preutter !== next.preutter ? "preutter" : "",
+    current.calibrate !== next.calibrate ? "calibrate" : "",
+  ].filter((part) => part !== "")
+  if (changed.length === 0)
     return null
-  const key = current.mode !== next.mode && current.preutter !== next.preutter
-    ? "frq.radios"
-    : current.mode !== next.mode ? "frq.mode" : "frq.preutter"
+  const key = changed.length === 1 ? `frq.${changed[0]}` : "frq.radios"
   return { key, coalesce: false, at, undo: [], redo: [], undoFrq: current, redoFrq: next }
 }
 
