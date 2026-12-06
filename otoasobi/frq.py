@@ -25,6 +25,10 @@ FMAX = 1100.0
 THRESHOLD = 0.15
 SILENCE_RMS = 1e-4
 NFFT = 1 << (2 * WIN - 1).bit_length()
+# 1 フレームでこれ以上動いたら別の区間。実音のなだらかな変化はここまで動かない。
+_STEEP_OCTAVES = 0.5
+# 隣との比が 1 オクターブからこの範囲なら、誤推定として半分にする候補。
+_OCTAVE_TOLERANCE = 0.3
 
 
 @dataclass(frozen=True)
@@ -51,7 +55,10 @@ def estimate_pitch(
     sr: int,
     on_step: Callable[[float], None] | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """YIN。戻り値はフレームごとの周波数（Hz）と、窓の実効値。"""
+    """YIN。戻り値はフレームごとの周波数（Hz）と、窓の実効値。
+
+    全体の推定のあと、隣から急に約 1 オクターブ高く、半分のほうが有声の平均に近い区間だけを下げる。
+    """
     y = np.asarray(y, dtype=np.float64)
     if y.ndim != 1:
         y = np.reshape(y, -1)
@@ -91,7 +98,49 @@ def estimate_pitch(
         hi = min(n, i + 3)
         frequency[i] = float(np.median(raw[lo:hi]))
     frequency[raw == 0.0] = 0.0
-    return frequency, amplitude
+    return lower_steep_octaves(frequency), amplitude
+
+
+def lower_steep_octaves(frequency: np.ndarray) -> np.ndarray:
+    """急に約 1 オクターブ上がっている区間を、平均に近づくときだけ半分にする。"""
+    out = np.array(frequency, dtype=np.float64, copy=True)
+    voiced = np.flatnonzero(out > 0.0)
+    if voiced.size < 2:
+        return out
+    mean = float(np.mean(out[voiced]))
+    if mean <= 0.0:
+        return out
+    segments = _pitch_segments(voiced, out)
+    levels = [float(np.median(out[idx])) for idx in segments]
+    for index, idx in enumerate(segments):
+        level = levels[index]
+        if level <= 0.0:
+            continue
+        neighbors = (index - 1, index + 1)
+        if not any(_one_octave_above(level, levels[other]) for other in neighbors if 0 <= other < len(levels)):
+            continue
+        if abs(level / 2.0 - mean) < abs(level - mean):
+            out[idx] /= 2.0
+    return out
+
+
+def _pitch_segments(voiced: np.ndarray, frequency: np.ndarray) -> list[np.ndarray]:
+    cuts = [0]
+    for k in range(1, int(voiced.size)):
+        prev = int(voiced[k - 1])
+        cur = int(voiced[k])
+        gap = cur - prev > 1
+        steep = abs(float(np.log2(frequency[cur] / frequency[prev]))) >= _STEEP_OCTAVES
+        if gap or steep:
+            cuts.append(k)
+    cuts.append(int(voiced.size))
+    return [voiced[cuts[i] : cuts[i + 1]] for i in range(len(cuts) - 1)]
+
+
+def _one_octave_above(level: float, other: float) -> bool:
+    if other <= 0.0 or level <= other:
+        return False
+    return abs(float(np.log2(level / other)) - 1.0) <= _OCTAVE_TOLERANCE
 
 
 def _yin(frame: np.ndarray, sr: int, tau_min: int, tau_max: int, taus: np.ndarray) -> float:

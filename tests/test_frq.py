@@ -20,6 +20,7 @@ from otoasobi.frq import (
     HOP,
     clear_preutterance,
     estimate_pitch,
+    lower_steep_octaves,
     read_frq,
     read_mono,
     write_folder_frq,
@@ -120,6 +121,35 @@ class FrqTests(unittest.TestCase):
             self.assertFalse((nested / "あ.frq").exists())
             with wave.open(str(root / "あ.wav"), "rb") as wav:
                 self.assertEqual(wav.getnchannels(), 1)
+
+    def test_steep_octave_up_is_lowered_toward_the_mean(self) -> None:
+        body = np.full(40, 220.0)
+        island = np.full(6, 440.0)
+        frequency = np.concatenate([body, island, body])
+        lowered = lower_steep_octaves(frequency)
+        np.testing.assert_allclose(lowered[:40], 220.0)
+        np.testing.assert_allclose(lowered[40:46], 220.0)
+        np.testing.assert_allclose(lowered[46:], 220.0)
+
+        gapped = np.concatenate([body, np.zeros(4), island, np.zeros(3), body])
+        lowered = lower_steep_octaves(gapped)
+        np.testing.assert_allclose(lowered[44:50], 220.0)
+        self.assertEqual(float(np.max(lowered[40:44])), 0.0)
+        self.assertEqual(float(np.max(lowered[50:53])), 0.0)
+        np.testing.assert_allclose(lowered[:40], 220.0)
+
+    def test_octave_down_and_mild_leap_stay(self) -> None:
+        body = np.full(40, 440.0)
+        dip = np.concatenate([body, np.full(5, 220.0), body])
+        np.testing.assert_allclose(lower_steep_octaves(dip), dip)
+        fifth = np.concatenate([np.full(30, 220.0), np.full(6, 330.0), np.full(30, 220.0)])
+        np.testing.assert_allclose(lower_steep_octaves(fifth), fifth)
+        glide = 220.0 * np.power(2.0, np.linspace(0.0, 1.0, 80))
+        np.testing.assert_allclose(lower_steep_octaves(glide), glide)
+        held = np.concatenate([np.full(80, 440.0), np.full(4, 880.0)])
+        lowered = lower_steep_octaves(held)
+        np.testing.assert_allclose(lowered[:80], 440.0)
+        np.testing.assert_allclose(lowered[80:], 440.0)
 
     def test_clear_preutterance_and_scope(self) -> None:
         frequency = np.full(10, 440.0)
