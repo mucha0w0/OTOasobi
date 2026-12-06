@@ -148,7 +148,73 @@ sealed partial class HostSession
         PostRecSettings();
     }
 
-    void PostGuide() => Post(_rec.GuideSnapshot());
+    void PostGuide()
+    {
+        Post(_rec.GuideSnapshot());
+        PostKeptFiles();
+    }
+
+    void PostKeptFiles()
+    {
+        var lists = RecListHistory.Load();
+        var guides = RecGuideHistory.Load();
+        Post(new
+        {
+            type = "keptFiles",
+            lists = lists.Select(path => new { path, label = RecListHistory.Caption(path, lists) }).ToArray(),
+            guides = guides.Select(path => new { path, label = RecListHistory.Caption(path, guides) }).ToArray(),
+        });
+    }
+
+    void EditRecentFile(string? group, string? op, string? path, string? to)
+    {
+        var guides = group == "guides";
+        if (group is not ("recLists" or "guides"))
+        {
+            Post(new { type = "failed", message = "そのファイルはありません。" });
+            return;
+        }
+
+        var current = guides ? RecGuideHistory.Load() : RecListHistory.Load();
+        if (RecListHistory.IndexOf(current, path) < 0)
+        {
+            Post(new { type = "failed", message = "そのファイルはありません。" });
+            return;
+        }
+
+        var next = op switch
+        {
+            "delete" => RecListHistory.Without(current, path),
+            "move" => RecListHistory.Shift(current, path, to == "up" ? -1 : 1),
+            _ => null,
+        };
+        if (next == null)
+        {
+            Post(new { type = "failed", message = "その位置には動かせません。" });
+            return;
+        }
+
+        var saved = guides ? RecGuideHistory.Replace(next) : RecListHistory.Replace(next);
+        if (!saved)
+        {
+            Post(new { type = "failed", message = "保存できませんでした。" });
+            PostKeptFiles();
+            return;
+        }
+
+        if (op == "delete" && RecListHistory.Same(path, guides ? _rec.GuidePath : _rec.ListPath))
+        {
+            if (guides)
+                _rec.ClearGuide();
+            else
+                _rec.ClearChoice();
+        }
+
+        if (guides)
+            PostGuide();
+        else
+            PostRec();
+    }
 
     async Task GuideAsync(string note, int semitones, double speed, double volume, bool loop, int bpm, int moras, int countBeats, int countBeatsAfter, double moraBeats)
     {
@@ -794,7 +860,10 @@ sealed partial class HostSession
     void PostRec()
     {
         if (string.IsNullOrEmpty(_folder))
+        {
+            PostKeptFiles();
             return;
+        }
         IReadOnlyList<string> names;
         try
         {

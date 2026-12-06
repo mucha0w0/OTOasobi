@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { IconButton, IconDown, IconPen, IconTrash, IconUp } from "./IconButton"
 import { paneTitles } from "./layout"
-import type { DeviceInfo, LayoutTemplateItem } from "./protocol"
+import type { DeviceInfo } from "./protocol"
 import type { ThemeChoice } from "./theme"
 
 export type SettingsTab = {
@@ -34,7 +34,8 @@ type IoModel = {
 export type TemplateGroup = {
   id: string
   title: string
-  items: LayoutTemplateItem[]
+  items: { name: string; builtIn?: boolean; label?: string; hint?: string }[]
+  rename?: boolean
 }
 
 type TemplateModel = {
@@ -186,7 +187,7 @@ function IoSettings({ inputs, outputs, inputId, outputId, onInput, onOutput }: I
 function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel) {
   const [editing, setEditing] = useState<{ group: string; name: string } | null>(null)
   const [draft, setDraft] = useState("")
-  const [pendingDelete, setPendingDelete] = useState<{ group: string; title: string; name: string } | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{ group: string; title: string; name: string; label: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const closed = useRef(false)
 
@@ -241,20 +242,22 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
                 />
               </li>
             ) : (
-              <li key={item.name} className="grid grid-cols-[minmax(0,1fr)_auto_auto_auto_auto] items-center gap-1">
-                <span className="min-w-0 truncate">{item.name}</span>
+              <li key={item.name} className={`grid items-center gap-1 ${group.rename === false ? "grid-cols-[minmax(0,1fr)_auto_auto_auto]" : "grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]"}`}>
+                <span className="min-w-0 truncate" title={item.hint ?? item.label ?? item.name}>{item.label ?? item.name}</span>
                 <IconButton label="上へ" disabled={index === 0} onClick={() => onMove(group.id, item.name, "up")}><IconUp /></IconButton>
                 <IconButton label="下へ" disabled={index === group.items.length - 1} onClick={() => onMove(group.id, item.name, "down")}><IconDown /></IconButton>
-                <IconButton
-                  label="名前を変える"
-                  onClick={() => {
-                    setDraft(item.name)
-                    setEditing({ group: group.id, name: item.name })
-                  }}
-                >
-                  <IconPen />
-                </IconButton>
-                <IconButton label="削除" onClick={() => setPendingDelete({ group: group.id, title: group.title, name: item.name })}>
+                {group.rename !== false && (
+                  <IconButton
+                    label="名前を変える"
+                    onClick={() => {
+                      setDraft(item.name)
+                      setEditing({ group: group.id, name: item.name })
+                    }}
+                  >
+                    <IconPen />
+                  </IconButton>
+                )}
+                <IconButton label="削除" onClick={() => setPendingDelete({ group: group.id, title: group.title, name: item.name, label: item.label ?? item.name })}>
                   <IconTrash />
                 </IconButton>
               </li>
@@ -264,9 +267,9 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
       ))}
       {pendingDelete && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div role="dialog" aria-modal="true" aria-label={pendingDelete.group === "layout" ? "配置テンプレートを削除" : `${pendingDelete.title}のプリセットを削除`} className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">{pendingDelete.group === "layout" ? "配置テンプレートを削除" : `${pendingDelete.title}のプリセットを削除`}</h2>
-            <p className="mt-2 text-sm">{pendingDelete.name}を削除しますか？</p>
+          <div role="dialog" aria-modal="true" aria-label={deleteHeading(pendingDelete)} className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
+            <h2 className="text-base font-semibold">{deleteHeading(pendingDelete)}</h2>
+            <p className="mt-2 text-sm">{pendingDelete.label}を{pendingDelete.group === "recLists" || pendingDelete.group === "guides" ? "一覧から" : ""}削除しますか？</p>
             <div className="mt-4 flex gap-2">
               <button type="button" className="ghost-button flex-1" onClick={() => setPendingDelete(null)}>キャンセル</button>
               <button
@@ -285,6 +288,14 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
       )}
     </div>
   )
+}
+
+function deleteHeading(pending: { group: string; title: string }) {
+  if (pending.group === "layout")
+    return "配置テンプレートを削除"
+  if (pending.group === "recLists" || pending.group === "guides")
+    return `${pending.title}を削除`
+  return `${pending.title}のプリセットを削除`
 }
 
 function PaneSettings() {

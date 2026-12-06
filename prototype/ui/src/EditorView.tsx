@@ -37,12 +37,22 @@ const graphKinds: Record<string, BandKind> = {
   otoBand: "oto",
 }
 
-function templateGroups(layout: LayoutTemplateItem[], presets: PresetLists): TemplateGroup[] {
+function keptRows(files: { path: string; label: string }[]): TemplateGroup["items"] {
+  return files.map((item) => ({ name: item.path, label: item.label, hint: item.path }))
+}
+
+function templateGroups(
+  layout: LayoutTemplateItem[],
+  presets: PresetLists,
+  kept: { lists: { path: string; label: string }[]; guides: { path: string; label: string }[] },
+): TemplateGroup[] {
   return [
     { id: "layout", title: "配置", items: layout },
     { id: "oto", title: "単独音", items: presets.oto },
     { id: "cvvc", title: "CVVC", items: presets.cvvc },
     { id: "effects", title: "エフェクター", items: presets.effects },
+    { id: "recLists", title: "録音リスト", items: keptRows(kept.lists), rename: false },
+    { id: "guides", title: "ガイドBGM", items: keptRows(kept.guides), rename: false },
   ]
 }
 
@@ -220,6 +230,7 @@ export type EditorProps = {
   setInputId: Dispatch<SetStateAction<string>>
   setOutputId: Dispatch<SetStateAction<string>>
   presetLists: PresetLists
+  keptFiles: { lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
   sendCatalog: (group: string, command: { op: "rename"; name: string; to: string } | { op: "delete"; name: string } | { op: "move"; name: string; to: "up" | "down" }) => void
   updatePrompt: { phase: string; title: string; body: string } | null
   setUpdatePrompt: Dispatch<SetStateAction<{ phase: string; title: string; body: string } | null>>
@@ -400,6 +411,7 @@ export function EditorView(props: EditorProps) {
     setInputId,
     setOutputId,
     presetLists,
+    keptFiles,
     sendCatalog,
     updatePrompt,
     setUpdatePrompt,
@@ -1120,7 +1132,7 @@ export function EditorView(props: EditorProps) {
               },
             },
             {
-              groups: templateGroups(layoutTemplates, presetLists),
+              groups: templateGroups(layoutTemplates, presetLists, keptFiles),
               onRename: (group, name, to) => sendCatalog(group, { op: "rename", name, to }),
               onDelete: (group, name) => sendCatalog(group, { op: "delete", name }),
               onMove: (group, name, to) => sendCatalog(group, { op: "move", name, to }),

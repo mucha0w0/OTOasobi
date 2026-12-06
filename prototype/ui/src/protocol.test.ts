@@ -199,6 +199,15 @@ describe("ホストのメッセージ", () => {
       type: "presetLists",
       groups: [{ id: "oto", items: [{ name: "初期値", builtIn: true }, { name: "やわらか", builtIn: false }] }],
     })
+    expect(parseHostEvent({
+      type: "keptFiles",
+      lists: [{ path: "C:/a/リスト.txt", label: "リスト.txt" }, { path: 1 }],
+      guides: [{ path: "C:/g/song.wav" }],
+    })).toEqual({
+      type: "keptFiles",
+      lists: [{ path: "C:/a/リスト.txt", label: "リスト.txt" }],
+      guides: [{ path: "C:/g/song.wav", label: "C:/g/song.wav" }],
+    })
     expect(parseHostEvent({ type: "projectPlace", path: "C:/voice" })).toEqual({
       type: "projectPlace",
       which: "record",

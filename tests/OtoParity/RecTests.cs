@@ -252,6 +252,26 @@ public class RecTests
     }
 
     [Fact]
+    public void RecentListsMoveAndDropWithoutTouchingTheFile()
+    {
+        var listed = RecListHistory.Merge(@"C:\lists\b.txt", RecListHistory.Merge(@"C:\lists\a.txt", null));
+        Assert.EndsWith("b.txt", listed[0]);
+        var down = RecListHistory.Shift(listed, listed[0], 1);
+        Assert.NotNull(down);
+        Assert.Equal(listed[1], down[0]);
+        Assert.Equal(listed[0], down[1]);
+        Assert.Null(RecListHistory.Shift(listed, listed[0], -1));
+        Assert.Null(RecListHistory.Shift(listed, @"C:\missing.txt", 1));
+        var gone = RecListHistory.Without(listed, listed[0].ToLowerInvariant());
+        Assert.NotNull(gone);
+        Assert.Single(gone);
+        Assert.Equal(listed[1], gone[0]);
+        Assert.Empty(RecListHistory.Without(gone, gone[0])!);
+        Assert.True(RecListHistory.Same(@"c:\lists\a.txt", @"C:\lists\a.txt"));
+        Assert.False(RecListHistory.Same(@"C:\lists\a.txt", @"C:\lists\b.txt"));
+    }
+
+    [Fact]
     public void RecordingLayoutIsSeparateFromTheDefault()
     {
         var recording = EditorLayout.CreateRecording();

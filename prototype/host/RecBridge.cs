@@ -105,6 +105,8 @@ sealed class RecBridge
 
     public string GuidePath => _guide;
 
+    public string ListPath => _chosen ? _path : "";
+
     public string? SetManual(bool manual)
     {
         _manual = manual;
@@ -156,7 +158,7 @@ sealed class RecBridge
             manual = _manual,
             path = _guide,
             label = string.IsNullOrEmpty(_guide) ? "" : Path.GetFileName(_guide),
-            recent = recent.Select(path => new { path, label = Path.GetFileName(path) }).ToArray(),
+            recent = recent.Select(path => new { path, label = RecListHistory.Caption(path, recent) }).ToArray(),
         };
     }
 

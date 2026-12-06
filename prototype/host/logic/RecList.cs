@@ -228,14 +228,10 @@ static class RecGuideHistory
         var next = RecListHistory.Merge(path, Load());
         if (next.Count == 0)
             return;
-        try
-        {
-            JsonFiles.Write(FilePath, next);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-        }
+        RecListHistory.Store(FilePath, next);
     }
+
+    public static bool Replace(IReadOnlyList<string> paths) => RecListHistory.Store(FilePath, paths);
 }
 
 // 一度選んだ録音リスト。音源フォルダではなく、この PC に残す。
@@ -252,13 +248,61 @@ static class RecListHistory
         var next = Merge(path, Load());
         if (next.Count == 0)
             return;
+        Store(FilePath, next);
+    }
+
+    public static bool Replace(IReadOnlyList<string> paths) => Store(FilePath, paths);
+
+    public static bool Store(string filePath, IReadOnlyList<string> paths)
+    {
         try
         {
-            JsonFiles.Write(FilePath, next);
+            JsonFiles.Write(filePath, paths);
+            return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
+            return false;
         }
+    }
+
+    public static int IndexOf(IReadOnlyList<string> paths, string? path)
+    {
+        if (!TryNormalize(path, out var full))
+            return -1;
+        for (var i = 0; i < paths.Count; i++)
+        {
+            if (string.Equals(paths[i], full, StringComparison.OrdinalIgnoreCase))
+                return i;
+        }
+
+        return -1;
+    }
+
+    public static bool Same(string? left, string? right) =>
+        TryNormalize(left, out var a)
+        && TryNormalize(right, out var b)
+        && string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
+
+    public static IReadOnlyList<string>? Without(IReadOnlyList<string> paths, string? path)
+    {
+        var index = IndexOf(paths, path);
+        if (index < 0)
+            return null;
+        var next = paths.ToList();
+        next.RemoveAt(index);
+        return next;
+    }
+
+    public static IReadOnlyList<string>? Shift(IReadOnlyList<string> paths, string? path, int delta)
+    {
+        var index = IndexOf(paths, path);
+        var target = index + delta;
+        if (index < 0 || delta == 0 || target < 0 || target >= paths.Count)
+            return null;
+        var next = paths.ToList();
+        (next[index], next[target]) = (next[target], next[index]);
+        return next;
     }
 
     public static IReadOnlyList<string> Merge(string? added, IEnumerable<string>? existing)

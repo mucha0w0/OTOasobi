@@ -198,6 +198,7 @@ export function App() {
   const existingPlaceRef = useRef("")
   const [templates, setTemplates] = useState<LayoutTemplateItem[] | null>(null)
   const [presetLists, setPresetLists] = useState(presetListFallback)
+  const [keptFiles, setKeptFiles] = useState<{ lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }>({ lists: [], guides: [] })
   const [templateOpen, setTemplateOpen] = useState(false)
   const [templateName, setTemplateName] = useState("")
   const [plugins, setPlugins] = useState<PluginItem[]>([])
@@ -798,6 +799,13 @@ export function App() {
         sendRef.current({ type: "template", op: "delete", name: command.name })
       return
     }
+    if (group === "recLists" || group === "guides") {
+      if (command.op === "move")
+        sendRef.current({ type: "recentFile", group, op: "move", path: command.name, to: command.to })
+      else if (command.op === "delete")
+        sendRef.current({ type: "recentFile", group, op: "delete", path: command.name })
+      return
+    }
     if (group !== "oto" && group !== "cvvc" && group !== "effects")
       return
     if (command.op === "rename")
@@ -1150,6 +1158,7 @@ export function App() {
     setCreateError,
     setTemplates,
     setPresetLists,
+    setKeptFiles,
     setTheme,
     setScale,
     applyPageScale,
@@ -1401,6 +1410,7 @@ export function App() {
       setInputId={setInputId}
       setOutputId={setOutputId}
       presetLists={presetLists}
+      keptFiles={keptFiles}
       sendCatalog={sendCatalog}
       updatePrompt={updatePrompt}
       setUpdatePrompt={setUpdatePrompt}

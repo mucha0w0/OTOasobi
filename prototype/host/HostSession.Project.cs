@@ -41,6 +41,7 @@ sealed partial class HostSession
         PostRecent();
         PostTemplates();
         PostPresetLists();
+        PostKeptFiles();
         PostAppearance();
     }
 

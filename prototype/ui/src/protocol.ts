@@ -52,6 +52,8 @@ export type PageCommand =
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "rename"; name: string; to: string }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "delete"; name: string }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "move"; name: string; to: "up" | "down" }
+  | { type: "recentFile"; group: "recLists" | "guides"; op: "delete"; path: string }
+  | { type: "recentFile"; group: "recLists" | "guides"; op: "move"; path: string; to: "up" | "down" }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
   | { type: "update"; op: "check" | "apply" | "file" | "folder" }
   | { type: "oto"; op: "mode"; mode: string }
@@ -153,6 +155,7 @@ export type HostEvent =
   | { type: "projectName"; path: string; found: boolean; name: string }
   | { type: "templates"; items: LayoutTemplateItem[] }
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
+  | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
   | { type: "update"; phase: "prompt" | "current" | "unavailable" | "progress" | "done" | "failed"; title: string; body: string }
   | SavedEvent
@@ -664,6 +667,12 @@ export function parseHostEvent(value: unknown): HostEvent | null {
           })
           : [],
       }
+    case "keptFiles":
+      return {
+        type: "keptFiles",
+        lists: pathLabels(value.lists),
+        guides: pathLabels(value.guides),
+      }
     case "appearance":
       return {
         type: "appearance",
@@ -682,6 +691,14 @@ export function parseHostEvent(value: unknown): HostEvent | null {
     default:
       return null
   }
+}
+
+function pathLabels(value: unknown): { path: string; label: string }[] {
+  return Array.isArray(value)
+    ? value.flatMap((item) => isRecord(item) && typeof item.path === "string"
+      ? [{ path: item.path, label: typeof item.label === "string" ? item.label : item.path }]
+      : [])
+    : []
 }
 
 function parseOto(value: Record<string, unknown>): OtoState | null {

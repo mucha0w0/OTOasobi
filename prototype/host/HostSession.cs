@@ -398,6 +398,9 @@ sealed partial class HostSession : IDisposable
                 case "presetList":
                     EditPresetList(Text(root, "group"), Text(root, "op"), Text(root, "name"), Text(root, "to"));
                     break;
+                case "recentFile":
+                    EditRecentFile(Text(root, "group"), Text(root, "op"), Text(root, "path"), Text(root, "to"));
+                    break;
                 case "appearance":
                     SaveAppearance(root);
                     break;
