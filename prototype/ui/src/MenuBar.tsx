@@ -26,7 +26,7 @@ type Props = {
   onLoadEngine: () => void
   plugins: { id: string; title: string }[]
   maximized: boolean
-  onWindow: (op: "minimize" | "maximize") => void
+  onWindow: (op: "minimize" | "maximize" | "drag") => void
 }
 
 export function MenuBar({
@@ -76,11 +76,15 @@ export function MenuBar({
   return (
     <nav
       ref={barRef}
-      className={`menu-bar relative z-30 flex h-8 shrink-0 items-stretch border-b border-[var(--line)] bg-[var(--panel)] pl-2 text-sm select-none${open ? " menu-open" : ""}`}
+      className="relative z-30 flex h-8 shrink-0 items-stretch border-b border-[var(--line)] bg-[var(--panel)] pl-2 text-sm select-none"
       onPointerDown={(event) => {
         if (event.button !== 0 || isCaptionControl(event.target))
           return
-        setOpen(null)
+        if (open || event.detail > 1) {
+          setOpen(null)
+          return
+        }
+        startWindowDrag(() => onWindow("drag"))
       }}
       onDoubleClick={(event) => {
         if (isCaptionControl(event.target))
@@ -147,7 +151,7 @@ export function MenuBar({
         </div>
       </Menu>}
       </div>
-      <div className="caption-drag min-w-4 flex-1" />
+      <div className="min-w-4 flex-1" />
       <div className="caption-no-drag flex shrink-0">
         <CaptionButton label="最小化" onClick={() => { setOpen(null); onWindow("minimize") }}>
           <CaptionIcon>
@@ -178,6 +182,23 @@ export function MenuBar({
 
 function isCaptionControl(target: EventTarget | null) {
   return target instanceof Element && target.closest(".caption-no-drag") != null
+}
+
+function startWindowDrag(send: () => void) {
+  try {
+    const start = windowChrome()?.webview?.hostObjects?.sync?.captionDrag?.Start
+    if (start) {
+      start()
+      return
+    }
+  } catch {
+    // 同期の口が無いときは、メッセージで渡す。
+  }
+  send()
+}
+
+function windowChrome(): { webview?: { hostObjects?: { sync?: { captionDrag?: { Start: () => void } } } } } | undefined {
+  return (window as unknown as { chrome?: { webview?: { hostObjects?: { sync?: { captionDrag?: { Start: () => void } } } } } }).chrome
 }
 
 function CaptionButton({
