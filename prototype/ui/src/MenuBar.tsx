@@ -94,7 +94,7 @@ export function MenuBar({
   return (
     <nav
       ref={barRef}
-      className="relative z-30 flex h-8 shrink-0 items-stretch border-b border-[var(--line)] bg-[var(--panel)] pl-2 text-sm select-none"
+      className={`menu-bar relative z-30 flex h-8 shrink-0 items-stretch border-b border-[var(--line)] bg-[var(--panel)] pl-2 text-sm select-none${open ? " menu-open" : ""}`}
       onPointerDown={(event) => {
         if (event.button !== 0 || isCaptionControl(event.target))
           return
