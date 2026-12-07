@@ -59,9 +59,7 @@ public sealed partial class MainWindow : Window
                     presenter.Maximize();
                 break;
             case "drag":
-                var hwnd = WindowNative.GetWindowHandle(this);
-                ReleaseCapture();
-                SendMessage(hwnd, WmNcLButtonDown, (nint)HtCaption, 0);
+                DragWindow();
                 break;
         }
     }
@@ -87,9 +85,35 @@ public sealed partial class MainWindow : Window
 
     void CloseClicked(object sender, RoutedEventArgs args) => Close();
 
+    void DragWindow()
+    {
+        // WebView の処理の中で SendMessage すると、ボタンを離してから移動が始まる。
+        if ((GetAsyncKeyState(1) & 0x8000) == 0)
+            return;
+        var hwnd = WindowNative.GetWindowHandle(this);
+        GetCursorPos(out var point);
+        ReleaseCapture();
+        PostMessage(hwnd, WmNcLButtonDown, HtCaption, PackPoint(point.X, point.Y));
+    }
+
+    static nint PackPoint(int x, int y) => (nint)((ushort)x | ((uint)(ushort)y << 16));
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct CursorPoint
+    {
+        public int X;
+        public int Y;
+    }
+
     [DllImport("user32.dll")]
     static extern bool ReleaseCapture();
 
     [DllImport("user32.dll")]
-    static extern nint SendMessage(nint hWnd, uint msg, nint wParam, nint lParam);
+    static extern bool PostMessage(nint hWnd, uint msg, nint wParam, nint lParam);
+
+    [DllImport("user32.dll")]
+    static extern bool GetCursorPos(out CursorPoint point);
+
+    [DllImport("user32.dll")]
+    static extern short GetAsyncKeyState(int vKey);
 }
