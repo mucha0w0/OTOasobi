@@ -84,7 +84,7 @@ export function MenuBar({
           setOpen(null)
           return
         }
-        startWindowDrag(() => onWindow("drag"))
+        onWindow("drag")
       }}
       onDoubleClick={(event) => {
         if (isCaptionControl(event.target))
@@ -182,23 +182,6 @@ export function MenuBar({
 
 function isCaptionControl(target: EventTarget | null) {
   return target instanceof Element && target.closest(".caption-no-drag") != null
-}
-
-function startWindowDrag(send: () => void) {
-  try {
-    const start = windowChrome()?.webview?.hostObjects?.sync?.captionDrag?.Start
-    if (start) {
-      start()
-      return
-    }
-  } catch {
-    // 同期の口が無いときは、メッセージで渡す。
-  }
-  send()
-}
-
-function windowChrome(): { webview?: { hostObjects?: { sync?: { captionDrag?: { Start: () => void } } } } } | undefined {
-  return (window as unknown as { chrome?: { webview?: { hostObjects?: { sync?: { captionDrag?: { Start: () => void } } } } } }).chrome
 }
 
 function CaptionButton({

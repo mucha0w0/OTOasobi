@@ -85,7 +85,7 @@ public sealed partial class MainWindow : Window
     void CloseClicked(object sender, RoutedEventArgs args) => Close();
 
     // ボタンが押されているあいだに、この場で Windows の移動を始める。遅らせると、離したあとから付いてくる。
-    internal void DragByCaption()
+    void DragByCaption()
     {
         if ((GetAsyncKeyState(1) & 0x8000) == 0)
             return;
@@ -108,16 +108,4 @@ public sealed partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     static extern short GetAsyncKeyState(int vKey);
-}
-
-// ページの押下から、メッセージを待たずに Windows の移動を始める。
-[ComVisible(true)]
-[ClassInterface(ClassInterfaceType.AutoDual)]
-public sealed class CaptionDrag
-{
-    readonly MainWindow _window;
-
-    public CaptionDrag(MainWindow window) => _window = window;
-
-    public void Start() => _window.DragByCaption();
 }

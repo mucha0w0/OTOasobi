@@ -31,7 +31,6 @@ sealed partial class HostSession : IDisposable
     readonly EffectBridge _effects = new();
     readonly UpdateBridge _update = new();
     FileDrop? _drop;
-    CaptionDrag? _captionDrag;
     readonly PluginRuntime _pluginsRuntime = new();
     PluginCatalog _plugins = PluginCatalog.Empty;
     bool _applying;
@@ -203,8 +202,6 @@ sealed partial class HostSession : IDisposable
         _view.CoreWebView2.Settings.IsStatusBarEnabled = false;
         // Ctrl+ホイールや Ctrl+± では画面全体の倍率を変えない。倍率は見た目のスライダー。
         _view.CoreWebView2.Settings.IsZoomControlEnabled = false;
-        _captionDrag = new CaptionDrag(_window);
-        _view.CoreWebView2.AddHostObjectToScript("captionDrag", _captionDrag);
         AppAppearance.Load();
         await _view.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
             "document.documentElement.style.zoom='" + AppAppearance.Scale.ToString(CultureInfo.InvariantCulture) + "';" +
