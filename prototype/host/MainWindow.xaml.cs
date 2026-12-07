@@ -9,10 +9,24 @@ namespace Otoasobi.Host;
 
 public sealed partial class MainWindow : Window
 {
-    const uint WmNcLButtonDown = 0x00A1;
-    const int HtCaption = 2;
+    const int WhMouseLl = 14;
+    const int WmMouseMove = 0x0200;
+    const int WmLButtonUp = 0x0202;
+    const int SwRestore = 9;
+    const uint SwpMove = 0x0001 | 0x0004 | 0x0010;
 
     readonly HostSession _session;
+    MouseHookProc? _dragHookProc;
+    nint _dragHook;
+    nint _dragHwnd;
+    int _dragAnchorX;
+    int _dragAnchorY;
+    int _dragOriginX;
+    int _dragOriginY;
+    int _dragMaxWidth;
+    bool _dragZoomed;
+    bool _dragAnchored;
+    bool _dragBusy;
 
     public event Action? MaximizedChanged;
 
@@ -36,7 +50,11 @@ public sealed partial class MainWindow : Window
 
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 800));
         _session = new HostSession(this, View, ShowMissing);
-        Closed += (_, _) => _session.Dispose();
+        Closed += (_, _) =>
+        {
+            EndDrag();
+            _session.Dispose();
+        };
         _ = _session.AttachAsync();
     }
 
@@ -87,32 +105,149 @@ public sealed partial class MainWindow : Window
 
     void DragWindow()
     {
-        // WebView の処理の中で SendMessage すると、ボタンを離してから移動が始まる。
-        if ((GetAsyncKeyState(1) & 0x8000) == 0)
+        // マウス入力は投稿した WM_NCLBUTTONDOWN より先に処理される。
+        // ボタンを離してから移動が始まるので、押しているあいだは位置を直接合わせる。
+        if (_dragHook != 0 || (GetAsyncKeyState(1) & 0x8000) == 0)
             return;
         var hwnd = WindowNative.GetWindowHandle(this);
-        GetCursorPos(out var point);
-        ReleaseCapture();
-        PostMessage(hwnd, WmNcLButtonDown, HtCaption, PackPoint(point.X, point.Y));
+        if (!GetWindowRect(hwnd, out var rect))
+            return;
+        _dragHwnd = hwnd;
+        _dragOriginX = rect.Left;
+        _dragOriginY = rect.Top;
+        _dragMaxWidth = rect.Right - rect.Left;
+        _dragZoomed = IsZoomed(hwnd);
+        _dragAnchored = false;
+        _dragHookProc = OnMouseHook;
+        _dragHook = SetWindowsHookEx(WhMouseLl, _dragHookProc, 0, 0);
+        if (_dragHook == 0)
+        {
+            _dragHookProc = null;
+            _dragHwnd = 0;
+        }
     }
 
-    static nint PackPoint(int x, int y) => (nint)((ushort)x | ((uint)(ushort)y << 16));
+    void EndDrag()
+    {
+        var hook = _dragHook;
+        _dragHook = 0;
+        _dragHwnd = 0;
+        _dragZoomed = false;
+        _dragAnchored = false;
+        if (hook != 0)
+            UnhookWindowsHookEx(hook);
+        _dragHookProc = null;
+    }
+
+    nint OnMouseHook(int code, nint wParam, nint lParam)
+    {
+        if (code >= 0 && !_dragBusy)
+        {
+            _dragBusy = true;
+            try
+            {
+                TrackDrag((int)wParam, lParam);
+            }
+            catch
+            {
+                EndDrag();
+            }
+            finally
+            {
+                _dragBusy = false;
+            }
+        }
+        return CallNextHookEx(_dragHook, code, wParam, lParam);
+    }
+
+    void TrackDrag(int message, nint lParam)
+    {
+        if (_dragHwnd == 0)
+            return;
+        if (message == WmLButtonUp || (GetAsyncKeyState(1) & 0x8000) == 0)
+        {
+            EndDrag();
+            return;
+        }
+        if (message != WmMouseMove)
+            return;
+        var point = Marshal.PtrToStructure<MouseHookPoint>(lParam);
+        MoveDraggedWindow(point.X, point.Y);
+    }
+
+    void MoveDraggedWindow(int x, int y)
+    {
+        if (!_dragAnchored)
+        {
+            _dragAnchorX = x;
+            _dragAnchorY = y;
+            _dragAnchored = true;
+            return;
+        }
+        if (_dragZoomed)
+        {
+            var offX = _dragAnchorX - _dragOriginX;
+            var offY = _dragAnchorY - _dragOriginY;
+            var maxWidth = Math.Max(1, _dragMaxWidth);
+            _dragZoomed = false;
+            ShowWindow(_dragHwnd, SwRestore);
+            if (!GetWindowRect(_dragHwnd, out var restored))
+                return;
+            var restoredWidth = restored.Right - restored.Left;
+            _dragOriginX = x - (int)(offX / (double)maxWidth * restoredWidth);
+            _dragOriginY = y - offY;
+            _dragAnchorX = x;
+            _dragAnchorY = y;
+        }
+        SetWindowPos(
+            _dragHwnd,
+            0,
+            _dragOriginX + (x - _dragAnchorX),
+            _dragOriginY + (y - _dragAnchorY),
+            0,
+            0,
+            SwpMove);
+    }
+
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    delegate nint MouseHookProc(int nCode, nint wParam, nint lParam);
 
     [StructLayout(LayoutKind.Sequential)]
-    struct CursorPoint
+    struct MouseHookPoint
     {
         public int X;
         public int Y;
     }
 
-    [DllImport("user32.dll")]
-    static extern bool ReleaseCapture();
+    [StructLayout(LayoutKind.Sequential)]
+    struct WindowRect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
+    static extern nint SetWindowsHookEx(int idHook, MouseHookProc lpfn, nint hMod, uint threadId);
 
     [DllImport("user32.dll")]
-    static extern bool PostMessage(nint hWnd, uint msg, nint wParam, nint lParam);
+    static extern bool UnhookWindowsHookEx(nint hook);
 
     [DllImport("user32.dll")]
-    static extern bool GetCursorPos(out CursorPoint point);
+    static extern nint CallNextHookEx(nint hook, int nCode, nint wParam, nint lParam);
+
+    [DllImport("user32.dll")]
+    static extern bool SetWindowPos(nint hWnd, nint insertAfter, int x, int y, int cx, int cy, uint flags);
+
+    [DllImport("user32.dll")]
+    static extern bool GetWindowRect(nint hWnd, out WindowRect rect);
+
+    [DllImport("user32.dll")]
+    static extern bool ShowWindow(nint hWnd, int command);
+
+    [DllImport("user32.dll")]
+    static extern bool IsZoomed(nint hWnd);
 
     [DllImport("user32.dll")]
     static extern short GetAsyncKeyState(int vKey);
