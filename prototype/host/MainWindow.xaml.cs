@@ -13,7 +13,10 @@ public sealed partial class MainWindow : Window
     const int WmMouseMove = 0x0200;
     const int WmLButtonUp = 0x0202;
     const int SwRestore = 9;
+    const int MonitorDefaultNull = 0;
+    const int MonitorDefaultNearest = 2;
     const uint SwpMove = 0x0001 | 0x0004 | 0x0010;
+    const uint SwpPlace = 0x0004 | 0x0010;
 
     readonly HostSession _session;
     MouseHookProc? _dragHookProc;
@@ -105,8 +108,8 @@ public sealed partial class MainWindow : Window
 
     void DragWindow()
     {
-        // マウス入力は投稿した WM_NCLBUTTONDOWN より先に処理される。
-        // ボタンを離してから移動が始まるので、押しているあいだは位置を直接合わせる。
+        // WebView からの移動要求は、ボタンを離したあとに Windows の移動へ渡ると追従が遅れる。
+        // 押しているあいだは位置を合わせ、離したときに端ならスナップする。
         if (_dragHook != 0 || (GetAsyncKeyState(1) & 0x8000) == 0)
             return;
         var hwnd = WindowNative.GetWindowHandle(this);
@@ -166,13 +169,17 @@ public sealed partial class MainWindow : Window
             return;
         if (message == WmLButtonUp || (GetAsyncKeyState(1) & 0x8000) == 0)
         {
+            GetCursorPos(out var point);
             EndDrag();
+            var x = point.X;
+            var y = point.Y;
+            DispatcherQueue.TryEnqueue(() => SnapReleased(x, y));
             return;
         }
         if (message != WmMouseMove)
             return;
-        var point = Marshal.PtrToStructure<MouseHookPoint>(lParam);
-        MoveDraggedWindow(point.X, point.Y);
+        var move = Marshal.PtrToStructure<MouseHookPoint>(lParam);
+        MoveDraggedWindow(move.X, move.Y);
     }
 
     void MoveDraggedWindow(int x, int y)
@@ -209,11 +216,55 @@ public sealed partial class MainWindow : Window
             SwpMove);
     }
 
+    void SnapReleased(int x, int y)
+    {
+        var cursor = new CursorPoint { X = x, Y = y };
+        var monitor = MonitorFromPoint(cursor, MonitorDefaultNearest);
+        var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
+        if (monitor == 0 || !GetMonitorInfo(monitor, ref info))
+            return;
+        var work = info.Work;
+        var target = WindowSnap.At(
+            x,
+            y,
+            work.Left,
+            work.Top,
+            work.Right,
+            work.Bottom,
+            OtherMonitor(monitor, work.Left - 1, y),
+            OtherMonitor(monitor, work.Right, y),
+            OtherMonitor(monitor, x, work.Top - 1),
+            OtherMonitor(monitor, x, work.Bottom));
+        if (target is not { } snap || AppWindow.Presenter is not OverlappedPresenter presenter)
+            return;
+        if (snap.Maximize)
+        {
+            presenter.Maximize();
+            return;
+        }
+        if (presenter.State == OverlappedPresenterState.Maximized)
+            presenter.Restore();
+        SetWindowPos(WindowNative.GetWindowHandle(this), 0, snap.X, snap.Y, snap.Width, snap.Height, SwpPlace);
+    }
+
+    static bool OtherMonitor(nint monitor, int x, int y)
+    {
+        var other = MonitorFromPoint(new CursorPoint { X = x, Y = y }, MonitorDefaultNull);
+        return other != 0 && other != monitor;
+    }
+
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     delegate nint MouseHookProc(int nCode, nint wParam, nint lParam);
 
     [StructLayout(LayoutKind.Sequential)]
     struct MouseHookPoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct CursorPoint
     {
         public int X;
         public int Y;
@@ -226,6 +277,15 @@ public sealed partial class MainWindow : Window
         public int Top;
         public int Right;
         public int Bottom;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct MonitorInfo
+    {
+        public int Size;
+        public WindowRect Monitor;
+        public WindowRect Work;
+        public uint Flags;
     }
 
     [DllImport("user32.dll", CharSet = CharSet.Auto, SetLastError = true)]
@@ -251,4 +311,13 @@ public sealed partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     static extern short GetAsyncKeyState(int vKey);
+
+    [DllImport("user32.dll")]
+    static extern bool GetCursorPos(out CursorPoint point);
+
+    [DllImport("user32.dll")]
+    static extern nint MonitorFromPoint(CursorPoint point, int flags);
+
+    [DllImport("user32.dll", CharSet = CharSet.Auto)]
+    static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
 }
