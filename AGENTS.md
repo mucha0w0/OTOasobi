@@ -94,11 +94,14 @@ id は `recList`、`recScript`、`rec`、`guide`、`level`、`monitor`。初期�
 
 ```text
 npx tsc --noEmit
+npx biome check
 npx vitest run
 dotnet test tests/OtoParity/OtoParity.csproj
 dotnet build prototype/host/Otoasobi.csproj
+ruff check
+ruff format --check
 ```
 
-ページの確認は `prototype/ui` で行います。
+ページの確認は `prototype/ui` で行います。`ruff` はリポジトリ直下で、`requirements-dev.txt` にあります。
 
 オトアソビが起動していると、`Otoasobi.exe` のコピーでビルドが失敗します。そのときはコンパイル結果と、起動中のプロセスを分けて見ます。画面へ反映するには、起動中のアプリを終了してから開き直します。

@@ -515,13 +515,9 @@ def mono_oto_line(
     preutter = max(0.0, round(v0 - offset, 3))
     overlap = _overlap_ms(c0, v0, offset, _overlap_value(settings, _consonant_label(spans, index, vowel)))
     consonant = max(0.0, round((v0 + settings.consonant_ms) - offset, 3))
-    blank_at = _ms(
-        release_blank_seconds(loudness, duration, spans, index, settings.blank_at)
-    )
+    blank_at = _ms(release_blank_seconds(loudness, duration, spans, index, settings.blank_at))
     blank, consonant = _place_blank(blank_at, offset, consonant, dur)
-    return (
-        f"{filename}={alias},{_fmt(offset)},{_fmt(consonant)},{_fmt(blank)},{_fmt(preutter)},{_fmt(overlap)}"
-    )
+    return f"{filename}={alias},{_fmt(offset)},{_fmt(consonant)},{_fmt(blank)},{_fmt(preutter)},{_fmt(overlap)}"
 
 
 def mono_oto_lines(
@@ -608,13 +604,9 @@ def _renzoku_timed_line(
     # 0% はオフセットの位置、100% は音素の開始。
     overlap = round((start - offset) * settings.overlap_at, 3)
     consonant = max(0.0, round((v0 + settings.consonant_ms) - offset, 3))
-    blank_at = _ms(
-        release_blank_seconds(loudness, duration, spans, index, settings.blank_at)
-    )
+    blank_at = _ms(release_blank_seconds(loudness, duration, spans, index, settings.blank_at))
     blank, consonant = _place_blank(blank_at, offset, consonant, dur)
-    return (
-        f"{filename}={alias},{_fmt(offset)},{_fmt(consonant)},{_fmt(blank)},{_fmt(preutter)},{_fmt(overlap)}"
-    )
+    return f"{filename}={alias},{_fmt(offset)},{_fmt(consonant)},{_fmt(blank)},{_fmt(preutter)},{_fmt(overlap)}"
 
 
 def renzoku_oto_line(
@@ -726,9 +718,7 @@ def cvvc_vc_line(
     consonant = max(0.0, round(fixed_at - offset, 3))
     blank, consonant = _place_blank(blank_at, offset, consonant, dur)
     alias = f"{_previous_vowel_letter(spans, index)} {cons.label}"
-    return (
-        f"{filename}={alias},{_fmt(offset)},{_fmt(consonant)},{_fmt(blank)},{_fmt(preutter)},{_fmt(overlap)}"
-    )
+    return f"{filename}={alias},{_fmt(offset)},{_fmt(consonant)},{_fmt(blank)},{_fmt(preutter)},{_fmt(overlap)}"
 
 
 def cvvc_oto_lines(

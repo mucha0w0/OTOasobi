@@ -50,11 +50,7 @@ def release_blank_seconds(
     """ファイル先頭からの秒。右脚が取れないときは母音の終了から同じ秒数。"""
     vowel_end = float(spans[index].end)
     shift = float(shift)
-    if (
-        loudness_db is None
-        or duration <= 0
-        or vowel_end - float(spans[index].start) < MIN_WINDOW_S
-    ):
+    if loudness_db is None or duration <= 0 or vowel_end - float(spans[index].start) < MIN_WINDOW_S:
         return vowel_end + shift
     light = np.asarray(loudness_db, dtype=np.float64).reshape(-1)
     count = int(light.shape[0])

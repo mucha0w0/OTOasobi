@@ -22,16 +22,13 @@ export function rememberPicture(cache: Map<string, KeptPicture>, name: string, p
   cache.set(name, { picture, columns })
   while (cache.size > pictureKeep) {
     const oldest = cache.keys().next().value
-    if (oldest === undefined)
-      break
+    if (oldest === undefined) break
     cache.delete(oldest)
   }
 }
 
 export function mergePreview(current: PreviewEvent | null, event: PreviewEvent, keepSpec: boolean): PreviewEvent {
-  const loudness = event.loudness.length > 0
-    ? event.loudness
-    : keepSpec && current ? current.loudness : []
+  const loudness = event.loudness.length > 0 ? event.loudness : keepSpec && current ? current.loudness : []
   const hasWave = event.lo.length > 0
   const hasSpec = event.specColumns > 0 && event.indices.length > 0
   if (hasSpec && !hasWave && current)
@@ -59,7 +56,6 @@ export function mergePreview(current: PreviewEvent | null, event: PreviewEvent, 
       png: "",
       loudness,
     }
-  if (hasWave && !hasSpec)
-    return { ...event, indices: new Uint8Array(), specColumns: 0, specRows: 0, png: "", loudness }
+  if (hasWave && !hasSpec) return { ...event, indices: new Uint8Array(), specColumns: 0, specRows: 0, png: "", loudness }
   return { ...event, loudness }
 }

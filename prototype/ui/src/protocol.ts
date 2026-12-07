@@ -18,7 +18,24 @@ export type PageCommand =
   | { type: "monitor"; on: boolean }
   | { type: "guide"; note: string; semitones: number; speed: number; volume?: number; bpm?: number; moras?: number; moraBeats?: number; countBeats?: number; countBeatsAfter?: number }
   | { type: "guideStop" }
-  | { type: "record"; name?: string; countBeats?: number; countBeatsAfter?: number; bpm?: number; moras?: number; moraBeats?: number; volume?: number; note?: string; semitones?: number; speed?: number; recStartAfter?: number; recEndBefore?: number; useGuide?: boolean; advance?: boolean; filter?: "all" | "todo" | "done" | "extra" }
+  | {
+      type: "record"
+      name?: string
+      countBeats?: number
+      countBeatsAfter?: number
+      bpm?: number
+      moras?: number
+      moraBeats?: number
+      volume?: number
+      note?: string
+      semitones?: number
+      speed?: number
+      recStartAfter?: number
+      recEndBefore?: number
+      useGuide?: boolean
+      advance?: boolean
+      filter?: "all" | "todo" | "done" | "extra"
+    }
   | { type: "recordStop" }
   | { type: "recSettings"; note: string; semitones: number; speed: number; volume: number; countBeats: number; countBeatsAfter: number; bpm: number; moras: number; moraBeats: number; advance: boolean; useGuide: boolean; recStartAfter: number; recEndBefore: number }
   | { type: "recList"; op: "none" | "pick" | "open"; path?: string }
@@ -34,7 +51,22 @@ export type PageCommand =
   | { type: "prefixColor"; op: "add"; name: string; rows?: PrefixRow[] }
   | { type: "prefixColor"; op: "delete"; name: string }
   | { type: "bankPick"; which: "icon" | "portrait" }
-  | { type: "effects"; op: "set"; noiseEnabled: boolean; noiseReduction: number; highpassEnabled: boolean; highpassHz: number; highpassSlope: number; eqEnabled: boolean; gains: number[]; compressorEnabled: boolean; compressorRatio: number; compressorReduction: number; normalizeEnabled: boolean; normalizeTarget: number }
+  | {
+      type: "effects"
+      op: "set"
+      noiseEnabled: boolean
+      noiseReduction: number
+      highpassEnabled: boolean
+      highpassHz: number
+      highpassSlope: number
+      eqEnabled: boolean
+      gains: number[]
+      compressorEnabled: boolean
+      compressorRatio: number
+      compressorReduction: number
+      normalizeEnabled: boolean
+      normalizeTarget: number
+    }
   | { type: "effects"; op: "preset"; name: string }
   | { type: "effects"; op: "noise"; file: string; start?: number; end?: number }
   | { type: "effects"; op: "apply"; clear: boolean }
@@ -390,24 +422,14 @@ export type OtoState = {
 }
 
 export function iniMarksForFile(marks: OtoMark[] | undefined, fileName: string): OtoMark[] {
-  if (!marks || !fileName)
-    return []
+  if (!marks || !fileName) return []
   return marks.filter((mark) => mark.file.length === 0 || mark.file.toLowerCase() === fileName.toLowerCase())
 }
 
-export function previewStillCovers(
-  picture: Pick<PreviewEvent, "indices" | "specT0" | "specT1" | "waveT0" | "waveT1"> | null,
-  askedColumns: number,
-  range: { t0: number; t1: number },
-  columns: number,
-): boolean {
-  if (!picture || picture.indices.length === 0 || askedColumns !== columns)
-    return false
+export function previewStillCovers(picture: Pick<PreviewEvent, "indices" | "specT0" | "specT1" | "waveT0" | "waveT1"> | null, askedColumns: number, range: { t0: number; t1: number }, columns: number): boolean {
+  if (!picture || picture.indices.length === 0 || askedColumns !== columns) return false
   const near = (left: number, right: number) => Math.abs(left - right) <= 1e-4
-  return near(picture.waveT0, range.t0)
-    && near(picture.waveT1, range.t1)
-    && near(picture.specT0, range.t0)
-    && near(picture.specT1, range.t1)
+  return near(picture.waveT0, range.t0) && near(picture.waveT1, range.t1) && near(picture.specT0, range.t0) && near(picture.specT1, range.t1)
 }
 
 export function requestsPreview(gesture: PreviewGesture): boolean {
@@ -419,39 +441,33 @@ export function requestsPreviewAfter(gesture: PreviewGesture): boolean {
 }
 
 export function timeAt(x: number, width: number, t0: number, t1: number, panPx = 0): number {
-  if (!(width > 0))
-    return t0
+  if (!(width > 0)) return t0
   return t0 + ((x - panPx) / width) * (t1 - t0)
 }
 
 export function xAt(time: number, width: number, t0: number, t1: number, panPx = 0): number {
   const span = t1 - t0
-  if (!(span > 0) || !(width > 0))
-    return panPx
+  if (!(span > 0) || !(width > 0)) return panPx
   return ((time - t0) / span) * width + panPx
 }
 
 export function shownInputRate(capture: { rate: number } | null): number | null {
-  if (!capture || !(capture.rate > 0))
-    return null
+  if (!capture || !(capture.rate > 0)) return null
   return capture.rate
 }
 
 export function parseHostEvent(value: unknown): HostEvent | null {
-  if (!isRecord(value) || typeof value.type !== "string")
-    return null
+  if (!isRecord(value) || typeof value.type !== "string") return null
   switch (value.type) {
     case "devices":
-      if (!Array.isArray(value.inputs) || !Array.isArray(value.outputs))
-        return null
+      if (!Array.isArray(value.inputs) || !Array.isArray(value.outputs)) return null
       return {
         type: "devices",
         inputs: value.inputs.filter(isDevice),
         outputs: value.outputs.filter(isDevice),
       }
     case "files":
-      if (typeof value.folder !== "string" || !Array.isArray(value.names))
-        return null
+      if (typeof value.folder !== "string" || !Array.isArray(value.names)) return null
       return {
         type: "files",
         folder: value.folder,
@@ -462,9 +478,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         file: numberOr(value.file, 0),
       }
     case "opened":
-      return typeof value.name === "string"
-        ? { type: "opened", name: value.name, missing: value.missing === true, file: numberOr(value.file, 0) }
-        : null
+      return typeof value.name === "string" ? { type: "opened", name: value.name, missing: value.missing === true, file: numberOr(value.file, 0) } : null
     case "status":
       return typeof value.message === "string" ? { type: "status", message: value.message } : null
     case "analyzing":
@@ -484,9 +498,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         name: typeof value.name === "string" ? value.name : "",
         hop: numberOr(value.hop, 0),
         sampleRate: numberOr(value.sampleRate, 0),
-        frequency: Array.isArray(value.frequency)
-          ? value.frequency.filter((item): item is number => typeof item === "number" && Number.isFinite(item))
-          : [],
+        frequency: Array.isArray(value.frequency) ? value.frequency.filter((item): item is number => typeof item === "number" && Number.isFinite(item)) : [],
         error: typeof value.error === "string" ? value.error : null,
         edit: numberOr(value.edit, 0),
       }
@@ -514,10 +526,8 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         volume: numberOr(value.volume, 0.7),
         countBeats: numberOr(value.countBeats, 4),
         countBeatsAfter: (() => {
-          if (typeof value.countBeatsAfter === "number")
-            return numberOr(value.countBeatsAfter, 0)
-          if (value.countWhileMoras === true)
-            return 4
+          if (typeof value.countBeatsAfter === "number") return numberOr(value.countBeatsAfter, 0)
+          if (value.countWhileMoras === true) return 4
           return 0
         })(),
         bpm: numberOr(value.bpm, 120),
@@ -535,8 +545,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
     case "effects":
       return parseEffects(value)
     case "preview":
-      if (!Array.isArray(value.lo) || !Array.isArray(value.hi))
-        return null
+      if (!Array.isArray(value.lo) || !Array.isArray(value.hi)) return null
       return {
         type: "preview",
         name: typeof value.name === "string" ? value.name : "",
@@ -552,14 +561,11 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         waveT0: numberOr(value.waveT0, 0),
         waveT1: numberOr(value.waveT1, 0),
         sampleRate: numberOr(value.sampleRate, 0),
-        loudness: Array.isArray(value.loudness)
-          ? value.loudness.filter((item): item is number => typeof item === "number")
-          : [],
+        loudness: Array.isArray(value.loudness) ? value.loudness.filter((item): item is number => typeof item === "number") : [],
         file: numberOr(value.file, 0),
       }
     case "capture":
-      if (!Array.isArray(value.lo) || !Array.isArray(value.hi))
-        return null
+      if (!Array.isArray(value.lo) || !Array.isArray(value.hi)) return null
       return {
         type: "capture",
         running: value.running === true,
@@ -573,8 +579,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
     case "guide":
       return { type: "guide", playing: value.playing === true }
     case "saved":
-      if (typeof value.path !== "string")
-        return null
+      if (typeof value.path !== "string") return null
       return {
         type: "saved",
         path: value.path,
@@ -597,16 +602,14 @@ export function parseHostEvent(value: unknown): HostEvent | null {
       return parseOto(value)
     case "layout": {
       const keepRatios = value.keepRatios === true
-      if (value.root === null)
-        return { type: "layout", root: null, keepRatios }
+      if (value.root === null) return { type: "layout", root: null, keepRatios }
       const root = parseLayout(value.root)
       return root ? { type: "layout", root, keepRatios } : null
     }
     case "plugins":
       return Array.isArray(value.items) ? { type: "plugins", items: value.items.flatMap(parsePluginItem) } : null
     case "plugin":
-      if (typeof value.id !== "string" || !isPluginFolderId(value.id) || typeof value.request !== "string")
-        return null
+      if (typeof value.id !== "string" || !isPluginFolderId(value.id) || typeof value.request !== "string") return null
       return {
         type: "plugin",
         id: value.id,
@@ -621,11 +624,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         manual: value.manual !== false,
         path: typeof value.path === "string" ? value.path : "",
         label: typeof value.label === "string" ? value.label : "",
-        recent: Array.isArray(value.recent)
-          ? value.recent.flatMap((item) => isRecord(item) && typeof item.path === "string"
-            ? [{ path: item.path, label: typeof item.label === "string" ? item.label : item.path }]
-            : [])
-          : [],
+        recent: Array.isArray(value.recent) ? value.recent.flatMap((item) => (isRecord(item) && typeof item.path === "string" ? [{ path: item.path, label: typeof item.label === "string" ? item.label : item.path }] : [])) : [],
       }
     case "take":
       return { type: "take", playing: value.playing === true, position: numberOr(value.position, 0), duration: numberOr(value.duration, 0) }
@@ -657,11 +656,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
     case "recent":
       return {
         type: "recent",
-        folders: Array.isArray(value.folders)
-          ? value.folders.flatMap((item) => isRecord(item) && typeof item.path === "string"
-            ? [{ path: item.path, name: typeof item.name === "string" ? item.name : item.path }]
-            : [])
-          : [],
+        folders: Array.isArray(value.folders) ? value.folders.flatMap((item) => (isRecord(item) && typeof item.path === "string" ? [{ path: item.path, name: typeof item.name === "string" ? item.name : item.path }] : [])) : [],
       }
     case "projectPlace":
       return typeof value.path === "string"
@@ -684,26 +679,17 @@ export function parseHostEvent(value: unknown): HostEvent | null {
     case "templates":
       return {
         type: "templates",
-        items: Array.isArray(value.items)
-          ? value.items.flatMap((item) => isRecord(item) && typeof item.name === "string"
-            ? [{ name: item.name, builtIn: item.builtIn === true }]
-            : [])
-          : strings(value.names).map((name) => ({ name, builtIn: false })),
+        items: Array.isArray(value.items) ? value.items.flatMap((item) => (isRecord(item) && typeof item.name === "string" ? [{ name: item.name, builtIn: item.builtIn === true }] : [])) : strings(value.names).map((name) => ({ name, builtIn: false })),
       }
     case "presetLists":
       return {
         type: "presetLists",
         groups: Array.isArray(value.groups)
           ? value.groups.flatMap((group) => {
-            if (!isRecord(group) || (group.id !== "oto" && group.id !== "cvvc" && group.id !== "effects"))
-              return []
-            const items = Array.isArray(group.items)
-              ? group.items.flatMap((item) => isRecord(item) && typeof item.name === "string"
-                ? [{ name: item.name, builtIn: item.builtIn === true }]
-                : [])
-              : []
-            return [{ id: group.id, items }]
-          })
+              if (!isRecord(group) || (group.id !== "oto" && group.id !== "cvvc" && group.id !== "effects")) return []
+              const items = Array.isArray(group.items) ? group.items.flatMap((item) => (isRecord(item) && typeof item.name === "string" ? [{ name: item.name, builtIn: item.builtIn === true }] : [])) : []
+              return [{ id: group.id, items }]
+            })
           : [],
       }
     case "keptFiles":
@@ -733,18 +719,12 @@ export function parseHostEvent(value: unknown): HostEvent | null {
 }
 
 function pathLabels(value: unknown): { path: string; label: string }[] {
-  return Array.isArray(value)
-    ? value.flatMap((item) => isRecord(item) && typeof item.path === "string"
-      ? [{ path: item.path, label: typeof item.label === "string" ? item.label : item.path }]
-      : [])
-    : []
+  return Array.isArray(value) ? value.flatMap((item) => (isRecord(item) && typeof item.path === "string" ? [{ path: item.path, label: typeof item.label === "string" ? item.label : item.path }] : [])) : []
 }
 
 function parseOto(value: Record<string, unknown>): OtoState | null {
-  if (value.mode !== "mono" && value.mode !== "renzoku" && value.mode !== "cvvc")
-    return null
-  if (value.scope !== "all" && value.scope !== "missing" && value.scope !== "overlap")
-    return null
+  if (value.mode !== "mono" && value.mode !== "renzoku" && value.mode !== "cvvc") return null
+  if (value.scope !== "all" && value.scope !== "missing" && value.scope !== "overlap") return null
   return {
     type: "oto",
     generation: numberOr(value.generation, 0),
@@ -765,8 +745,7 @@ function parseOto(value: Record<string, unknown>): OtoState | null {
     cvvcPresets: strings(value.cvvcPresets),
     saves: Array.isArray(value.saves)
       ? value.saves.flatMap((item) => {
-          if (!isRecord(item) || typeof item.name !== "string" || typeof item.mode !== "string")
-            return []
+          if (!isRecord(item) || typeof item.name !== "string" || typeof item.mode !== "string") return []
           return [{ name: item.name, mode: item.mode }]
         })
       : [],
@@ -793,8 +772,7 @@ function parseOto(value: Record<string, unknown>): OtoState | null {
     vcBlank: numberMap(value.vcBlank),
     kinds: Array.isArray(value.kinds)
       ? value.kinds.flatMap((item) => {
-          if (!isRecord(item) || typeof item.group !== "string" || typeof item.key !== "string" || typeof item.caption !== "string")
-            return []
+          if (!isRecord(item) || typeof item.group !== "string" || typeof item.key !== "string" || typeof item.caption !== "string") return []
           return [{ group: item.group, key: item.key, caption: item.caption }]
         })
       : [],
@@ -808,78 +786,74 @@ function parseOto(value: Record<string, unknown>): OtoState | null {
 }
 
 function parseMarks(value: unknown): OtoMark[] {
-  if (!Array.isArray(value))
-    return []
+  if (!Array.isArray(value)) return []
   return value.flatMap((item) => {
-    if (!isRecord(item) || typeof item.alias !== "string")
-      return []
+    if (!isRecord(item) || typeof item.alias !== "string") return []
     const tuned = Array.isArray(item.tuned) ? item.tuned.map((flag) => flag === true) : [false, false, false, false, false]
-    return [{
-      alias: item.alias,
-      offset: numberOr(item.offset, 0),
-      overlap: numberOr(item.overlap, 0),
-      preutter: numberOr(item.preutter, 0),
-      consonant: numberOr(item.consonant, 0),
-      blank: numberOr(item.blank, 0),
-      file: typeof item.file === "string" ? item.file : "",
-      index: numberOr(item.index, 0),
-      autoAlias: typeof item.autoAlias === "string" ? item.autoAlias : item.alias,
-      name: typeof item.name === "string" ? item.name : "",
-      comment: typeof item.comment === "string" ? item.comment : "",
-      tuned,
-      mode: typeof item.mode === "string" ? item.mode : "",
-    }]
+    return [
+      {
+        alias: item.alias,
+        offset: numberOr(item.offset, 0),
+        overlap: numberOr(item.overlap, 0),
+        preutter: numberOr(item.preutter, 0),
+        consonant: numberOr(item.consonant, 0),
+        blank: numberOr(item.blank, 0),
+        file: typeof item.file === "string" ? item.file : "",
+        index: numberOr(item.index, 0),
+        autoAlias: typeof item.autoAlias === "string" ? item.autoAlias : item.alias,
+        name: typeof item.name === "string" ? item.name : "",
+        comment: typeof item.comment === "string" ? item.comment : "",
+        tuned,
+        mode: typeof item.mode === "string" ? item.mode : "",
+      },
+    ]
   })
 }
 
 function parsePrefix(value: Record<string, unknown>): PrefixEvent | null {
   const colors = Array.isArray(value.colors)
     ? value.colors.flatMap((item) => {
-        if (!isRecord(item) || typeof item.name !== "string" || !Array.isArray(item.rows))
-          return []
+        if (!isRecord(item) || typeof item.name !== "string" || !Array.isArray(item.rows)) return []
         return [{ name: item.name, rows: parsePrefixRows(item.rows) }]
       })
     : []
-  if (colors.length === 0 && Array.isArray(value.rows))
-    colors.push({ name: "", rows: parsePrefixRows(value.rows) })
-  if (colors.length === 0)
-    return null
-  if (!colors.some((color) => color.name === ""))
-    colors.unshift({ name: "", rows: [] })
+  if (colors.length === 0 && Array.isArray(value.rows)) colors.push({ name: "", rows: parsePrefixRows(value.rows) })
+  if (colors.length === 0) return null
+  if (!colors.some((color) => color.name === "")) colors.unshift({ name: "", rows: [] })
   return { type: "prefix", colors }
 }
 
 function parsePrefixRows(value: unknown[]): PrefixRow[] {
   return value.flatMap((item) => {
-    if (!isRecord(item) || typeof item.note !== "string")
-      return []
-    return [{
-      note: item.note,
-      prefix: typeof item.prefix === "string" ? item.prefix : "",
-      suffix: typeof item.suffix === "string" ? item.suffix : "",
-      set: item.set !== false,
-    }]
+    if (!isRecord(item) || typeof item.note !== "string") return []
+    return [
+      {
+        note: item.note,
+        prefix: typeof item.prefix === "string" ? item.prefix : "",
+        suffix: typeof item.suffix === "string" ? item.suffix : "",
+        set: item.set !== false,
+      },
+    ]
   })
 }
 
 function parseBank(value: Record<string, unknown>): BankEvent | null {
-  if (typeof value.name !== "string" || typeof value.encoding !== "string")
-    return null
+  if (typeof value.name !== "string" || typeof value.encoding !== "string") return null
   const profile = Array.isArray(value.profile)
     ? value.profile.flatMap((item) => {
-        if (!isRecord(item))
-          return []
-        return [{
-          label: typeof item.label === "string" ? item.label : "",
-          value: typeof item.value === "string" ? item.value : "",
-          fullwidth: item.fullwidth !== false,
-        }]
+        if (!isRecord(item)) return []
+        return [
+          {
+            label: typeof item.label === "string" ? item.label : "",
+            value: typeof item.value === "string" ? item.value : "",
+            fullwidth: item.fullwidth !== false,
+          },
+        ]
       })
     : [{ label: "", value: "", fullwidth: true }]
   const locales = Array.isArray(value.locales)
     ? value.locales.flatMap((item) => {
-        if (!isRecord(item))
-          return []
+        if (!isRecord(item)) return []
         return [{ code: typeof item.code === "string" ? item.code : "", name: typeof item.name === "string" ? item.name : "" }]
       })
     : [{ code: "", name: "" }]
@@ -901,8 +875,7 @@ function parseBank(value: Record<string, unknown>): BankEvent | null {
     locales: locales.length > 0 ? locales : [{ code: "", name: "" }],
     languages: Array.isArray(value.languages)
       ? value.languages.flatMap((item) => {
-          if (!isRecord(item) || typeof item.code !== "string" || typeof item.label !== "string")
-            return []
+          if (!isRecord(item) || typeof item.code !== "string" || typeof item.label !== "string") return []
           return [{ code: item.code, label: item.label }]
         })
       : [],
@@ -915,8 +888,7 @@ function parseBank(value: Record<string, unknown>): BankEvent | null {
 }
 
 function parseEffects(value: Record<string, unknown>): EffectsEvent | null {
-  if (!Array.isArray(value.gains) || !Array.isArray(value.presets))
-    return null
+  if (!Array.isArray(value.gains) || !Array.isArray(value.presets)) return null
   return {
     type: "effects",
     preset: typeof value.preset === "string" ? value.preset : "カスタム",
@@ -945,45 +917,44 @@ function parseEffects(value: Record<string, unknown>): EffectsEvent | null {
 }
 
 function parseRecList(value: Record<string, unknown>): RecListEvent | null {
-  if (typeof value.path !== "string" || !Array.isArray(value.lines) || !Array.isArray(value.outside))
-    return null
+  if (typeof value.path !== "string" || !Array.isArray(value.lines) || !Array.isArray(value.outside)) return null
   return {
     type: "recList",
     path: value.path,
     recent: Array.isArray(value.recent)
       ? value.recent.flatMap((item) => {
-          if (!isRecord(item) || typeof item.path !== "string" || typeof item.label !== "string")
-            return []
+          if (!isRecord(item) || typeof item.path !== "string" || typeof item.label !== "string") return []
           return [{ path: item.path, label: item.label }]
         })
       : [],
     lines: value.lines.flatMap((item) => {
-      if (!isRecord(item) || typeof item.sing !== "string" || typeof item.wav !== "string")
-        return []
-      return [{
-        sing: item.sing,
-        comment: typeof item.comment === "string" ? item.comment : "",
-        error: typeof item.error === "string" ? item.error : null,
-        recorded: item.recorded === true,
-        wav: item.wav,
-      }]
+      if (!isRecord(item) || typeof item.sing !== "string" || typeof item.wav !== "string") return []
+      return [
+        {
+          sing: item.sing,
+          comment: typeof item.comment === "string" ? item.comment : "",
+          error: typeof item.error === "string" ? item.error : null,
+          recorded: item.recorded === true,
+          wav: item.wav,
+        },
+      ]
     }),
     outside: value.outside.filter((item): item is string => typeof item === "string"),
   }
 }
 
 function parseSpans(value: unknown): PhoneSpan[] {
-  if (!Array.isArray(value))
-    return []
+  if (!Array.isArray(value)) return []
   return value.flatMap((item) => {
-    if (!isRecord(item) || typeof item.label !== "string")
-      return []
-    return [{
-      start: numberOr(item.start, 0),
-      end: numberOr(item.end, 0),
-      label: item.label,
-      token: typeof item.token === "string" ? item.token : "",
-    }]
+    if (!isRecord(item) || typeof item.label !== "string") return []
+    return [
+      {
+        start: numberOr(item.start, 0),
+        end: numberOr(item.end, 0),
+        label: item.label,
+        token: typeof item.token === "string" ? item.token : "",
+      },
+    ]
   })
 }
 
@@ -992,38 +963,31 @@ function strings(value: unknown): string[] {
 }
 
 function numberMap(value: unknown): Record<string, number> {
-  if (!isRecord(value))
-    return {}
+  if (!isRecord(value)) return {}
   const result: Record<string, number> = {}
   for (const [key, item] of Object.entries(value)) {
-    if (typeof item === "number" && Number.isFinite(item))
-      result[key] = item
+    if (typeof item === "number" && Number.isFinite(item)) result[key] = item
   }
   return result
 }
 
 function parsePluginItem(value: unknown): PluginItem[] {
-  if (!isRecord(value) || typeof value.id !== "string" || typeof value.title !== "string" || typeof value.origin !== "string" || typeof value.entry !== "string")
-    return []
+  if (!isRecord(value) || typeof value.id !== "string" || typeof value.title !== "string" || typeof value.origin !== "string" || typeof value.entry !== "string") return []
   const title = value.title.trim()
-  if (!isPluginFolderId(value.id) || title.length === 0 || value.origin !== pluginOrigin(value.id) || !isPluginEntry(value.entry))
-    return []
+  if (!isPluginFolderId(value.id) || title.length === 0 || value.origin !== pluginOrigin(value.id) || !isPluginEntry(value.entry)) return []
   return [{ id: value.id, title, origin: value.origin, entry: value.entry }]
 }
 
 function isPluginEntry(entry: string): boolean {
-  if (entry.length === 0 || entry.length > 120 || entry.startsWith("/") || entry.includes("\\") || entry.includes(":") || entry.includes(".."))
-    return false
+  if (entry.length === 0 || entry.length > 120 || entry.startsWith("/") || entry.includes("\\") || entry.includes(":") || entry.includes("..")) return false
   return entry.split("/").every((part) => part.length > 0 && part !== "." && part !== "..")
 }
 
 function voiceTree(value: unknown): { name: string; files: string[] }[] {
-  if (!Array.isArray(value))
-    return []
+  if (!Array.isArray(value)) return []
   const rows: { name: string; files: string[] }[] = []
   for (const item of value) {
-    if (!isRecord(item) || typeof item.name !== "string" || !Array.isArray(item.files))
-      continue
+    if (!isRecord(item) || typeof item.name !== "string" || !Array.isArray(item.files)) continue
     rows.push({
       name: item.name,
       files: item.files.filter((file): file is string => typeof file === "string"),

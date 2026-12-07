@@ -13,10 +13,8 @@ const stops: ReadonlyArray<readonly [number, number, number]> = [
 function rint(value: number) {
   const floor = Math.floor(value)
   const frac = value - floor
-  if (frac > 0.5)
-    return floor + 1
-  if (frac < 0.5)
-    return floor
+  if (frac > 0.5) return floor + 1
+  if (frac < 0.5) return floor
   return floor % 2 === 0 ? floor : floor + 1
 }
 
@@ -43,8 +41,7 @@ const frames = new WeakMap<Uint8Array, ImageData>()
 export function decodeBase64(value: string): Uint8Array {
   const binary = atob(value)
   const bytes = new Uint8Array(binary.length)
-  for (let index = 0; index < binary.length; index++)
-    bytes[index] = binary.charCodeAt(index)
+  for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index)
   return bytes
 }
 
@@ -55,8 +52,7 @@ export function specSensitivity(position: number): number {
 }
 
 export function shapeTone(index: number, sensitivity: number): number {
-  if (sensitivity === 1)
-    return Math.min(255, Math.max(0, index))
+  if (sensitivity === 1) return Math.min(255, Math.max(0, index))
   const unit = Math.min(1, Math.max(0, index / 255))
   const shaped = unit ** (1 / sensitivity) * 255
   return Math.min(255, Math.max(0, rint(shaped)))
@@ -65,10 +61,8 @@ export function shapeTone(index: number, sensitivity: number): number {
 export function specImage(indices: Uint8Array, columns: number, rows: number, sensitivity = 1): ImageData | null {
   const neutral = sensitivity === 1
   const cached = neutral ? frames.get(indices) : undefined
-  if (cached && cached.width === columns && cached.height === rows)
-    return cached
-  if (columns < 1 || rows < 1 || indices.length < columns * rows)
-    return null
+  if (cached && cached.width === columns && cached.height === rows) return cached
+  if (columns < 1 || rows < 1 || indices.length < columns * rows) return null
   const image = new ImageData(columns, rows)
   const data = image.data
   const count = columns * rows
@@ -80,20 +74,13 @@ export function specImage(indices: Uint8Array, columns: number, rows: number, se
     data[offset + 2] = lut[tone + 2] ?? 0
     data[offset + 3] = 255
   }
-  if (neutral)
-    frames.set(indices, image)
+  if (neutral) frames.set(indices, image)
   return image
 }
 
-export function paintIndices(
-  ctx: CanvasRenderingContext2D,
-  indices: Uint8Array,
-  columns: number,
-  rows: number,
-) {
+export function paintIndices(ctx: CanvasRenderingContext2D, indices: Uint8Array, columns: number, rows: number) {
   const image = specImage(indices, columns, rows)
-  if (!image)
-    return false
+  if (!image) return false
   ctx.putImageData(image, 0, 0)
   return true
 }

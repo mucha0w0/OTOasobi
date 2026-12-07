@@ -197,7 +197,7 @@ def spectrogram_tone(db: np.ndarray) -> np.ndarray:
     if peak - float(np.min(db)) < 1.0:
         return np.zeros(db.shape, dtype=np.float64)
     norm = np.clip((db - (peak - SPECTROGRAM_RANGE_DB)) / SPECTROGRAM_RANGE_DB, 0.0, 1.0)
-    return norm ** SPECTROGRAM_GAMMA
+    return norm**SPECTROGRAM_GAMMA
 
 
 def mel_spectrogram(y: np.ndarray, sr: int, n_mels: int = 96) -> MelSpectrogram:

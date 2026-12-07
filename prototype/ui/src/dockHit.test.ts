@@ -57,8 +57,7 @@ describe("ドロップ先", () => {
     const edges = ["left", "right", "top", "bottom"] as const
     const boxes = edges.map((edge) => armBox(leaf.rect, edge))
     for (let i = 0; i < boxes.length; i++) {
-      for (let j = i + 1; j < boxes.length; j++)
-        expect(areaOverlap(boxes[i]!, boxes[j]!)).toBe(false)
+      for (let j = i + 1; j < boxes.length; j++) expect(areaOverlap(boxes[i]!, boxes[j]!)).toBe(false)
     }
   })
 

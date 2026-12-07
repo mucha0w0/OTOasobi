@@ -521,7 +521,11 @@ def _read_subbank_field(entry: _Subbank, body: str, in_ranges: bool) -> bool:
 
 
 def _expand_range(text: str) -> list[str]:
-    notes = [f"{step}{octave}" for octave in range(1, 8) for step in ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")]
+    notes = [
+        f"{step}{octave}"
+        for octave in range(1, 8)
+        for step in ("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+    ]
     index = {note: at for at, note in enumerate(notes)}
     parts = [part.strip() for part in text.split("-")]
     if len(parts) == 1:
@@ -598,12 +602,7 @@ def _group_lines(lines: list[str]) -> dict[str, list[str]]:
 def _append(spans: list[Span], start: float, end: float, label: str, token: str) -> None:
     if end - start < _MIN_SPAN:
         return
-    if (
-        spans
-        and label == SILENCE_LABEL
-        and spans[-1].label == SILENCE_LABEL
-        and abs(spans[-1].end - start) < _MIN_SPAN
-    ):
+    if spans and label == SILENCE_LABEL and spans[-1].label == SILENCE_LABEL and abs(spans[-1].end - start) < _MIN_SPAN:
         previous = spans[-1]
         spans[-1] = Span(previous.start, end, SILENCE_LABEL, previous.token)
         return

@@ -74,13 +74,13 @@ from otoasobi.analyze import (
     export_folder,
     skipped_notice,
 )
-from otoasobi.wavs import AnalyzedFile
-from otoasobi.cache import file_from_mapping, file_to_mapping, merge_cache, read_cache, save_cache
+from otoasobi.cache import file_from_mapping, file_to_mapping, merge_cache, read_cache
 from otoasobi.frq import write_folder_frq
 from otoasobi.oto import adjustments_from, oto_settings_from
 from otoasobi.oto_spans import oto_span_files
 from otoasobi.parser import FilenameError
 from otoasobi.preview_worker import preview_payload
+from otoasobi.wavs import AnalyzedFile
 
 
 def _respond(payload: dict) -> None:
@@ -107,12 +107,7 @@ def _wav_in_folder(folder: str, name: object) -> Path:
 def _note_file(request_id: object, shown: dict, name: str, fraction: float, label: str) -> None:
     """同じファイルと同じ段階で、進み 0.02 未満なら進捗を出さない。"""
     done = round(max(0.0, min(1.0, float(fraction))), 3)
-    if (
-        shown.get("name", "") == name
-        and shown["label"] == label
-        and done < 1.0
-        and done - float(shown["done"]) < 0.02
-    ):
+    if shown.get("name", "") == name and shown["label"] == label and done < 1.0 and done - float(shown["done"]) < 0.02:
         return
     shown["name"] = name
     shown["done"] = done

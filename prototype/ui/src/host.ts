@@ -22,13 +22,11 @@ export function connectHost(onEvent: (event: HostEvent) => void): {
   close: () => void
 } {
   const webview = window.chrome?.webview
-  if (!webview)
-    return { send: () => undefined, close: () => undefined }
+  if (!webview) return { send: () => undefined, close: () => undefined }
 
   const listener = (event: { data: unknown }) => {
     const parsed = parseHostEvent(event.data)
-    if (parsed)
-      onEvent(parsed)
+    if (parsed) onEvent(parsed)
   }
   webview.addEventListener("message", listener)
   return {

@@ -67,15 +67,9 @@ export function SettingsDialog({ tabs, onClose }: { tabs: SettingsTab[]; onClose
 
   function move(event: KeyboardEvent<HTMLDivElement>) {
     const index = tabs.findIndex((tab) => tab.id === current?.id)
-    if (index < 0)
-      return
-    const step = event.key === "ArrowDown" || event.key === "ArrowRight"
-      ? 1
-      : event.key === "ArrowUp" || event.key === "ArrowLeft"
-        ? -1
-        : 0
-    if (step === 0)
-      return
+    if (index < 0) return
+    const step = event.key === "ArrowDown" || event.key === "ArrowRight" ? 1 : event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 0
+    if (step === 0) return
     event.preventDefault()
     const next = tabs[(index + step + tabs.length) % tabs.length]
     setPicked(next.id)
@@ -111,8 +105,12 @@ export function SettingsDialog({ tabs, onClose }: { tabs: SettingsTab[]; onClose
           </div>
         </div>
         <div className="flex justify-end gap-2 border-t border-[var(--line)] px-3 pt-2.5 pb-3">
-          <button type="button" className="ghost-button" onClick={onClose}>キャンセル</button>
-          <button type="button" className="accent-button" onClick={onClose}>適用して閉じる</button>
+          <button type="button" className="ghost-button" onClick={onClose}>
+            キャンセル
+          </button>
+          <button type="button" className="accent-button" onClick={onClose}>
+            適用して閉じる
+          </button>
         </div>
       </div>
     </div>
@@ -144,21 +142,15 @@ function LookSettings({ theme, accent, scale, lockPanels, onTheme, onAccent, onS
       <Setting label="アクセント">
         <div className="flex flex-wrap items-center gap-2">
           <input type="color" value={accent} aria-label="アクセント" onChange={(event) => onAccent(event.target.value)} />
-          <button type="button" className="ghost-button" onClick={onSystemAccent}>端末に合わせる</button>
+          <button type="button" className="ghost-button" onClick={onSystemAccent}>
+            端末に合わせる
+          </button>
         </div>
       </Setting>
       <Setting label="倍率">
         <label className="grid gap-1">
           <span className="num text-right text-[var(--muted)]">{Math.round(scale * 100)}%</span>
-          <input
-            type="range"
-            min={50}
-            max={200}
-            step={10}
-            aria-label="倍率"
-            value={Math.round(scale * 100)}
-            onChange={(event) => onScale(Number(event.target.value) / 100)}
-          />
+          <input type="range" min={50} max={200} step={10} aria-label="倍率" value={Math.round(scale * 100)} onChange={(event) => onScale(Number(event.target.value) / 100)} />
         </label>
       </Setting>
       <section className="grid gap-2">
@@ -192,12 +184,10 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
   const closed = useRef(false)
 
   useEffect(() => {
-    if (!editing)
-      return
+    if (!editing) return
     const group = groups.find((item) => item.id === editing.group)
     const editable = group?.items.some((item) => item.name === editing.name)
-    if (!editable)
-      setEditing(null)
+    if (!editable) setEditing(null)
   }, [groups, editing])
 
   useEffect(() => {
@@ -207,13 +197,11 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
   }, [editing])
 
   function finish(group: string, name: string, value: string, cancel: boolean) {
-    if (closed.current)
-      return
+    if (closed.current) return
     closed.current = true
     setEditing(null)
     const next = value.trim()
-    if (!cancel && next.length > 0 && next !== name)
-      onRename(group, name, next)
+    if (!cancel && next.length > 0 && next !== name) onRename(group, name, next)
   }
 
   return (
@@ -221,47 +209,55 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
       {groups.map((group) => (
         <Setting key={group.id} label={group.title}>
           <ul className="grid gap-1">
-            {group.items.map((item, index) => editing?.group === group.id && editing.name === item.name ? (
-              <li key={item.name}>
-                <input
-                  ref={inputRef}
-                  className="field w-full"
-                  aria-label={`${group.title}の名前`}
-                  value={draft}
-                  onChange={(event) => setDraft(event.target.value)}
-                  onBlur={() => finish(group.id, item.name, draft, false)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter") {
-                      event.preventDefault()
-                      finish(group.id, item.name, draft, false)
-                    } else if (event.key === "Escape") {
-                      event.preventDefault()
-                      finish(group.id, item.name, draft, true)
-                    }
-                  }}
-                />
-              </li>
-            ) : (
-              <li key={item.name} className={`grid items-center gap-1 ${group.rename === false ? "grid-cols-[minmax(0,1fr)_auto_auto_auto]" : "grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]"}`}>
-                <span className="min-w-0 truncate" title={item.hint ?? item.label ?? item.name}>{item.label ?? item.name}</span>
-                <IconButton label="上へ" disabled={index === 0} onClick={() => onMove(group.id, item.name, "up")}><IconUp /></IconButton>
-                <IconButton label="下へ" disabled={index === group.items.length - 1} onClick={() => onMove(group.id, item.name, "down")}><IconDown /></IconButton>
-                {group.rename !== false && (
-                  <IconButton
-                    label="名前を変える"
-                    onClick={() => {
-                      setDraft(item.name)
-                      setEditing({ group: group.id, name: item.name })
+            {group.items.map((item, index) =>
+              editing?.group === group.id && editing.name === item.name ? (
+                <li key={item.name}>
+                  <input
+                    ref={inputRef}
+                    className="field w-full"
+                    aria-label={`${group.title}の名前`}
+                    value={draft}
+                    onChange={(event) => setDraft(event.target.value)}
+                    onBlur={() => finish(group.id, item.name, draft, false)}
+                    onKeyDown={(event) => {
+                      if (event.key === "Enter") {
+                        event.preventDefault()
+                        finish(group.id, item.name, draft, false)
+                      } else if (event.key === "Escape") {
+                        event.preventDefault()
+                        finish(group.id, item.name, draft, true)
+                      }
                     }}
-                  >
-                    <IconPen />
+                  />
+                </li>
+              ) : (
+                <li key={item.name} className={`grid items-center gap-1 ${group.rename === false ? "grid-cols-[minmax(0,1fr)_auto_auto_auto]" : "grid-cols-[minmax(0,1fr)_auto_auto_auto_auto]"}`}>
+                  <span className="min-w-0 truncate" title={item.hint ?? item.label ?? item.name}>
+                    {item.label ?? item.name}
+                  </span>
+                  <IconButton label="上へ" disabled={index === 0} onClick={() => onMove(group.id, item.name, "up")}>
+                    <IconUp />
                   </IconButton>
-                )}
-                <IconButton label="削除" onClick={() => setPendingDelete({ group: group.id, title: group.title, name: item.name, label: item.label ?? item.name })}>
-                  <IconTrash />
-                </IconButton>
-              </li>
-            ))}
+                  <IconButton label="下へ" disabled={index === group.items.length - 1} onClick={() => onMove(group.id, item.name, "down")}>
+                    <IconDown />
+                  </IconButton>
+                  {group.rename !== false && (
+                    <IconButton
+                      label="名前を変える"
+                      onClick={() => {
+                        setDraft(item.name)
+                        setEditing({ group: group.id, name: item.name })
+                      }}
+                    >
+                      <IconPen />
+                    </IconButton>
+                  )}
+                  <IconButton label="削除" onClick={() => setPendingDelete({ group: group.id, title: group.title, name: item.name, label: item.label ?? item.name })}>
+                    <IconTrash />
+                  </IconButton>
+                </li>
+              ),
+            )}
           </ul>
         </Setting>
       ))}
@@ -269,9 +265,13 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
           <div role="dialog" aria-modal="true" aria-label={deleteHeading(pendingDelete)} className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
             <h2 className="text-base font-semibold">{deleteHeading(pendingDelete)}</h2>
-            <p className="mt-2 text-sm">{pendingDelete.label}を{pendingDelete.group === "recLists" || pendingDelete.group === "guides" ? "一覧から" : ""}削除しますか？</p>
+            <p className="mt-2 text-sm">
+              {pendingDelete.label}を{pendingDelete.group === "recLists" || pendingDelete.group === "guides" ? "一覧から" : ""}削除しますか？
+            </p>
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setPendingDelete(null)}>キャンセル</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setPendingDelete(null)}>
+                キャンセル
+              </button>
               <button
                 type="button"
                 className="accent-button flex-1"
@@ -291,10 +291,8 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
 }
 
 function deleteHeading(pending: { group: string; title: string }) {
-  if (pending.group === "layout")
-    return "配置テンプレートを削除"
-  if (pending.group === "recLists" || pending.group === "guides")
-    return `${pending.title}を削除`
+  if (pending.group === "layout") return "配置テンプレートを削除"
+  if (pending.group === "recLists" || pending.group === "guides") return `${pending.title}を削除`
   return `${pending.title}のプリセットを削除`
 }
 
@@ -302,7 +300,9 @@ function PaneSettings() {
   return (
     <div className="flex flex-col gap-4 text-sm">
       {Object.values(paneTitles).map((title) => (
-        <Setting key={title} label={title}>{null}</Setting>
+        <Setting key={title} label={title}>
+          {null}
+        </Setting>
       ))}
     </div>
   )
@@ -312,7 +312,11 @@ function DeviceSelect({ label, devices, value, onChange }: { label: string; devi
   return (
     <select className="field w-full" aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
       <option value="">既定</option>
-      {devices.map((device) => <option key={device.id} value={device.id}>{device.label}</option>)}
+      {devices.map((device) => (
+        <option key={device.id} value={device.id}>
+          {device.label}
+        </option>
+      ))}
     </select>
   )
 }

@@ -4,7 +4,9 @@ import multiprocessing
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QPoint, QThread, QTimer, Qt, Signal
+import numpy as np
+import pyqtgraph as pg
+from PySide6.QtCore import QEvent, QPoint, Qt, QThread, QTimer, Signal
 from PySide6.QtGui import QAction, QColor, QDragEnterEvent, QDropEvent, QIcon, QKeySequence, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -24,9 +26,6 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
-
-import numpy as np
-import pyqtgraph as pg
 
 from otoasobi.analyze import (
     Analysis,
@@ -558,10 +557,11 @@ class MainWindow(QMainWindow):
         file_layout.addWidget(self.file_label, 1)
         toolbar.addWidget(file_host)
 
-        legend = QLabel("　".join(
-            f"<span style='color: rgb{LABEL_COLORS[name]}'>■</span> {name}"
-            for name in ("息", "子音", "母音")
-        ))
+        legend = QLabel(
+            "　".join(
+                f"<span style='color: rgb{LABEL_COLORS[name]}'>■</span> {name}" for name in ("息", "子音", "母音")
+            )
+        )
         legend.setTextFormat(Qt.TextFormat.RichText)
         toolbar.addWidget(legend)
 
@@ -651,7 +651,9 @@ class MainWindow(QMainWindow):
         if ok:
             self.statusBar().showMessage("高精度エンジンの準備ができました。WAVを開くか、ドロップしてください。")
         else:
-            self.statusBar().showMessage("音響エンジンで解析します。ファイル名はひらがな・ヴなどのカタカナ・休符 _ のみです。")
+            self.statusBar().showMessage(
+                "音響エンジンで解析します。ファイル名はひらがな・ヴなどのカタカナ・休符 _ のみです。"
+            )
 
     def _set_busy(self, busy: bool) -> None:
         for action in (self.act_open, self.act_save, self.act_reanalyze):

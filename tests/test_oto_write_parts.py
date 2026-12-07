@@ -13,7 +13,6 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from otoasobi.analyze import export_folder
-from otoasobi.wavs import AnalyzedFile
 from otoasobi.oto import (
     OtoSettings,
     leading_hyphen_alias,
@@ -22,6 +21,7 @@ from otoasobi.oto import (
     renzoku_oto_lines,
 )
 from otoasobi.segment import Span
+from otoasobi.wavs import AnalyzedFile
 
 
 def _aliases(text: str) -> list[str]:
@@ -34,9 +34,7 @@ class WritePartsTests(unittest.TestCase):
         item = AnalyzedFile("a.wav", 0.8, spans)
         mono = OtoSettings(mode="mono")
         renzoku = OtoSettings(mode="renzoku")
-        expected = mono_oto_lines("a.wav", spans, 0.8, mono) + renzoku_oto_lines(
-            "a.wav", spans, 0.8, renzoku
-        )
+        expected = mono_oto_lines("a.wav", spans, 0.8, mono) + renzoku_oto_lines("a.wav", spans, 0.8, renzoku)
         with tempfile.TemporaryDirectory() as tmp:
             path = export_folder(tmp, [item], parts=[(mono, []), (renzoku, [])])
             text = path.read_text(encoding=locale.getpreferredencoding(False))
@@ -139,16 +137,16 @@ class WritePartsTests(unittest.TestCase):
         files = [AnalyzedFile("a.wav", 0.8, spans), AnalyzedFile("b.wav", 0.8, spans)]
         yaml = (
             "subbanks:\n"
-            "- color: \"#\"\n"
-            "  prefix: \"\"\n"
-            "  suffix: \"#\"\n"
+            '- color: "#"\n'
+            '  prefix: ""\n'
+            '  suffix: "#"\n'
             "  tone_ranges:\n"
-            "  - \"C1-B7\"\n"
-            "- color: \"強\"\n"
-            "  prefix: \"\"\n"
-            "  suffix: \"_C4強\"\n"
+            '  - "C1-B7"\n'
+            '- color: "強"\n'
+            '  prefix: ""\n'
+            '  suffix: "_C4強"\n'
             "  tone_ranges:\n"
-            "  - \"C4\"\n"
+            '  - "C4"\n'
         )
         with tempfile.TemporaryDirectory() as tmp:
             bank = Path(tmp)

@@ -16,8 +16,7 @@ export const mapColumns: MapColumn[] = [
 
 export function mapCellText(row: PrefixRow, col: number): string {
   const column = mapColumns[col]
-  if (!column)
-    return ""
+  if (!column) return ""
   return row[column.id]
 }
 
@@ -25,11 +24,9 @@ export function mapCopyText(rows: PrefixRow[], rect: CellRect): string {
   const lines: string[] = []
   for (let row = rect.r0; row <= rect.r1; row++) {
     const item = rows[row]
-    if (!item)
-      break
+    if (!item) break
     const cells: string[] = []
-    for (let col = rect.c0; col <= rect.c1; col++)
-      cells.push(mapCellText(item, col))
+    for (let col = rect.c0; col <= rect.c1; col++) cells.push(mapCellText(item, col))
     lines.push(cells.join("\t"))
   }
   return lines.join("\n")
@@ -43,24 +40,20 @@ export function mapPasteCommands(rows: PrefixRow[], active: CellPos, selection: 
   if (one && wide) {
     const value = grid[0]?.[0] ?? ""
     for (let row = selection.r0; row <= selection.r1; row++) {
-      for (let col = selection.c0; col <= selection.c1; col++)
-        writeCell(drafts, rows, row, col, value)
+      for (let col = selection.c0; col <= selection.c1; col++) writeCell(drafts, rows, row, col, value)
     }
   } else {
     for (let i = 0; i < grid.length; i++) {
       const line = grid[i] ?? []
       const row = active.row + i
-      if (row < 0 || row >= rows.length)
-        break
-      for (let j = 0; j < line.length; j++)
-        writeCell(drafts, rows, row, active.col + j, line[j] ?? "")
+      if (row < 0 || row >= rows.length) break
+      for (let j = 0; j < line.length; j++) writeCell(drafts, rows, row, active.col + j, line[j] ?? "")
     }
   }
   const commands: PageCommand[] = []
   for (const [row, draft] of drafts) {
     const source = rows[row]
-    if (!source || (draft.prefix === source.prefix && draft.suffix === source.suffix))
-      continue
+    if (!source || (draft.prefix === source.prefix && draft.suffix === source.suffix)) continue
     commands.push({ type: "prefix", color, note: source.note, prefix: draft.prefix, suffix: draft.suffix })
   }
   return commands
@@ -73,13 +66,10 @@ export function mapCommitCommands(rows: PrefixRow[], pos: CellPos, text: string,
 function writeCell(drafts: Map<number, { prefix: string; suffix: string }>, rows: PrefixRow[], row: number, col: number, text: string): void {
   const column = mapColumns[col]
   const source = rows[row]
-  if (!column?.editable || !source)
-    return
+  if (!column?.editable || !source) return
   const draft = drafts.get(row) ?? { prefix: source.prefix, suffix: source.suffix }
   const cleaned = text.replace(/[\t\r\n]/g, "")
-  if (column.id === "prefix")
-    draft.prefix = cleaned
-  else
-    draft.suffix = cleaned
+  if (column.id === "prefix") draft.prefix = cleaned
+  else draft.suffix = cleaned
   drafts.set(row, draft)
 }

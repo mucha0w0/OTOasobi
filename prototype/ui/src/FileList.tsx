@@ -42,47 +42,45 @@ const PickList = forwardRef<FileListHandle, PickProps>(function PickList({ count
   const metrics = useRef({ count, rowHeight, padding, viewHeight })
   indexOfRef.current = indexOf
   metrics.current = { count, rowHeight, padding, viewHeight }
-  if (!hold.current)
-    shownRef.current = current
+  if (!hold.current) shownRef.current = current
   const shown = shownRef.current
   const keys = useMemo(() => selectedKeys(selected), [selected])
   const range = listWindow(scrollTop, viewHeight, rowHeight, count, padding)
-  useImperativeHandle(ref, () => ({
-    highlight(id: string) {
-      hold.current = true
-      if (shownRef.current === id)
-        return
-      const previous = nodes.current.get(shownRef.current)
-      if (previous)
-        previous.className = previous.dataset.idle ?? idleClass
-      shownRef.current = id
-      const next = nodes.current.get(id)
-      if (next) {
-        next.className = currentClass
-        revealRow(next)
-        return
-      }
-      const list = listRef.current
-      const index = indexOfRef.current(id)
-      if (!list || index < 0)
-        return
-      const { rowHeight: height, padding: pad } = metrics.current
-      const top = listScrollTop(list.scrollTop, list.clientHeight, height, index, pad)
-      if (top !== list.scrollTop)
-        list.scrollTop = top
-    },
-    release() {
-      hold.current = false
-      shownRef.current = current
-    },
-  }), [current])
+  useImperativeHandle(
+    ref,
+    () => ({
+      highlight(id: string) {
+        hold.current = true
+        if (shownRef.current === id) return
+        const previous = nodes.current.get(shownRef.current)
+        if (previous) previous.className = previous.dataset.idle ?? idleClass
+        shownRef.current = id
+        const next = nodes.current.get(id)
+        if (next) {
+          next.className = currentClass
+          revealRow(next)
+          return
+        }
+        const list = listRef.current
+        const index = indexOfRef.current(id)
+        if (!list || index < 0) return
+        const { rowHeight: height, padding: pad } = metrics.current
+        const top = listScrollTop(list.scrollTop, list.clientHeight, height, index, pad)
+        if (top !== list.scrollTop) list.scrollTop = top
+      },
+      release() {
+        hold.current = false
+        shownRef.current = current
+      },
+    }),
+    [current],
+  )
   useLayoutEffect(() => {
     measureList(listRef.current, setViewHeight, setRowHeight, setPadding)
   }, [count])
   useEffect(() => {
     const list = listRef.current
-    if (!list)
-      return
+    if (!list) return
     const measure = () => measureList(list, setViewHeight, setRowHeight, setPadding)
     const observer = new ResizeObserver(measure)
     observer.observe(list)
@@ -90,21 +88,16 @@ const PickList = forwardRef<FileListHandle, PickProps>(function PickList({ count
     return () => observer.disconnect()
   }, [count])
   useEffect(() => {
-    if (hold.current)
-      return
+    if (hold.current) return
     const list = listRef.current
-    if (!list)
-      return
+    if (!list) return
     const index = indexOfRef.current(shown)
-    if (index < 0)
-      return
+    if (index < 0) return
     const pad = Number.parseFloat(getComputedStyle(list).paddingTop) || 0
     const height = list.querySelector("button")?.offsetHeight || metrics.current.rowHeight
     const top = listScrollTop(list.scrollTop, list.clientHeight, height, index, pad)
-    if (top !== list.scrollTop)
-      list.scrollTop = top
-    else
-      revealCurrent(list)
+    if (top !== list.scrollTop) list.scrollTop = top
+    else revealCurrent(list)
   }, [shown, count])
   return (
     <ul
@@ -112,13 +105,11 @@ const PickList = forwardRef<FileListHandle, PickProps>(function PickList({ count
       className="h-full select-none overflow-auto py-1"
       onScroll={() => {
         const list = listRef.current
-        if (!list)
-          return
+        if (!list) return
         const next = list.scrollTop
         const live = metrics.current
         setScrollTop((prev) => {
-          if (prev === next)
-            return prev
+          if (prev === next) return prev
           const before = listWindow(prev, live.viewHeight, live.rowHeight, live.count, live.padding)
           const after = listWindow(next, live.viewHeight, live.rowHeight, live.count, live.padding)
           return before.start === after.start && before.end === after.end ? prev : next
@@ -131,9 +122,7 @@ const PickList = forwardRef<FileListHandle, PickProps>(function PickList({ count
         }
       }}
     >
-      {count === 0 && empty && (
-        <li className="px-3 py-2 text-sm text-[var(--muted)]">{empty}</li>
-      )}
+      {count === 0 && empty && <li className="px-3 py-2 text-sm text-[var(--muted)]">{empty}</li>}
       {range.start > 0 && <li aria-hidden="true" style={{ height: range.start * rowHeight }} />}
       {Array.from({ length: range.end - range.start }, (_, offset) => {
         const index = range.start + offset
@@ -145,10 +134,8 @@ const PickList = forwardRef<FileListHandle, PickProps>(function PickList({ count
           <li key={item.id}>
             <button
               ref={(node) => {
-                if (node)
-                  nodes.current.set(item.id, node)
-                else
-                  nodes.current.delete(item.id)
+                if (node) nodes.current.set(item.id, node)
+                else nodes.current.delete(item.id)
               }}
               type="button"
               data-idle={idle}
@@ -168,39 +155,28 @@ const PickList = forwardRef<FileListHandle, PickProps>(function PickList({ count
   )
 })
 
-function measureList(
-  list: HTMLUListElement | null,
-  setViewHeight: Dispatch<SetStateAction<number>>,
-  setRowHeight: Dispatch<SetStateAction<number>>,
-  setPadding: Dispatch<SetStateAction<number>>,
-) {
-  if (!list)
-    return
+function measureList(list: HTMLUListElement | null, setViewHeight: Dispatch<SetStateAction<number>>, setRowHeight: Dispatch<SetStateAction<number>>, setPadding: Dispatch<SetStateAction<number>>) {
+  if (!list) return
   const height = list.clientHeight
   const pad = Number.parseFloat(getComputedStyle(list).paddingTop) || 0
   const row = list.querySelector("button")?.offsetHeight ?? 0
   setViewHeight((prev) => (prev === height ? prev : height))
   setPadding((prev) => (prev === pad ? prev : pad))
-  if (row > 0)
-    setRowHeight((prev) => (prev === row ? prev : row))
+  if (row > 0) setRowHeight((prev) => (prev === row ? prev : row))
 }
 
 function revealCurrent(list: HTMLElement) {
   const row = list.querySelector<HTMLButtonElement>(".file-current")
-  if (row)
-    revealRow(row)
+  if (row) revealRow(row)
 }
 
 function revealRow(row: HTMLElement) {
   const list = row.closest("ul")
-  if (!list)
-    return
+  if (!list) return
   const listBox = list.getBoundingClientRect()
   const rowBox = row.getBoundingClientRect()
-  if (rowBox.top < listBox.top)
-    list.scrollTop -= listBox.top - rowBox.top
-  else if (rowBox.bottom > listBox.bottom)
-    list.scrollTop += rowBox.bottom - listBox.bottom
+  if (rowBox.top < listBox.top) list.scrollTop -= listBox.top - rowBox.top
+  else if (rowBox.bottom > listBox.bottom) list.scrollTop += rowBox.bottom - listBox.bottom
 }
 
 type FileProps = {
@@ -247,8 +223,7 @@ export const AliasList = forwardRef<FileListHandle, AliasProps>(function AliasLi
       count={rows.length}
       at={(index) => {
         const row = rows[index]
-        if (!row)
-          return { id: "", label: "", selectKey: "" }
+        if (!row) return { id: "", label: "", selectKey: "" }
         return { id: aliasId(row), label: aliasText(row), selectKey: row.file }
       }}
       indexOf={(id) => rows.findIndex((row) => aliasId(row) === id)}

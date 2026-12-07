@@ -1,10 +1,8 @@
 export type NoticeTone = "info" | "success" | "error"
 
 export function noticeTone(message: string): NoticeTone {
-  if (message.includes("ありません") || message.includes("失敗") || message.includes("できません"))
-    return "error"
-  if (message.includes("ました"))
-    return "success"
+  if (message.includes("ありません") || message.includes("失敗") || message.includes("できません")) return "error"
+  if (message.includes("ました")) return "success"
   return "info"
 }
 
@@ -36,10 +34,7 @@ export function ToneRow({ tone, children, className = "mt-2" }: { tone: NoticeTo
 export function LogBar({ message, tone }: { message: string; tone: NoticeTone }) {
   const empty = message.length === 0
   return (
-    <div
-      role={empty ? undefined : tone === "error" ? "alert" : "status"}
-      className="flex h-6 shrink-0 items-center gap-1.5 border-t border-[var(--line)] bg-[var(--panel)] px-3 text-xs text-[var(--text)]"
-    >
+    <div role={empty ? undefined : tone === "error" ? "alert" : "status"} className="flex h-6 shrink-0 items-center gap-1.5 border-t border-[var(--line)] bg-[var(--panel)] px-3 text-xs text-[var(--text)]">
       {!empty && <ToneIcon tone={tone} />}
       <span className="min-w-0 flex-1 truncate">{message}</span>
     </div>

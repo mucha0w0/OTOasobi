@@ -7,9 +7,11 @@ import numpy as np
 from otoasobi.align_mms import (
     AlignedChar,
     align_chars,
-    available as mms_available,
     load_model,
     model_is_loaded,
+)
+from otoasobi.align_mms import (
+    available as mms_available,
 )
 from otoasobi.cv_edge import refine_cv_boundary
 from otoasobi.features import FrameTrack
@@ -176,9 +178,7 @@ def _coarse_cv(
             # before the release, and let a voiced vowel pull a late cut.
             cut = max(cut, release + 0.012)
             if harm is not None:
-                voiced = voicing_onset(
-                    harm[0], harm[1], release, min(end, vowel_peak or end), cut
-                )
+                voiced = voicing_onset(harm[0], harm[1], release, min(end, vowel_peak or end), cut)
                 if cut < voiced <= min(end - 0.02, cut + 0.04):
                     cut = 0.4 * cut + 0.6 * voiced
             if vowel_peak is not None and cut < vowel_peak <= min(end - 0.02, cut + 0.03):
@@ -573,12 +573,8 @@ def segment_precision(
 
     speech_start = mora_bounds[speech_indices[0]][0] if speech_indices else 0.0
     speech_end = mora_bounds[speech_indices[-1]][1] if speech_indices else duration
-    vowel_peaks = {
-        i: next((c.time for c in grouped[i] if c.role == "V"), None) for i in speech_indices
-    }
-    c_peaks = {
-        i: next((c.time for c in grouped[i] if c.role == "C"), None) for i in speech_indices
-    }
+    vowel_peaks = {i: next((c.time for c in grouped[i] if c.role == "V"), None) for i in speech_indices}
+    c_peaks = {i: next((c.time for c in grouped[i] if c.role == "C"), None) for i in speech_indices}
 
     spans: list[Span] = []
     if leading_rest:

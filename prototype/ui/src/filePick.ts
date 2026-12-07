@@ -22,8 +22,7 @@ function nearest(names: string[], selected: string[], from: number) {
   let best = selected[0] ?? ""
   let distance = Number.POSITIVE_INFINITY
   names.forEach((name, index) => {
-    if (!selected.some((item) => sameName(item, name)))
-      return
+    if (!selected.some((item) => sameName(item, name))) return
     const gap = Math.abs(index - from)
     if (gap < distance) {
       distance = gap
@@ -35,8 +34,7 @@ function nearest(names: string[], selected: string[], from: number) {
 
 export function applyFileClick(names: string[], pick: FilePick, name: string, shift: boolean, ctrl: boolean): FilePick {
   const index = findIndex(names, name)
-  if (index < 0)
-    return pick
+  if (index < 0) return pick
   const clicked = names[index] ?? name
   const anchorIndex = findIndex(names, pick.anchor)
   if (shift && anchorIndex >= 0) {
@@ -49,13 +47,10 @@ export function applyFileClick(names: string[], pick: FilePick, name: string, sh
   if (ctrl) {
     const has = pick.selected.some((item) => sameName(item, clicked))
     const selected = inOrder(names, has ? pick.selected.filter((item) => !sameName(item, clicked)) : [...pick.selected, clicked])
-    if (selected.length === 0)
-      return { selected: [clicked], active: clicked, anchor: clicked }
+    if (selected.length === 0) return { selected: [clicked], active: clicked, anchor: clicked }
     let active = pick.active
-    if (!has)
-      active = clicked
-    else if (sameName(active, clicked) || !selected.some((item) => sameName(item, active)))
-      active = nearest(names, selected, index)
+    if (!has) active = clicked
+    else if (sameName(active, clicked) || !selected.some((item) => sameName(item, active))) active = nearest(names, selected, index)
     return { selected, active, anchor: clicked }
   }
   return { selected: [clicked], active: clicked, anchor: clicked }
@@ -64,8 +59,7 @@ export function applyFileClick(names: string[], pick: FilePick, name: string, sh
 export function pruneFilePick(names: string[], pick: FilePick): FilePick {
   let selected = inOrder(names, pick.selected)
   const activeIndex = findIndex(names, pick.active)
-  if (selected.length === 0 && activeIndex >= 0)
-    selected = [names[activeIndex] ?? pick.active]
+  if (selected.length === 0 && activeIndex >= 0) selected = [names[activeIndex] ?? pick.active]
   const anchorIndex = findIndex(names, pick.anchor)
   return {
     selected,

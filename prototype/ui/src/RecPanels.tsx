@@ -29,13 +29,7 @@ export function RecListPanel({
 }) {
   const lines = list?.lines ?? []
   const recorded = lines.filter((line) => line.recorded).length
-  const shown = filter === "todo"
-    ? lines.map((line, index) => ({ line, index })).filter((item) => !item.line.recorded && !item.line.error)
-    : filter === "done"
-      ? lines.map((line, index) => ({ line, index })).filter((item) => item.line.recorded)
-      : filter === "extra"
-        ? []
-        : lines.map((line, index) => ({ line, index }))
+  const shown = filter === "todo" ? lines.map((line, index) => ({ line, index })).filter((item) => !item.line.recorded && !item.line.error) : filter === "done" ? lines.map((line, index) => ({ line, index })).filter((item) => item.line.recorded) : filter === "extra" ? [] : lines.map((line, index) => ({ line, index }))
   const options = list?.recent ?? []
   const current = list?.path ?? ""
   const known = current.length > 0 && options.some((item) => item.path.toLowerCase() === current.toLowerCase())
@@ -48,22 +42,23 @@ export function RecListPanel({
           value={current}
           onChange={(event) => {
             const value = event.target.value
-            if (value === "__pick")
-              onPick()
-            else if (value === "")
-              onChoose()
-            else
-              onOpen(value)
+            if (value === "__pick") onPick()
+            else if (value === "") onChoose()
+            else onOpen(value)
           }}
         >
           <option value="">選択しない</option>
           <option value="__pick">ファイルから選ぶ</option>
           {current.length > 0 && !known && <option value={current}>{current.split(/[/\\]/).pop()}</option>}
           {options.map((item) => (
-            <option key={item.path} value={item.path}>{item.label}</option>
+            <option key={item.path} value={item.path}>
+              {item.label}
+            </option>
           ))}
         </select>
-        <p className="text-[var(--muted)]">録音済み {recorded} / {lines.length}</p>
+        <p className="text-[var(--muted)]">
+          録音済み {recorded} / {lines.length}
+        </p>
         <Segmented
           label="絞り込み"
           value={filter}
@@ -78,51 +73,40 @@ export function RecListPanel({
       </div>
       <div className="min-h-0 flex-1 overflow-auto border-t border-[var(--line)]">
         {filter === "extra" ? (
-          (list?.outside.length ?? 0) === 0
-            ? <p className="p-3 text-[var(--muted)]">リストに無い WAV はありません。</p>
-            : list?.outside.map((wav) => (
-              <button
-                key={wav}
-                type="button"
-                className={`block w-full px-3 py-2 text-left ${sameName(wav, activeWav) ? "is-picked" : "hover:bg-[var(--line)]"}`}
-                onClick={() => onSelect(null, wav)}
-              >
+          (list?.outside.length ?? 0) === 0 ? (
+            <p className="p-3 text-[var(--muted)]">リストに無い WAV はありません。</p>
+          ) : (
+            list?.outside.map((wav) => (
+              <button key={wav} type="button" className={`block w-full px-3 py-2 text-left ${sameName(wav, activeWav) ? "is-picked" : "hover:bg-[var(--line)]"}`} onClick={() => onSelect(null, wav)}>
                 <span className="flex w-full min-w-0 items-baseline justify-between gap-2">
                   <span className="min-w-0 truncate">{wavStem(wav)}</span>
                   <span className="shrink-0 text-right text-xs text-[var(--muted)]">リスト外</span>
                 </span>
               </button>
             ))
-        ) : shown.map(({ line, index }) => {
-          const status = line.error ?? (line.recorded ? "録音済み" : "未録音")
-          return (
-            <button
-              key={`${line.wav}-${index}`}
-              type="button"
-              className={`block w-full px-3 py-2 text-left ${selected === index ? "is-picked" : "hover:bg-[var(--line)]"}`}
-              onClick={() => onSelect(index, line.wav)}
-            >
-              <span className="flex w-full min-w-0 items-baseline justify-between gap-2">
-                <span className="min-w-0 truncate">{line.sing}</span>
-                <span className="shrink-0 text-right text-xs text-[var(--muted)]">{status}{line.comment ? `　${line.comment}` : ""}</span>
-              </span>
-            </button>
           )
-        })}
+        ) : (
+          shown.map(({ line, index }) => {
+            const status = line.error ?? (line.recorded ? "録音済み" : "未録音")
+            return (
+              <button key={`${line.wav}-${index}`} type="button" className={`block w-full px-3 py-2 text-left ${selected === index ? "is-picked" : "hover:bg-[var(--line)]"}`} onClick={() => onSelect(index, line.wav)}>
+                <span className="flex w-full min-w-0 items-baseline justify-between gap-2">
+                  <span className="min-w-0 truncate">{line.sing}</span>
+                  <span className="shrink-0 text-right text-xs text-[var(--muted)]">
+                    {status}
+                    {line.comment ? `　${line.comment}` : ""}
+                  </span>
+                </span>
+              </button>
+            )
+          })
+        )}
       </div>
     </div>
   )
 }
 
-export function RecScriptPanel({
-  line,
-  next,
-  outside,
-}: {
-  line: RecLineInfo | null
-  next: string
-  outside: string
-}) {
+export function RecScriptPanel({ line, next, outside }: { line: RecLineInfo | null; next: string; outside: string }) {
   const title = line?.sing || (outside ? wavStem(outside) : "")
   return (
     <div className="flex h-full flex-col justify-center gap-3 p-4">

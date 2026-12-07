@@ -124,7 +124,7 @@ def correct_steep_octaves(frequency: np.ndarray) -> np.ndarray:
             continue
         steps = _closest_octave_steps(level, levels, index, center)
         if steps != 0:
-            out[idx] /= 2.0 ** steps
+            out[idx] /= 2.0**steps
     return out
 
 
@@ -151,7 +151,7 @@ def _closest_octave_steps(level: float, levels: list[float], index: int, center:
         steps = _octave_steps(level, levels[other])
         if steps == 0:
             continue
-        distance = abs(level / (2.0 ** steps) - center)
+        distance = abs(level / (2.0**steps) - center)
         nearer = distance < best_distance
         tighter = distance == best_distance and best != 0 and abs(steps) < abs(best)
         if nearer or tighter:

@@ -25,15 +25,13 @@ export function Explorer({ folder, voice, tree, current, onFile, onSelect }: Pro
     setOpen(new Set(["", voiceNow.current]))
   }, [folder])
   useEffect(() => {
-    setOpen((prev) => prev.has(voice) ? prev : new Set([...prev, "", voice]))
+    setOpen((prev) => (prev.has(voice) ? prev : new Set([...prev, "", voice])))
   }, [voice])
   function toggle(name: string) {
     setOpen((prev) => {
       const next = new Set(prev)
-      if (next.has(name))
-        next.delete(name)
-      else
-        next.add(name)
+      if (next.has(name)) next.delete(name)
+      else next.add(name)
       return next
     })
   }
@@ -41,34 +39,11 @@ export function Explorer({ folder, voice, tree, current, onFile, onSelect }: Pro
   const folders = tree.filter((row) => row.name !== "")
   return (
     <ul className="m-0 h-full list-none overflow-auto py-1">
-        <FolderRow
-          name=""
-          label={rootName}
-          files={root?.files ?? []}
-          depth={0}
-          open={open.has("")}
-          current={current}
-          voice={voice}
-          onToggle={toggle}
-          onSelect={onSelect}
-          onFile={onFile}
-        >
-          {folders.map((row) => (
-            <FolderRow
-              key={row.name}
-              name={row.name}
-              label={row.name}
-              files={row.files}
-              depth={1}
-              open={open.has(row.name)}
-              current={current}
-              voice={voice}
-              onToggle={toggle}
-              onSelect={onSelect}
-              onFile={onFile}
-            />
-          ))}
-        </FolderRow>
+      <FolderRow name="" label={rootName} files={root?.files ?? []} depth={0} open={open.has("")} current={current} voice={voice} onToggle={toggle} onSelect={onSelect} onFile={onFile}>
+        {folders.map((row) => (
+          <FolderRow key={row.name} name={row.name} label={row.name} files={row.files} depth={1} open={open.has(row.name)} current={current} voice={voice} onToggle={toggle} onSelect={onSelect} onFile={onFile} />
+        ))}
+      </FolderRow>
     </ul>
   )
 }
@@ -92,8 +67,7 @@ function FolderRow({ name, label, files, depth, open, current, voice, onToggle, 
   const selected = voice === name
   const rowRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    if (selected)
-      rowRef.current?.scrollIntoView({ block: "nearest" })
+    if (selected) rowRef.current?.scrollIntoView({ block: "nearest" })
   }, [selected])
   return (
     <li>
@@ -111,10 +85,8 @@ function FolderRow({ name, label, files, depth, open, current, voice, onToggle, 
             onToggle(name)
             return
           }
-          if (name !== voice)
-            onSelect(name)
-          if (name === voice || !open)
-            onToggle(name)
+          if (name !== voice) onSelect(name)
+          if (name === voice || !open) onToggle(name)
         }}
       >
         <span className={open ? "tree-mark open" : "tree-mark"} aria-hidden />
@@ -128,14 +100,7 @@ function FolderRow({ name, label, files, depth, open, current, voice, onToggle, 
             const marked = voice === name && sameName(file, current)
             return (
               <li key={file}>
-                <button
-                  type="button"
-                  className={marked ? currentClass : idleClass}
-                  style={{ paddingLeft: pad + 16 }}
-                  title={file}
-                  aria-current={marked ? "true" : undefined}
-                  onClick={() => onFile(name, file)}
-                >
+                <button type="button" className={marked ? currentClass : idleClass} style={{ paddingLeft: pad + 16 }} title={file} aria-current={marked ? "true" : undefined} onClick={() => onFile(name, file)}>
                   <span className="tree-gap" aria-hidden />
                   <NoteIcon />
                   <span className="min-w-0 truncate">{file}</span>

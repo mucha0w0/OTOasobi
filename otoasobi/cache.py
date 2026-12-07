@@ -12,8 +12,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from otoasobi.wavs import AnalyzedFile, list_wavs
 from otoasobi.segment import Span
+from otoasobi.wavs import AnalyzedFile, list_wavs
 
 PROJECT_NAME = "OTOasobi.otoasobi"
 PROJECT_VERSION = 1
@@ -34,8 +34,7 @@ def file_to_mapping(item: AnalyzedFile) -> dict:
         "duration": item.duration,
         "engine": item.engine,
         "spans": [
-            {"start": span.start, "end": span.end, "label": span.label, "token": span.token}
-            for span in item.spans
+            {"start": span.start, "end": span.end, "label": span.label, "token": span.token} for span in item.spans
         ],
     }
 
@@ -248,15 +247,11 @@ def _read_cache_body(folder: Path, payload: object) -> CacheLoad | None:
         )
     raw = payload.get("files")
     if not isinstance(raw, list) or not raw:
-        raise RuntimeError(
-            f"保存データに区間がありません。{_FILE_LABEL} を削除してから、もう一度開いてください。"
-        )
+        raise RuntimeError(f"保存データに区間がありません。{_FILE_LABEL} を削除してから、もう一度開いてください。")
     try:
         files = [file_from_mapping(item) for item in raw]
     except RuntimeError as exc:
-        raise RuntimeError(
-            f"{exc} {_FILE_LABEL} を削除してから、もう一度開いてください。"
-        ) from exc
+        raise RuntimeError(f"{exc} {_FILE_LABEL} を削除してから、もう一度開いてください。") from exc
     return _match_wavs(folder, files)
 
 

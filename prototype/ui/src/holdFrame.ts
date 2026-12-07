@@ -11,8 +11,7 @@ export function pinHoldFrame(inner: HTMLDivElement, width: number, height: numbe
 export function scaleHoldFrame(outer: HTMLDivElement, inner: HTMLDivElement, width: number, height: number) {
   const nextWidth = outer.clientWidth
   const nextHeight = outer.clientHeight
-  if (nextWidth <= 0 || nextHeight <= 0 || width <= 0 || height <= 0)
-    return
+  if (nextWidth <= 0 || nextHeight <= 0 || width <= 0 || height <= 0) return
   inner.style.transform = `scale(${nextWidth / width}, ${nextHeight / height})`
 }
 

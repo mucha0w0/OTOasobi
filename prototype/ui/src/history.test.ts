@@ -1,22 +1,5 @@
 import { describe, expect, it } from "vitest"
-import {
-  absorbOto,
-  applyCommands,
-  applySnapshot,
-  clearsHistory,
-  coalesceMs,
-  describeEdit,
-  emptyHistory,
-  emptySnapshot,
-  frqStep,
-  groupEdits,
-  historyLimit,
-  pushStep,
-  redoHistory,
-  textFieldOwnsUndo,
-  undoHistory,
-  type EditSnapshot,
-} from "./history"
+import { absorbOto, applyCommands, applySnapshot, clearsHistory, coalesceMs, describeEdit, emptyHistory, emptySnapshot, frqStep, groupEdits, historyLimit, pushStep, redoHistory, textFieldOwnsUndo, undoHistory, type EditSnapshot } from "./history"
 import type { EffectsEvent, OtoMark, OtoState, PageCommand } from "./protocol"
 
 function mark(partial: Partial<OtoMark> = {}): OtoMark {
@@ -132,8 +115,7 @@ function stage(history: ReturnType<typeof emptyHistory>, snapshot: EditSnapshot,
   let current = snapshot
   for (const command of commands) {
     const edit = describeEdit(command, current)
-    if (!edit)
-      continue
+    if (!edit) continue
     edits.push(edit)
     current = applySnapshot(current, command)
   }
@@ -204,12 +186,17 @@ describe("同じ手へのまとめ", () => {
   it("数値表の貼り付けは1手で、セルは後から戻す", () => {
     const row = mark()
     const snapshot = snap({ oto: oto({ rows: [row, mark({ index: 1, alias: "い", name: "い" })] }) })
-    const pasted = stage(emptyHistory(), snapshot, [
-      { type: "oto", op: "fields", file: "あ.wav", index: 0, alias: "あ", offset: 0.5, overlap: 0.02, preutter: 0.2, consonant: 0.3, blank: 0.4 },
-      { type: "oto", op: "comment", file: "あ.wav", index: 1, alias: "い", comment: "次" },
-    ], 0)
+    const pasted = stage(
+      emptyHistory(),
+      snapshot,
+      [
+        { type: "oto", op: "fields", file: "あ.wav", index: 0, alias: "あ", offset: 0.5, overlap: 0.02, preutter: 0.2, consonant: 0.3, blank: 0.4 },
+        { type: "oto", op: "comment", file: "あ.wav", index: 1, alias: "い", comment: "次" },
+      ],
+      0,
+    )
     expect(pasted.history.undo).toHaveLength(1)
-    expect(pasted.step?.undo.map((command) => command.type === "oto" ? command.op : "")).toEqual(["comment", "fields"])
+    expect(pasted.step?.undo.map((command) => (command.type === "oto" ? command.op : ""))).toEqual(["comment", "fields"])
     expect(pasted.step?.undo[0]).toMatchObject({ comment: "" })
     expect(pasted.step?.undo[1]).toMatchObject({ offset: 100, overlap: -80, preutter: 100, consonant: 200, blank: -300 })
     const undone = undoHistory(pasted.history)!
@@ -223,43 +210,45 @@ describe("同じ手へのまとめ", () => {
     const second = mark({ index: 1, alias: "い", autoAlias: "い", name: "い" })
     const third = mark({ index: 2, alias: "う", autoAlias: "う", name: "う", comment: "後" })
     const snapshot = snap({ oto: oto({ rows: [first, second, third] }), marks: [first, second, third] })
-    const edit = describeEdit({
-      type: "oto",
-      op: "deleteRows",
-      rows: [
-        { file: "あ.wav", index: 2, alias: "う" },
-        { file: "あ.wav", index: 0, alias: "あ" },
-      ],
-    }, snapshot)
-    expect(edit?.undo.map((command) => command.type === "oto" && command.op === "insertRow" ? command.index : -1)).toEqual([0, 2])
+    const edit = describeEdit(
+      {
+        type: "oto",
+        op: "deleteRows",
+        rows: [
+          { file: "あ.wav", index: 2, alias: "う" },
+          { file: "あ.wav", index: 0, alias: "あ" },
+        ],
+      },
+      snapshot,
+    )
+    expect(edit?.undo.map((command) => (command.type === "oto" && command.op === "insertRow" ? command.index : -1))).toEqual([0, 2])
     expect(edit?.undo[0]).toMatchObject({ alias: "あ", comment: "先", anchor: "" })
     const removed = applySnapshot(snapshot, edit!.redo[0]!)
     expect(removed.oto?.rows?.map((row) => row.alias)).toEqual(["い"])
     expect(removed.marks.map((row) => row.alias)).toEqual(["い"])
     const restored = applyCommands(removed, edit!.undo)
-    expect(restored.oto?.rows?.map((row) => `${row.index}:${row.alias}:${row.comment}`)).toEqual([
-      "0:あ:先",
-      "1:い:",
-      "2:う:後",
-    ])
+    expect(restored.oto?.rows?.map((row) => `${row.index}:${row.alias}:${row.comment}`)).toEqual(["0:あ:先", "1:い:", "2:う:後"])
   })
 
   it("数値表の行は mode が ini でも空の操作と照合する", () => {
     const row = mark({ mode: "ini" })
     const snapshot = snap({ oto: oto({ rows: [row] }) })
-    const edit = describeEdit({
-      type: "oto",
-      op: "fields",
-      file: "あ.wav",
-      index: 0,
-      alias: "あ",
-      mode: "",
-      offset: 250,
-      overlap: -80,
-      preutter: 100,
-      consonant: 200,
-      blank: -300,
-    }, snapshot)
+    const edit = describeEdit(
+      {
+        type: "oto",
+        op: "fields",
+        file: "あ.wav",
+        index: 0,
+        alias: "あ",
+        mode: "",
+        offset: 250,
+        overlap: -80,
+        preutter: 100,
+        consonant: 200,
+        blank: -300,
+      },
+      snapshot,
+    )
     expect(edit?.undo[0]).toMatchObject({ op: "fields", offset: 100 })
     const renamed = describeEdit({ type: "oto", op: "aliasName", file: "あ.wav", index: 0, alias: "あ", mode: "", name: "か" }, snapshot)
     expect(renamed?.undo[0]).toMatchObject({ alias: "か", name: "あ" })
@@ -292,8 +281,7 @@ describe("対象外", () => {
       { type: "guide", note: "C4", semitones: 0, speed: 1 },
       { type: "saveSettings", name: "名", replace: false },
     ]
-    for (const command of skipped)
-      expect(describeEdit(command, snapshot)).toBeNull()
+    for (const command of skipped) expect(describeEdit(command, snapshot)).toBeNull()
   })
 
   it("フォルダの中身が入れ替わる操作は履歴を空にする印になる", () => {
@@ -311,10 +299,7 @@ describe("戻すコマンド", () => {
   it("単独音のプリセットは、名前のあとに元のスライダーを戻す", () => {
     const edit = describeEdit({ type: "oto", op: "preset", target: "standalone", name: "やわらか" }, snap())
     expect(edit?.undo[0]).toMatchObject({ op: "preset", name: "初期値" })
-    expect(edit?.undo.slice(1)).toEqual(expect.arrayContaining([
-      expect.objectContaining({ op: "slider", group: "mono", key: "offset", value: 0 }),
-      expect.objectContaining({ op: "slider", group: "monoOverlap", key: "k", value: 0.5 }),
-    ]))
+    expect(edit?.undo.slice(1)).toEqual(expect.arrayContaining([expect.objectContaining({ op: "slider", group: "mono", key: "offset", value: 0 }), expect.objectContaining({ op: "slider", group: "monoOverlap", key: "k", value: 0.5 })]))
   })
 
   it("先頭音素のプリセットは、連続音と CVVC を一緒に戻す", () => {
@@ -337,10 +322,7 @@ describe("戻すコマンド", () => {
   })
 
   it("無音の範囲は、選ぶ前の範囲なしに戻す", () => {
-    const edit = describeEdit(
-      { type: "effects", op: "noise", file: "あ.wav", start: 0.2, end: 0.8 },
-      snap({ effects: effects({ noiseFile: "あ.wav", noiseReady: false }) }),
-    )
+    const edit = describeEdit({ type: "effects", op: "noise", file: "あ.wav", start: 0.2, end: 0.8 }, snap({ effects: effects({ noiseFile: "あ.wav", noiseReady: false }) }))
     expect(edit?.undo[0]).toEqual({ type: "effects", op: "noise", file: "あ.wav" })
   })
 })
@@ -421,7 +403,13 @@ describe("prefix.map", () => {
 
   it("消した色は、その前と後を戻す", () => {
     const rows = [{ note: "C4", prefix: "", suffix: "C", set: true }]
-    const current = { ...emptySnapshot(), prefix: [{ name: "", rows: [] }, { name: "Clear", rows }] }
+    const current = {
+      ...emptySnapshot(),
+      prefix: [
+        { name: "", rows: [] },
+        { name: "Clear", rows },
+      ],
+    }
     const command = { type: "prefixColor" as const, op: "delete" as const, name: "Clear" }
     const edit = describeEdit(command, current)
     expect(edit?.undo).toEqual([{ type: "prefixColor", op: "add", name: "Clear", rows }])

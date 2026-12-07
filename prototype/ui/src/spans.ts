@@ -16,14 +16,12 @@ export function isVowelLabel(label: string): boolean {
 }
 
 export function spanCaption(span: Pick<PhoneSpan, "label" | "token">): string {
-  if (!span.token || span.token === "_" || span.token === span.label)
-    return span.label
+  if (!span.token || span.token === "_" || span.token === span.label) return span.label
   return `${span.token}  ${span.label}`
 }
 
 export function spanFill(label: string, wave: boolean): string | null {
-  if (isQuietLabel(label))
-    return null
+  if (isQuietLabel(label)) return null
   const alpha = (wave ? 70 : 88) / 255
   const [r, g, b] = vowels.has(label) ? [15, 157, 142] : [217, 119, 6]
   return `rgba(${r}, ${g}, ${b}, ${alpha})`
@@ -66,25 +64,15 @@ export function isQuietBoundary(spans: PhoneSpan[], group: BoundaryGroup): boole
   return group.edges.length > 0 && group.edges.every((edge) => isQuietLabel(spans[edge.index]?.label ?? "無音"))
 }
 
-export function hitBoundary(
-  spans: PhoneSpan[],
-  x: number,
-  width: number,
-  t0: number,
-  t1: number,
-  slop = 8,
-): number {
+export function hitBoundary(spans: PhoneSpan[], x: number, width: number, t0: number, t1: number, slop = 8): number {
   const span = t1 - t0
-  if (!(span > 0) || !(width > 0))
-    return -1
+  if (!(span > 0) || !(width > 0)) return -1
   let best = -1
   let distance = slop
   boundaryGroups(spans).forEach((group, index) => {
-    if (isQuietBoundary(spans, group))
-      return
+    if (isQuietBoundary(spans, group)) return
     const gap = Math.abs(((group.time - t0) / span) * width - x)
-    if (gap > distance)
-      return
+    if (gap > distance) return
     distance = gap
     best = index
   })
@@ -95,20 +83,16 @@ export function hitBoundary(
 export function moveBoundary(origin: PhoneSpan[], groupIndex: number, time: number, duration: number): PhoneSpan[] {
   const groups = boundaryGroups(origin)
   const group = groups[groupIndex]
-  if (!group || !Number.isFinite(time))
-    return origin
+  if (!group || !Number.isFinite(time)) return origin
   const limits = boundaryLimits(origin, groups, groupIndex, duration)
   const at = Math.min(limits.hi, Math.max(limits.lo, time))
   return origin.map((span, index) => {
     let start = span.start
     let end = span.end
     for (const edge of group.edges) {
-      if (edge.index !== index)
-        continue
-      if (edge.start)
-        start = at
-      else
-        end = at
+      if (edge.index !== index) continue
+      if (edge.start) start = at
+      else end = at
     }
     return start === span.start && end === span.end ? span : { ...span, start, end }
   })
@@ -121,43 +105,29 @@ export function spanTimesChanged(origin: PhoneSpan[], next: PhoneSpan[]): boolea
   })
 }
 
-function boundaryLimits(
-  spans: PhoneSpan[],
-  groups: BoundaryGroup[],
-  index: number,
-  duration: number,
-): { lo: number; hi: number } {
+function boundaryLimits(spans: PhoneSpan[], groups: BoundaryGroup[], index: number, duration: number): { lo: number; hi: number } {
   const group = groups[index]
-  if (!group || group.edges.length === 0)
-    return { lo: 0, hi: 0 }
+  if (!group || group.edges.length === 0) return { lo: 0, hi: 0 }
   const first = group.edges[0]!
   const firstSpan = spans[first.index]
-  const time = first.start ? firstSpan?.start ?? 0 : firstSpan?.end ?? 0
+  const time = first.start ? (firstSpan?.start ?? 0) : (firstSpan?.end ?? 0)
   let lo = 0
   let hi = Math.max(duration, 0)
   for (const edge of group.edges) {
     const span = spans[edge.index]
-    if (!span)
-      continue
-    if (edge.start)
-      hi = Math.min(hi, span.end - minSpan)
-    else
-      lo = Math.max(lo, span.start + minSpan)
+    if (!span) continue
+    if (edge.start) hi = Math.min(hi, span.end - minSpan)
+    else lo = Math.max(lo, span.start + minSpan)
   }
   groups.forEach((other, otherIndex) => {
-    if (otherIndex === index || other.edges.length === 0)
-      return
+    if (otherIndex === index || other.edges.length === 0) return
     const edge = other.edges[0]!
     const span = spans[edge.index]
-    if (!span)
-      return
+    if (!span) return
     const otherTime = edge.start ? span.start : span.end
-    if (otherTime < time)
-      lo = Math.max(lo, otherTime + minSpan)
-    else if (otherTime > time)
-      hi = Math.min(hi, otherTime - minSpan)
+    if (otherTime < time) lo = Math.max(lo, otherTime + minSpan)
+    else if (otherTime > time) hi = Math.min(hi, otherTime - minSpan)
   })
-  if (hi < lo)
-    hi = lo
+  if (hi < lo) hi = lo
   return { lo, hi }
 }

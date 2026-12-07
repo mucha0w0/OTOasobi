@@ -20,9 +20,7 @@ describe("mapエディター", () => {
   })
 
   it("キーから貼ると音名は飛ばし、前と後をその行へ入れる", () => {
-    expect(mapPasteCommands(rows, { row: 0, col: 0 }, normalizeRect({ row: 0, col: 0 }, { row: 0, col: 0 }), "C4\t上\t下")).toEqual([
-      { type: "prefix", color: "", note: "B7", prefix: "上", suffix: "下" },
-    ])
+    expect(mapPasteCommands(rows, { row: 0, col: 0 }, normalizeRect({ row: 0, col: 0 }, { row: 0, col: 0 }), "C4\t上\t下")).toEqual([{ type: "prefix", color: "", note: "B7", prefix: "上", suffix: "下" }])
   })
 
   it("同じ値と、キーだけの貼り付けは送らない", () => {

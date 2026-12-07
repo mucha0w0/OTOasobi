@@ -1,27 +1,8 @@
 import type { ReactNode } from "react"
 
-export function IconButton({
-  label,
-  accent,
-  disabled,
-  onClick,
-  children,
-}: {
-  label: string
-  accent?: boolean
-  disabled?: boolean
-  onClick: () => void
-  children: ReactNode
-}) {
+export function IconButton({ label, accent, disabled, onClick, children }: { label: string; accent?: boolean; disabled?: boolean; onClick: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      className={`icon-button ${accent ? "accent-button" : "ghost-button"}`}
-      aria-label={label}
-      title={label}
-      disabled={disabled}
-      onClick={onClick}
-    >
+    <button type="button" className={`icon-button ${accent ? "accent-button" : "ghost-button"}`} aria-label={label} title={label} disabled={disabled} onClick={onClick}>
       {children}
     </button>
   )

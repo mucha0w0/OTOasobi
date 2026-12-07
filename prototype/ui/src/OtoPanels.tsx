@@ -7,8 +7,7 @@ type Send = (command: PageCommand) => void
 export function OtoSettings({ oto, send }: { oto: OtoState | null; send: Send }) {
   const [naming, setNaming] = useState(false)
   const [name, setName] = useState("")
-  if (!oto)
-    return <p className="p-3 text-sm text-[var(--muted)]">設定を読み込んでいます。</p>
+  if (!oto) return <p className="p-3 text-sm text-[var(--muted)]">設定を読み込んでいます。</p>
   const which = oto.mode === "cvvc" ? "cvvc" : "mono"
   return (
     <div className="h-full overflow-auto p-3">
@@ -26,13 +25,15 @@ export function OtoSettings({ oto, send }: { oto: OtoState | null; send: Send })
       {oto.mode === "mono" && (
         <div className="mt-3 grid gap-4">
           <Card title="プリセット">
-            <PresetSelect
-              names={oto.presets}
-              value={oto.standalonePreset}
-              dirty={oto.standaloneDirty}
-              onChange={(next) => send({ type: "oto", op: "preset", target: "standalone", name: next })}
-            />
-            <button type="button" className="ghost-button w-full" onClick={() => { setName(""); setNaming(true) }}>
+            <PresetSelect names={oto.presets} value={oto.standalonePreset} dirty={oto.standaloneDirty} onChange={(next) => send({ type: "oto", op: "preset", target: "standalone", name: next })} />
+            <button
+              type="button"
+              className="ghost-button w-full"
+              onClick={() => {
+                setName("")
+                setNaming(true)
+              }}
+            >
               現在の設定を保存
             </button>
           </Card>
@@ -49,12 +50,7 @@ export function OtoSettings({ oto, send }: { oto: OtoState | null; send: Send })
       {oto.mode === "renzoku" && (
         <div className="mt-3 grid gap-4">
           <Card title="先頭音素">
-            <PresetSelect
-              names={oto.presets}
-              value={oto.restPreset}
-              dirty={false}
-              onChange={(next) => send({ type: "oto", op: "preset", target: "rest", name: next })}
-            />
+            <PresetSelect names={oto.presets} value={oto.restPreset} dirty={false} onChange={(next) => send({ type: "oto", op: "preset", target: "rest", name: next })} />
           </Card>
           <Card title="区間">
             <Seconds label="オフセット" value={oto.renzokuOffset} min={-0.1} max={0.1} onChange={(value) => slider(send, "renzoku", "offset", value)} />
@@ -69,21 +65,18 @@ export function OtoSettings({ oto, send }: { oto: OtoState | null; send: Send })
       {oto.mode === "cvvc" && (
         <div className="mt-3 grid gap-4">
           <Card title="先頭音素">
-            <PresetSelect
-              names={oto.presets}
-              value={oto.leadPreset}
-              dirty={false}
-              onChange={(next) => send({ type: "oto", op: "preset", target: "lead", name: next })}
-            />
+            <PresetSelect names={oto.presets} value={oto.leadPreset} dirty={false} onChange={(next) => send({ type: "oto", op: "preset", target: "lead", name: next })} />
           </Card>
           <Card title="プリセット">
-            <PresetSelect
-              names={oto.cvvcPresets}
-              value={oto.cvvcPreset}
-              dirty={oto.cvvcDirty}
-              onChange={(next) => send({ type: "oto", op: "preset", target: "cvvc", name: next })}
-            />
-            <button type="button" className="ghost-button w-full" onClick={() => { setName(""); setNaming(true) }}>
+            <PresetSelect names={oto.cvvcPresets} value={oto.cvvcPreset} dirty={oto.cvvcDirty} onChange={(next) => send({ type: "oto", op: "preset", target: "cvvc", name: next })} />
+            <button
+              type="button"
+              className="ghost-button w-full"
+              onClick={() => {
+                setName("")
+                setNaming(true)
+              }}
+            >
               現在の設定を保存
             </button>
           </Card>
@@ -118,21 +111,7 @@ export function OtoSettings({ oto, send }: { oto: OtoState | null; send: Send })
   )
 }
 
-export function AnalyzePanel({
-  busy,
-  hasSelection,
-  onAll,
-  onSelected,
-  onOtoAll,
-  onOtoSelected,
-}: {
-  busy: boolean
-  hasSelection: boolean
-  onAll: () => void
-  onSelected: () => void
-  onOtoAll: () => void
-  onOtoSelected: () => void
-}) {
+export function AnalyzePanel({ busy, hasSelection, onAll, onSelected, onOtoAll, onOtoSelected }: { busy: boolean; hasSelection: boolean; onAll: () => void; onSelected: () => void; onOtoAll: () => void; onOtoSelected: () => void }) {
   return (
     <div className="flex h-full min-h-0 flex-col gap-2 p-3">
       <button type="button" className="accent-button w-full" disabled={busy} onClick={onAll}>
@@ -152,80 +131,55 @@ export function AnalyzePanel({
 }
 
 export function OtoIni({ oto, send }: { oto: OtoState | null; send: Send }) {
-  if (!oto)
-    return <p className="p-3 text-sm text-[var(--muted)]">設定を読み込んでいます。</p>
+  if (!oto) return <p className="p-3 text-sm text-[var(--muted)]">設定を読み込んでいます。</p>
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-auto p-3">
         <div className="grid gap-4">
           <Card title="生成するエイリアス">
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={oto.aliasMono}
-                disabled={oto.aliasMonoLocked}
-                onChange={(event) => send({ type: "oto", op: "alias", which: "mono", on: event.target.checked })}
-              />
+              <input type="checkbox" checked={oto.aliasMono} disabled={oto.aliasMonoLocked} onChange={(event) => send({ type: "oto", op: "alias", which: "mono", on: event.target.checked })} />
               単独音
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={oto.aliasRenzoku}
-                onChange={(event) => send({ type: "oto", op: "alias", which: "renzoku", on: event.target.checked })}
-              />
+              <input type="checkbox" checked={oto.aliasRenzoku} onChange={(event) => send({ type: "oto", op: "alias", which: "renzoku", on: event.target.checked })} />
               連続音
             </label>
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={oto.aliasCvvc}
-                onChange={(event) => send({ type: "oto", op: "alias", which: "cvvc", on: event.target.checked })}
-              />
+              <input type="checkbox" checked={oto.aliasCvvc} onChange={(event) => send({ type: "oto", op: "alias", which: "cvvc", on: event.target.checked })} />
               CVVC
             </label>
           </Card>
           <Card title="エイリアス名">
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={oto.prefixMap}
-                onChange={(event) => send({ type: "oto", op: "prefixMap", on: event.target.checked })}
-              />
+              <input type="checkbox" checked={oto.prefixMap} onChange={(event) => send({ type: "oto", op: "prefixMap", on: event.target.checked })} />
               prefix.mapやsubbanksを見る
             </label>
           </Card>
           <Card title="重複エイリアス">
-            {([
-              ["all", "すべて出力"],
-              ["first", "最初のエイリアスのみ出力"],
-            ] as const).map(([duplicates, label]) => (
+            {(
+              [
+                ["all", "すべて出力"],
+                ["first", "最初のエイリアスのみ出力"],
+              ] as const
+            ).map(([duplicates, label]) => (
               <label key={duplicates} className="flex items-start gap-2 text-sm">
-                <input
-                  type="radio"
-                  name="oto-duplicates"
-                  checked={oto.duplicates === duplicates}
-                  onChange={() => send({ type: "oto", op: "duplicates", duplicates })}
-                />
+                <input type="radio" name="oto-duplicates" checked={oto.duplicates === duplicates} onChange={() => send({ type: "oto", op: "duplicates", duplicates })} />
                 {label}
               </label>
             ))}
           </Card>
           <Card title="対象">
             <div className={oto.hasIni ? "grid gap-1" : "grid gap-1 opacity-45"}>
-              {([
-                ["all", "全てのエイリアスを上書きして生成する"],
-                ["missing", "存在しないエイリアスだけ生成する"],
-                ["overlap", "重複するエイリアスのみ上書きして生成する"],
-              ] as const).map(([scope, label]) => (
+              {(
+                [
+                  ["all", "全てのエイリアスを上書きして生成する"],
+                  ["missing", "存在しないエイリアスだけ生成する"],
+                  ["overlap", "重複するエイリアスのみ上書きして生成する"],
+                ] as const
+              ).map(([scope, label]) => (
                 <label key={scope} className="flex items-start gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="oto-scope"
-                    checked={oto.scope === scope}
-                    disabled={!oto.hasIni}
-                    onChange={() => send({ type: "oto", op: "scope", scope })}
-                  />
+                  <input type="radio" name="oto-scope" checked={oto.scope === scope} disabled={!oto.hasIni} onChange={() => send({ type: "oto", op: "scope", scope })} />
                   {label}
                 </label>
               ))}
@@ -234,12 +188,7 @@ export function OtoIni({ oto, send }: { oto: OtoState | null; send: Send }) {
         </div>
       </div>
       <div className="border-t border-[var(--line)] p-3">
-        <button
-          type="button"
-          className="accent-button w-full"
-          disabled={!oto.analyzed || oto.busy}
-          onClick={() => send({ type: "oto", op: "write" })}
-        >
+        <button type="button" className="accent-button w-full" disabled={!oto.analyzed || oto.busy} onClick={() => send({ type: "oto", op: "write" })}>
           oto.iniを生成
         </button>
       </div>
@@ -260,21 +209,15 @@ function Card({ title, children }: { title: string; children?: ReactNode }) {
   )
 }
 
-function PresetSelect({
-  names,
-  value,
-  dirty,
-  onChange,
-}: {
-  names: string[]
-  value: string
-  dirty: boolean
-  onChange: (name: string) => void
-}) {
+function PresetSelect({ names, value, dirty, onChange }: { names: string[]; value: string; dirty: boolean; onChange: (name: string) => void }) {
   return (
     <label className="flex items-center gap-2 text-sm">
       <select className="field w-full" value={value} onChange={(event) => onChange(event.target.value)}>
-        {names.map((name) => <option key={name} value={name}>{name}</option>)}
+        {names.map((name) => (
+          <option key={name} value={name}>
+            {name}
+          </option>
+        ))}
       </select>
       {dirty && <span title="このプリセットから変更しています">*</span>}
     </label>
@@ -288,15 +231,7 @@ function Seconds({ label, value, min, max, onChange }: { label: string; value: n
         {label}
         <span className="num text-[var(--muted)]">{value.toFixed(3)} s</span>
       </span>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={0.001}
-        value={value}
-        aria-label={label}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
+      <input type="range" min={min} max={max} step={0.001} value={value} aria-label={label} onChange={(event) => onChange(Number(event.target.value))} />
     </label>
   )
 }
@@ -308,30 +243,12 @@ function Percent({ label, value, onChange }: { label: string; value: number; onC
         {label}
         <span className="num text-[var(--muted)]">{Math.round(value)}%</span>
       </span>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        step={1}
-        value={value}
-        aria-label={label}
-        onChange={(event) => onChange(Number(event.target.value))}
-      />
+      <input type="range" min={0} max={100} step={1} value={value} aria-label={label} onChange={(event) => onChange(Number(event.target.value))} />
     </label>
   )
 }
 
-function OverlapGroups({
-  kinds,
-  values,
-  allowSeconds = false,
-  onChange,
-}: {
-  kinds: OtoKind[]
-  values: Record<string, number>
-  allowSeconds?: boolean
-  onChange: (key: string, value: number) => void
-}) {
+function OverlapGroups({ kinds, values, allowSeconds = false, onChange }: { kinds: OtoKind[]; values: Record<string, number>; allowSeconds?: boolean; onChange: (key: string, value: number) => void }) {
   let group = ""
   return (
     <div className="grid gap-3">
@@ -357,11 +274,9 @@ function OverlapGroups({
                 aria-label={`オーバーラップ ${kind.caption}`}
                 onChange={(event) => onChange(kind.key, Number(event.target.value))}
                 onPointerUp={(event) => {
-                  if (!allowSeconds || seconds || value > 0)
-                    return
+                  if (!allowSeconds || seconds || value > 0) return
                   const rect = event.currentTarget.getBoundingClientRect()
-                  if (event.clientX < rect.left - 2)
-                    onChange(kind.key, -0.001)
+                  if (event.clientX < rect.left - 2) onChange(kind.key, -0.001)
                 }}
               />
             </label>
@@ -372,19 +287,7 @@ function OverlapGroups({
   )
 }
 
-function NameDialog({
-  title,
-  name,
-  setName,
-  onCancel,
-  onSave,
-}: {
-  title: string
-  name: string
-  setName: (name: string) => void
-  onCancel: () => void
-  onSave: () => void
-}) {
+function NameDialog({ title, name, setName, onCancel, onSave }: { title: string; name: string; setName: (name: string) => void; onCancel: () => void; onSave: () => void }) {
   return (
     <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
       <form
@@ -397,8 +300,12 @@ function NameDialog({
         <h2 className="text-base font-semibold">{title}</h2>
         <input className="field mt-3 w-full" value={name} placeholder="プリセット名" onChange={(event) => setName(event.target.value)} />
         <div className="mt-4 flex gap-2">
-          <button type="button" className="ghost-button flex-1" onClick={onCancel}>キャンセル</button>
-          <button type="submit" className="accent-button flex-1">保存</button>
+          <button type="button" className="ghost-button flex-1" onClick={onCancel}>
+            キャンセル
+          </button>
+          <button type="submit" className="accent-button flex-1">
+            保存
+          </button>
         </div>
       </form>
     </div>

@@ -1,8 +1,6 @@
 import { axisFloor } from "./paneMin"
 
-export type LayoutNode =
-  | { id: string }
-  | { axis: "h" | "v"; ratio: number; first: LayoutNode; second: LayoutNode }
+export type LayoutNode = { id: string } | { axis: "h" | "v"; ratio: number; first: LayoutNode; second: LayoutNode }
 
 export type DockSpan = { width: number; height: number }
 
@@ -62,8 +60,7 @@ export function registerPlugins(items: { id: string; title: string }[]): void {
   pluginsReady = true
   pluginTitles.clear()
   for (const item of items) {
-    if (isPluginPane(item.id) && item.title)
-      pluginTitles.set(item.id, item.title)
+    if (isPluginPane(item.id) && item.title) pluginTitles.set(item.id, item.title)
   }
 }
 
@@ -72,31 +69,15 @@ export function paneTitle(id: string): string {
 }
 
 function isKnownPane(id: string): boolean {
-  return Object.prototype.hasOwnProperty.call(paneTitles, id) || pluginTitles.has(id)
+  return Object.hasOwn(paneTitles, id) || pluginTitles.has(id)
 }
 
 export function createDefault(): LayoutNode {
-  return h(
-    0.182,
-    v(0.34, leaf("explorer"), leaf("file")),
-    h(
-      0.746,
-      v(0.3, leaf("wave"), v(0.457, leaf("spec"), v(0.368, leaf("loud"), leaf("otoBand")))),
-      v(0.78, leaf("oto"), leaf("otoIni")),
-    ),
-  )
+  return h(0.182, v(0.34, leaf("explorer"), leaf("file")), h(0.746, v(0.3, leaf("wave"), v(0.457, leaf("spec"), v(0.368, leaf("loud"), leaf("otoBand")))), v(0.78, leaf("oto"), leaf("otoIni"))))
 }
 
 export function createRecording(): LayoutNode {
-  return h(
-    0.22,
-    leaf("recList"),
-    v(
-      0.52,
-      h(0.58, v(0.58, leaf("recScript"), leaf("rec")), leaf("guide")),
-      v(0.5, h(0.28, leaf("level"), leaf("monitor")), h(0.36, v(0.34, leaf("explorer"), leaf("file")), leaf("wave"))),
-    ),
-  )
+  return h(0.22, leaf("recList"), v(0.52, h(0.58, v(0.58, leaf("recScript"), leaf("rec")), leaf("guide")), v(0.5, h(0.28, leaf("level"), leaf("monitor")), h(0.36, v(0.34, leaf("explorer"), leaf("file")), leaf("wave")))))
 }
 
 export function parseLayout(value: unknown): LayoutNode | null {
@@ -110,21 +91,16 @@ export function leaf(id: string): LayoutNode {
 }
 
 export function contains(node: LayoutNode | null, id: string): boolean {
-  if (!node)
-    return false
-  if ("id" in node)
-    return node.id === id
+  if (!node) return false
+  if ("id" in node) return node.id === id
   return contains(node.first, id) || contains(node.second, id)
 }
 
 export function showPane(root: LayoutNode | null, id: string, boxes: Record<string, PaneBox>): LayoutNode {
-  if (!isKnownPane(id))
-    return root ?? leaf(id)
-  if (root && contains(root, id))
-    return root
+  if (!isKnownPane(id)) return root ?? leaf(id)
+  if (root && contains(root, id)) return root
   const added = leaf(id)
-  if (!root)
-    return added
+  if (!root) return added
   const target = largest(root, boxes)
   const box = boxes[target] ?? { width: 2, height: 1 }
   const split = box.width >= box.height ? h(0.5, leaf(target), added) : v(0.5, leaf(target), added)
@@ -132,16 +108,14 @@ export function showPane(root: LayoutNode | null, id: string, boxes: Record<stri
 }
 
 export function hidePane(root: LayoutNode | null, id: string): LayoutNode | null {
-  if (!root || !contains(root, id))
-    return root
+  if (!root || !contains(root, id)) return root
   return remove(root, id)
 }
 
 // 持ち上げで空いた領域は、接していた側だけが広げる。接していないパネルの幅と高さはそのままにする。
 // 下限より狭いパネルだけは、空いた側から下限まで受け取ってよい。
 export function liftPane(root: LayoutNode | null, id: string, span?: DockSpan): LayoutNode | null {
-  if (!root || !contains(root, id))
-    return root
+  if (!root || !contains(root, id)) return root
   const width = span?.width ?? 0
   const height = span?.height ?? 0
   return detach(root, id, width, height)
@@ -149,156 +123,87 @@ export function liftPane(root: LayoutNode | null, id: string, span?: DockSpan): 
 
 export type DockEdge = "left" | "right" | "top" | "bottom"
 
-export function movePane(
-  root: LayoutNode | null,
-  draggedId: string,
-  targetIds: string[],
-  edge: DockEdge,
-  span?: DockSpan,
-): LayoutNode | null {
-  if (!root || !contains(root, draggedId))
-    return root
+export function movePane(root: LayoutNode | null, draggedId: string, targetIds: string[], edge: DockEdge, span?: DockSpan): LayoutNode | null {
+  if (!root || !contains(root, draggedId)) return root
   const stay = targetIds.filter((id) => id !== draggedId)
-  if (stay.length === 0)
-    return root
+  if (stay.length === 0) return root
   const dragged = findPane(root, draggedId)
-  if (!dragged)
-    return root
+  if (!dragged) return root
   const without = liftPane(root, draggedId, span)
-  if (!without)
-    return dragged
+  if (!without) return dragged
   const resolved = smallestContaining(without, stay) ?? without
-  const split = edge === "left"
-    ? h(0.5, dragged, resolved)
-    : edge === "right"
-      ? h(0.5, resolved, dragged)
-      : edge === "top"
-        ? v(0.5, dragged, resolved)
-        : v(0.5, resolved, dragged)
+  const split = edge === "left" ? h(0.5, dragged, resolved) : edge === "right" ? h(0.5, resolved, dragged) : edge === "top" ? v(0.5, dragged, resolved) : v(0.5, resolved, dragged)
   const placed = replaceNode(without, resolved, split)
-  if (!span || span.width < 1 || span.height < 1)
-    return placed
-  if (stay.length > 1)
-    return fitGroupInsert(without, dragged, stay, edge, span, root)
+  if (!span || span.width < 1 || span.height < 1) return placed
+  if (stay.length > 1) return fitGroupInsert(without, dragged, stay, edge, span, root)
   return preserveWidths(placed, root, draggedId, resolved, edge, span)
 }
 
 // 複数パネルを割るとき、入れたパネルは元の幅と高さより大きくせず、対象の半分も超えない。
 // 割る範囲は、空白を埋めたあとの配置だけから決める。
-function fitGroupInsert(
-  lifted: LayoutNode,
-  dragged: LayoutNode,
-  stay: string[],
-  edge: DockEdge,
-  span: DockSpan,
-  origin: LayoutNode,
-): LayoutNode {
-  if (!("id" in dragged))
-    return lifted
+function fitGroupInsert(lifted: LayoutNode, dragged: LayoutNode, stay: string[], edge: DockEdge, span: DockSpan, origin: LayoutNode): LayoutNode {
+  if (!("id" in dragged)) return lifted
   const host = smallestContaining(lifted, stay) ?? lifted
   const liftedRects = measureRects(lifted, span.width, span.height)
   const slice = edgeSubtree(host, edge)
   const sliceRect = unionRect(liftedRects, idsOf(slice))
   const drag = measureRects(origin, span.width, span.height).get(dragged.id)
-  if (!sliceRect || !drag)
-    return lifted
+  if (!sliceRect || !drag) return lifted
   const horizontal = edge === "left" || edge === "right"
   const hostMain = horizontal ? sliceRect.width : sliceRect.height
   const originalMain = horizontal ? drag.width : drag.height
-  if (!(hostMain > 1))
-    return lifted
+  if (!(hostMain > 1)) return lifted
   const floor = Math.min(axisFloor(dragged.id, horizontal ? "h" : "v", hostMain), hostMain / 2)
   const size = Math.min(Math.max(Math.min(originalMain, hostMain / 2), floor), hostMain - floor)
   const share = size / hostMain
   const ratio = edge === "left" || edge === "top" ? share : 1 - share
-  const split = edge === "left"
-    ? h(ratio, dragged, slice)
-    : edge === "right"
-      ? h(ratio, slice, dragged)
-      : edge === "top"
-        ? v(ratio, dragged, slice)
-        : v(ratio, slice, dragged)
+  const split = edge === "left" ? h(ratio, dragged, slice) : edge === "right" ? h(ratio, slice, dragged) : edge === "top" ? v(ratio, dragged, slice) : v(ratio, slice, dragged)
   return replaceNode(lifted, slice, split)
 }
 
 // 挿入後も、入れたパネルと、その端に接するパネル以外は元の幅のままにする。
-export function dropWidthFraction(
-  root: LayoutNode | null,
-  draggedId: string,
-  targetIds: string[],
-  edge: DockEdge,
-  span?: DockSpan,
-): number {
-  if (!root || !span || edge === "top" || edge === "bottom")
-    return 0.5
+export function dropWidthFraction(root: LayoutNode | null, draggedId: string, targetIds: string[], edge: DockEdge, span?: DockSpan): number {
+  if (!root || !span || edge === "top" || edge === "bottom") return 0.5
   const moved = movePane(root, draggedId, targetIds, edge, span)
-  if (!moved)
-    return 0.5
+  if (!moved) return 0.5
   const dragged = measureRects(moved, span.width, span.height).get(draggedId)
   const lifted = liftPane(root, draggedId, span)
   const stay = targetIds.filter((id) => id !== draggedId)
-  if (!dragged || !lifted || stay.length === 0)
-    return 0.5
+  if (!dragged || !lifted || stay.length === 0) return 0.5
   const host = smallestContaining(lifted, stay) ?? lifted
   const hostWidth = subtreeSize(lifted, host, span.width, span.height)?.width ?? 0
-  if (!(hostWidth > 1))
-    return 0.5
+  if (!(hostWidth > 1)) return 0.5
   return Math.min(0.9, Math.max(0.1, dragged.width / hostWidth))
 }
 
-export function commitMove(
-  origin: LayoutNode | null,
-  draggedId: string | null,
-  targetIds: string[] | null,
-  edge: DockEdge | null,
-  span?: DockSpan,
-): LayoutNode | null {
-  if (!origin)
-    return origin
-  if (!draggedId || !targetIds || !edge)
-    return origin
+export function commitMove(origin: LayoutNode | null, draggedId: string | null, targetIds: string[] | null, edge: DockEdge | null, span?: DockSpan): LayoutNode | null {
+  if (!origin) return origin
+  if (!draggedId || !targetIds || !edge) return origin
   const moved = movePane(origin, draggedId, targetIds, edge, span)
-  if (moved && contains(moved, draggedId))
-    return moved
+  if (moved && contains(moved, draggedId)) return moved
   return origin
 }
 
-function preserveWidths(
-  placed: LayoutNode,
-  origin: LayoutNode,
-  draggedId: string,
-  target: LayoutNode,
-  edge: DockEdge,
-  span: DockSpan,
-): LayoutNode {
+function preserveWidths(placed: LayoutNode, origin: LayoutNode, draggedId: string, target: LayoutNode, edge: DockEdge, span: DockSpan): LayoutNode {
   const lifted = liftPane(origin, draggedId, span)
   const filled = lifted ? measureRects(lifted, span.width, span.height) : new Map<string, PaneRect>()
   const previous = measureRects(origin, span.width, span.height)
   const desired = new Map<string, number>()
-  for (const [id, rect] of filled)
-    desired.set(id, rect.width)
+  for (const [id, rect] of filled) desired.set(id, rect.width)
   const dragged = previous.get(draggedId)
-  if (dragged)
-    desired.set(draggedId, dragged.width)
+  if (dragged) desired.set(draggedId, dragged.width)
   const flex = new Set<string>()
   if (edge === "left" || edge === "right") {
     flex.add(draggedId)
-    for (const id of edgeLeaves(target, edge))
-      flex.add(id)
-  }
-  else if (fillsHeight(dragged, span.height)) {
+    for (const id of edgeLeaves(target, edge)) flex.add(id)
+  } else if (fillsHeight(dragged, span.height)) {
     // 高さいっぱいの列を上か下に重ねるとき、空白を埋めたあとの列幅を使う。
     const stay = idsOf(target)
     const host = unionX(filled, stay)
-    if (host)
-      desired.set(draggedId, host.width)
-    for (const [id] of filled)
-      if (!stay.includes(id))
-        flex.add(id)
-    if (flex.size === 0)
-      flex.add(draggedId)
-  }
-  else {
+    if (host) desired.set(draggedId, host.width)
+    for (const [id] of filled) if (!stay.includes(id)) flex.add(id)
+    if (flex.size === 0) flex.add(draggedId)
+  } else {
     flex.add(draggedId)
   }
   return applyWidths(placed, span.width, desired, flex, draggedId, span.width)
@@ -313,8 +218,7 @@ function unionX(rects: Map<string, PaneRect>, ids: string[]) {
   let x1 = Number.NEGATIVE_INFINITY
   for (const id of ids) {
     const rect = rects.get(id)
-    if (!rect)
-      continue
+    if (!rect) continue
     x0 = Math.min(x0, rect.x)
     x1 = Math.max(x1, rect.x + rect.width)
   }
@@ -322,23 +226,13 @@ function unionX(rects: Map<string, PaneRect>, ids: string[]) {
 }
 
 function edgeLeaves(node: LayoutNode, edge: "left" | "right"): string[] {
-  if ("id" in node)
-    return [node.id]
-  if (node.axis === "v")
-    return [...edgeLeaves(node.first, edge), ...edgeLeaves(node.second, edge)]
+  if ("id" in node) return [node.id]
+  if (node.axis === "v") return [...edgeLeaves(node.first, edge), ...edgeLeaves(node.second, edge)]
   return edgeLeaves(edge === "left" ? node.first : node.second, edge)
 }
 
-function applyWidths(
-  node: LayoutNode,
-  available: number,
-  desired: Map<string, number>,
-  flex: Set<string>,
-  draggedId: string,
-  dock: number,
-): LayoutNode {
-  if ("id" in node || !(available > 0))
-    return node
+function applyWidths(node: LayoutNode, available: number, desired: Map<string, number>, flex: Set<string>, draggedId: string, dock: number): LayoutNode {
+  if ("id" in node || !(available > 0)) return node
   if (node.axis === "v") {
     return {
       axis: "v",
@@ -358,34 +252,21 @@ function applyWidths(
   }
 }
 
-function fitColumns(
-  first: LayoutNode,
-  second: LayoutNode,
-  available: number,
-  desired: Map<string, number>,
-  flex: Set<string>,
-  draggedId: string,
-  dock: number,
-): { first: number; second: number } {
+function fitColumns(first: LayoutNode, second: LayoutNode, available: number, desired: Map<string, number>, flex: Set<string>, draggedId: string, dock: number): { first: number; second: number } {
   const aLock = lockWidth(first, desired, flex)
   const bLock = lockWidth(second, desired, flex)
-  if (aLock != null && bLock == null)
-    return shareLocked(aLock, available, true)
-  if (bLock != null && aLock == null)
-    return shareLocked(bLock, available, false)
+  if (aLock != null && bLock == null) return shareLocked(aLock, available, true)
+  if (bLock != null && aLock == null) return shareLocked(bLock, available, false)
   const aWant = aLock ?? wantWidth(first, desired, flex)
   const bWant = bLock ?? wantWidth(second, desired, flex)
   const sum = aWant + bWant
-  if (!(sum > 0))
-    return { first: available / 2, second: available / 2 }
+  if (!(sum > 0)) return { first: available / 2, second: available / 2 }
   if (sum <= available + 0.5) {
     const extra = Math.max(0, available - sum)
     const aFlex = hasFlex(first, flex)
     const bFlex = hasFlex(second, flex)
-    if (bFlex && !aFlex)
-      return { first: aWant, second: bWant + extra }
-    if (aFlex && !bFlex)
-      return { first: aWant + extra, second: bWant }
+    if (bFlex && !aFlex) return { first: aWant, second: bWant + extra }
+    if (aFlex && !bFlex) return { first: aWant + extra, second: bWant }
     const firstWidth = available * (aWant / sum)
     return { first: firstWidth, second: available - firstWidth }
   }
@@ -394,29 +275,24 @@ function fitColumns(
   let need = sum - available
   const shrinkEdgeFirst = contains(second, draggedId) && !contains(first, draggedId)
   const cut = (which: "a" | "b", min: number, flexSide: boolean) => {
-    if (!flexSide || need <= 0)
-      return
+    if (!flexSide || need <= 0) return
     const value = which === "a" ? a : b
     const spare = Math.max(0, value - min)
     const take = Math.min(spare, need)
     need -= take
-    if (which === "a")
-      a = value - take
-    else
-      b = value - take
+    if (which === "a") a = value - take
+    else b = value - take
   }
   const aMin = minWidth(first, desired, flex, dock)
   const bMin = minWidth(second, desired, flex, dock)
   if (shrinkEdgeFirst) {
     cut("a", aMin, hasFlex(first, flex))
     cut("b", bMin, hasFlex(second, flex))
-  }
-  else {
+  } else {
     cut("b", bMin, hasFlex(second, flex))
     cut("a", aMin, hasFlex(first, flex))
   }
-  if (!(a > 0) || !(b > 0) || a + b <= 0)
-    return { first: available / 2, second: available / 2 }
+  if (!(a > 0) || !(b > 0) || a + b <= 0) return { first: available / 2, second: available / 2 }
   if (Math.abs(a + b - available) > 0.5) {
     const firstWidth = available * (a / (a + b))
     return { first: firstWidth, second: available - firstWidth }
@@ -426,24 +302,19 @@ function fitColumns(
 
 function shareLocked(lock: number, available: number, lockIsFirst: boolean): { first: number; second: number } {
   const kept = Math.min(Math.max(1, lock), available - 1)
-  return lockIsFirst
-    ? { first: kept, second: available - kept }
-    : { second: kept, first: available - kept }
+  return lockIsFirst ? { first: kept, second: available - kept } : { second: kept, first: available - kept }
 }
 
 function lockWidth(node: LayoutNode, desired: Map<string, number>, flex: Set<string>): number | null {
-  if ("id" in node)
-    return flex.has(node.id) ? null : desired.get(node.id) ?? null
+  if ("id" in node) return flex.has(node.id) ? null : (desired.get(node.id) ?? null)
   const first = lockWidth(node.first, desired, flex)
   const second = lockWidth(node.second, desired, flex)
-  if (first == null || second == null)
-    return null
+  if (first == null || second == null) return null
   return node.axis === "v" ? Math.max(first, second) : first + second
 }
 
 function wantWidth(node: LayoutNode, desired: Map<string, number>, flex: Set<string>): number {
-  if ("id" in node)
-    return desired.get(node.id) ?? 0
+  if ("id" in node) return desired.get(node.id) ?? 0
   const first = wantWidth(node.first, desired, flex)
   const second = wantWidth(node.second, desired, flex)
   return node.axis === "v" ? Math.max(first, second) : first + second
@@ -460,8 +331,7 @@ function minWidth(node: LayoutNode, desired: Map<string, number>, flex: Set<stri
 }
 
 function hasFlex(node: LayoutNode, flex: Set<string>): boolean {
-  if ("id" in node)
-    return flex.has(node.id)
+  if ("id" in node) return flex.has(node.id)
   return hasFlex(node.first, flex) || hasFlex(node.second, flex)
 }
 
@@ -495,8 +365,7 @@ function unionRect(rects: Map<string, PaneRect>, ids: string[]): PaneRect | null
   let y1 = Number.NEGATIVE_INFINITY
   for (const id of ids) {
     const rect = rects.get(id)
-    if (!rect)
-      continue
+    if (!rect) continue
     x0 = Math.min(x0, rect.x)
     y0 = Math.min(y0, rect.y)
     x1 = Math.max(x1, rect.x + rect.width)
@@ -512,8 +381,7 @@ export function layoutHits(node: LayoutNode, span: DockSpan): { leaves: { id: st
   const walk = (current: LayoutNode) => {
     const ids = idsOf(current)
     const rect = unionRect(rects, ids)
-    if (!rect)
-      return
+    if (!rect) return
     regions.push({ ids, rect })
     if ("id" in current) {
       leaves.push({ id: current.id, rect })
@@ -527,70 +395,54 @@ export function layoutHits(node: LayoutNode, span: DockSpan): { leaves: { id: st
 }
 
 function edgeSubtree(node: LayoutNode, edge: DockEdge): LayoutNode {
-  if ("id" in node)
-    return node
+  if ("id" in node) return node
   if (edge === "left" || edge === "right") {
-    if (node.axis === "v")
-      return node
+    if (node.axis === "v") return node
     return edgeSubtree(edge === "left" ? node.first : node.second, edge)
   }
-  if (node.axis === "h")
-    return node
+  if (node.axis === "h") return node
   return edgeSubtree(edge === "top" ? node.first : node.second, edge)
 }
 
 function subtreeSize(node: LayoutNode, find: LayoutNode, width: number, height: number): { width: number; height: number } | null {
-  if (node === find)
-    return { width, height }
-  if ("id" in node)
-    return null
+  if (node === find) return { width, height }
+  if ("id" in node) return null
   const span = node.axis === "h" ? width : height
   const size = span * node.ratio
   if (node.axis === "h") {
-    return subtreeSize(node.first, find, size, height)
-      ?? subtreeSize(node.second, find, Math.max(0, width - size), height)
+    return subtreeSize(node.first, find, size, height) ?? subtreeSize(node.second, find, Math.max(0, width - size), height)
   }
-  return subtreeSize(node.first, find, width, size)
-    ?? subtreeSize(node.second, find, width, Math.max(0, height - size))
+  return subtreeSize(node.first, find, width, size) ?? subtreeSize(node.second, find, width, Math.max(0, height - size))
 }
 
 type ReadResult = { ok: true; node: LayoutNode | null } | { ok: false }
 
 function readNode(value: unknown, seen: Set<string>): ReadResult {
-  if (typeof value !== "object" || value === null)
-    return { ok: false }
+  if (typeof value !== "object" || value === null) return { ok: false }
   const record = value as Record<string, unknown>
   if (typeof record.id === "string") {
     if (record.id === "mic") {
-      if (seen.has("level") || seen.has("monitor"))
-        return { ok: false }
+      if (seen.has("level") || seen.has("monitor")) return { ok: false }
       seen.add("level")
       seen.add("monitor")
       return { ok: true, node: h(0.28, leaf("level"), leaf("monitor")) }
     }
-    if (seen.has(record.id))
-      return { ok: false }
+    if (seen.has(record.id)) return { ok: false }
     if (isKnownPane(record.id) || (!pluginsReady && isPluginPane(record.id))) {
       seen.add(record.id)
       return { ok: true, node: { id: record.id } }
     }
     // 入っていない外部パネルだけ外す。隣のパネルは残す。
-    if (record.id.startsWith(pluginPrefix))
-      return { ok: true, node: null }
+    if (record.id.startsWith(pluginPrefix)) return { ok: true, node: null }
     return { ok: false }
   }
-  if (record.axis !== "h" && record.axis !== "v")
-    return { ok: false }
-  if (typeof record.ratio !== "number" || !Number.isFinite(record.ratio) || record.ratio <= 0 || record.ratio >= 1)
-    return { ok: false }
+  if (record.axis !== "h" && record.axis !== "v") return { ok: false }
+  if (typeof record.ratio !== "number" || !Number.isFinite(record.ratio) || record.ratio <= 0 || record.ratio >= 1) return { ok: false }
   const first = readNode(record.first, seen)
   const second = readNode(record.second, seen)
-  if (!first.ok || !second.ok)
-    return { ok: false }
-  if (!first.node)
-    return second
-  if (!second.node)
-    return first
+  if (!first.ok || !second.ok) return { ok: false }
+  if (!first.node) return second
+  if (!second.node) return first
   return { ok: true, node: { axis: record.axis, ratio: record.ratio, first: first.node, second: second.node } }
 }
 
@@ -603,51 +455,36 @@ function v(ratio: number, first: LayoutNode, second: LayoutNode): LayoutNode {
 }
 
 function findPane(node: LayoutNode, id: string): LayoutNode | null {
-  if ("id" in node)
-    return node.id === id ? node : null
+  if ("id" in node) return node.id === id ? node : null
   return findPane(node.first, id) ?? findPane(node.second, id)
 }
 
-export function insertedRect(
-  root: LayoutNode | null,
-  draggedId: string,
-  targetIds: string[],
-  edge: DockEdge,
-  span?: DockSpan,
-): PaneRect | null {
-  if (!root || !span)
-    return null
+export function insertedRect(root: LayoutNode | null, draggedId: string, targetIds: string[], edge: DockEdge, span?: DockSpan): PaneRect | null {
+  if (!root || !span) return null
   const moved = movePane(root, draggedId, targetIds, edge, span)
-  if (!moved)
-    return null
+  if (!moved) return null
   return measureRects(moved, span.width, span.height).get(draggedId) ?? null
 }
 
 export function idsOf(node: LayoutNode): string[] {
-  if ("id" in node)
-    return [node.id]
+  if ("id" in node) return [node.id]
   return [...idsOf(node.first), ...idsOf(node.second)]
 }
 
 function smallestContaining(node: LayoutNode, ids: string[]): LayoutNode | null {
-  if (!ids.every((id) => contains(node, id)))
-    return null
+  if (!ids.every((id) => contains(node, id))) return null
   if (!("id" in node)) {
     const inFirst = smallestContaining(node.first, ids)
-    if (inFirst)
-      return inFirst
+    if (inFirst) return inFirst
     const inSecond = smallestContaining(node.second, ids)
-    if (inSecond)
-      return inSecond
+    if (inSecond) return inSecond
   }
   return node
 }
 
 function replaceNode(node: LayoutNode, find: LayoutNode, replacement: LayoutNode): LayoutNode {
-  if (node === find)
-    return replacement
-  if ("id" in node)
-    return node
+  if (node === find) return replacement
+  if ("id" in node) return node
   return {
     ...node,
     first: replaceNode(node.first, find, replacement),
@@ -656,71 +493,39 @@ function replaceNode(node: LayoutNode, find: LayoutNode, replacement: LayoutNode
 }
 
 function replace(node: LayoutNode, id: string, next: LayoutNode): LayoutNode {
-  if ("id" in node)
-    return node.id === id ? next : node
+  if ("id" in node) return node.id === id ? next : node
   return { ...node, first: replace(node.first, id, next), second: replace(node.second, id, next) }
 }
 
 function detach(node: LayoutNode, id: string, width: number, height: number): LayoutNode | null {
-  if ("id" in node)
-    return node.id === id ? null : node
+  if ("id" in node) return node.id === id ? null : node
   const horizontal = node.axis === "h"
   const span = horizontal ? width : height
   const firstSpan = span * node.ratio
   const secondSpan = span - firstSpan
-  const first = detach(
-    node.first,
-    id,
-    horizontal ? firstSpan : width,
-    horizontal ? height : firstSpan,
-  )
-  const second = detach(
-    node.second,
-    id,
-    horizontal ? secondSpan : width,
-    horizontal ? height : secondSpan,
-  )
-  if (first === node.first && second === node.second)
-    return node
-  if (!first && !second)
-    return null
-  if (!first)
-    return expandInto(second!, node.axis, 1 - node.ratio, true, span)
-  if (!second)
-    return expandInto(first, node.axis, node.ratio, false, span)
+  const first = detach(node.first, id, horizontal ? firstSpan : width, horizontal ? height : firstSpan)
+  const second = detach(node.second, id, horizontal ? secondSpan : width, horizontal ? height : secondSpan)
+  if (first === node.first && second === node.second) return node
+  if (!first && !second) return null
+  if (!first) return expandInto(second!, node.axis, 1 - node.ratio, true, span)
+  if (!second) return expandInto(first, node.axis, node.ratio, false, span)
   return { axis: node.axis, ratio: node.ratio, first, second }
 }
 
 // oldShare は、広げる前のこの節が親の中で占めていた割合。newShare まで広げる。
 // 増分は growAtStart のとき始端（左か上）、そうでないとき終端（右か下）に足す。
 // parentPx はその親の実寸。0 のときは下限の受け渡しをしない。
-function expandInto(
-  node: LayoutNode,
-  axis: "h" | "v",
-  oldShare: number,
-  growAtStart: boolean,
-  parentPx: number,
-): LayoutNode {
+function expandInto(node: LayoutNode, axis: "h" | "v", oldShare: number, growAtStart: boolean, parentPx: number): LayoutNode {
   return expandTo(node, axis, oldShare, 1, growAtStart, parentPx)
 }
 
-function expandTo(
-  node: LayoutNode,
-  axis: "h" | "v",
-  oldShare: number,
-  newShare: number,
-  growAtStart: boolean,
-  parentPx: number,
-): LayoutNode {
-  if (!(oldShare > 0) || !(newShare > 0) || Math.abs(newShare - oldShare) < 1e-9)
-    return node
-  if ("id" in node)
-    return node
+function expandTo(node: LayoutNode, axis: "h" | "v", oldShare: number, newShare: number, growAtStart: boolean, parentPx: number): LayoutNode {
+  if (!(oldShare > 0) || !(newShare > 0) || Math.abs(newShare - oldShare) < 1e-9) return node
+  if ("id" in node) return node
   if (node.axis !== axis) {
     const first = expandTo(node.first, axis, oldShare, newShare, growAtStart, parentPx)
     const second = expandTo(node.second, axis, oldShare, newShare, growAtStart, parentPx)
-    if (first === node.first && second === node.second)
-      return node
+    if (first === node.first && second === node.second) return node
     return { axis: node.axis, ratio: node.ratio, first, second }
   }
   const firstOld = oldShare * node.ratio
@@ -729,8 +534,7 @@ function expandTo(
   const secondNew = newShare - firstNew
   const first = expandTo(node.first, axis, firstOld, firstNew, growAtStart, firstNew * parentPx)
   const second = expandTo(node.second, axis, secondOld, secondNew, growAtStart, secondNew * parentPx)
-  if (!(parentPx > 1))
-    return { axis, ratio: firstNew / newShare, first, second }
+  if (!(parentPx > 1)) return { axis, ratio: firstNew / newShare, first, second }
   const farIsSecond = growAtStart
   const farPx = (farIsSecond ? secondNew : firstNew) * parentPx
   const nearPx = parentPx - farPx
@@ -738,8 +542,7 @@ function expandTo(
   const nearNode = farIsSecond ? first : second
   const deficit = shortfall(farNode, axis, farPx, parentPx)
   const shrunk = shrinkEdge(nearNode, axis, nearPx, !growAtStart, parentPx, deficit)
-  if (shrunk.shrunk < 0.5)
-    return { axis, ratio: firstNew / newShare, first, second }
+  if (shrunk.shrunk < 0.5) return { axis, ratio: firstNew / newShare, first, second }
   const grown = growShort(farNode, axis, farPx, farPx + shrunk.shrunk, parentPx)
   const nearPxNext = nearPx - shrunk.shrunk
   const farPxNext = farPx + shrunk.shrunk
@@ -752,13 +555,9 @@ function expandTo(
 }
 
 function shortfall(node: LayoutNode, axis: "h" | "v", px: number, span: number): number {
-  if ("id" in node)
-    return Math.max(0, axisFloor(node.id, axis, span) - px)
+  if ("id" in node) return Math.max(0, axisFloor(node.id, axis, span) - px)
   if (node.axis !== axis) {
-    return Math.max(
-      shortfall(node.first, axis, px, span),
-      shortfall(node.second, axis, px, span),
-    )
+    return Math.max(shortfall(node.first, axis, px, span), shortfall(node.second, axis, px, span))
   }
   const firstPx = px * node.ratio
   return shortfall(node.first, axis, firstPx, span) + shortfall(node.second, axis, px - firstPx, span)
@@ -766,13 +565,11 @@ function shortfall(node: LayoutNode, axis: "h" | "v", px: number, span: number):
 
 function growShort(node: LayoutNode, axis: "h" | "v", oldPx: number, newPx: number, span: number): LayoutNode {
   const extra = newPx - oldPx
-  if (!(extra > 0.5) || "id" in node)
-    return node
+  if (!(extra > 0.5) || "id" in node) return node
   if (node.axis !== axis) {
     const first = growShort(node.first, axis, oldPx, newPx, span)
     const second = growShort(node.second, axis, oldPx, newPx, span)
-    if (first === node.first && second === node.second)
-      return node
+    if (first === node.first && second === node.second) return node
     return { axis: node.axis, ratio: node.ratio, first, second }
   }
   const firstPx = oldPx * node.ratio
@@ -792,26 +589,13 @@ function growShort(node: LayoutNode, axis: "h" | "v", oldPx: number, newPx: numb
   }
 }
 
-function shrinkEdge(
-  node: LayoutNode,
-  axis: "h" | "v",
-  oldPx: number,
-  fromEnd: boolean,
-  span: number,
-  want: number,
-): { node: LayoutNode; shrunk: number } {
-  if (!(want > 0.5))
-    return { node, shrunk: 0 }
-  if ("id" in node)
-    return { node, shrunk: Math.min(want, Math.max(0, oldPx - axisFloor(node.id, axis, span))) }
+function shrinkEdge(node: LayoutNode, axis: "h" | "v", oldPx: number, fromEnd: boolean, span: number, want: number): { node: LayoutNode; shrunk: number } {
+  if (!(want > 0.5)) return { node, shrunk: 0 }
+  if ("id" in node) return { node, shrunk: Math.min(want, Math.max(0, oldPx - axisFloor(node.id, axis, span))) }
   if (node.axis !== axis) {
-    const spare = Math.min(
-      edgeSpare(node.first, axis, oldPx, fromEnd, span),
-      edgeSpare(node.second, axis, oldPx, fromEnd, span),
-    )
+    const spare = Math.min(edgeSpare(node.first, axis, oldPx, fromEnd, span), edgeSpare(node.second, axis, oldPx, fromEnd, span))
     const shrunk = Math.min(want, spare)
-    if (shrunk < 0.5)
-      return { node, shrunk: 0 }
+    if (shrunk < 0.5) return { node, shrunk: 0 }
     return {
       node: {
         axis: node.axis,
@@ -826,8 +610,7 @@ function shrinkEdge(
     const secondPx = oldPx * (1 - node.ratio)
     const firstPx = oldPx - secondPx
     const edge = shrinkEdge(node.second, axis, secondPx, true, span, want)
-    if (edge.shrunk < 0.5)
-      return { node, shrunk: 0 }
+    if (edge.shrunk < 0.5) return { node, shrunk: 0 }
     return {
       node: { axis, ratio: firstPx / (oldPx - edge.shrunk), first: node.first, second: edge.node },
       shrunk: edge.shrunk,
@@ -835,8 +618,7 @@ function shrinkEdge(
   }
   const firstPx = oldPx * node.ratio
   const edge = shrinkEdge(node.first, axis, firstPx, false, span, want)
-  if (edge.shrunk < 0.5)
-    return { node, shrunk: 0 }
+  if (edge.shrunk < 0.5) return { node, shrunk: 0 }
   return {
     node: {
       axis,
@@ -853,16 +635,12 @@ function edgeSpare(node: LayoutNode, axis: "h" | "v", oldPx: number, fromEnd: bo
 }
 
 function remove(node: LayoutNode, id: string): LayoutNode | null {
-  if ("id" in node)
-    return node.id === id ? null : node
+  if ("id" in node) return node.id === id ? null : node
   const first = remove(node.first, id)
   const second = remove(node.second, id)
-  if (!first)
-    return second
-  if (!second)
-    return first
-  if (first === node.first && second === node.second)
-    return node
+  if (!first) return second
+  if (!second) return first
+  if (first === node.first && second === node.second) return node
   return { ...node, first, second }
 }
 

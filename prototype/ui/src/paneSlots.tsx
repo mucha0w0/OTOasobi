@@ -17,8 +17,7 @@ export function usePaneSlots() {
 
 // 木から外れても、手の中のパネルは開いたままにする。
 export function openPaneIds(ids: readonly string[], held: string | null): string[] {
-  if (!held || ids.includes(held))
-    return ids as string[]
+  if (!held || ids.includes(held)) return ids as string[]
   return [...ids, held]
 }
 
@@ -27,36 +26,35 @@ export function PaneSlots({ ids, render, children }: { ids: string[]; render: (i
   const parkRef = useRef<HTMLDivElement>(null)
   const bodies = useRef(new Map<string, HTMLDivElement>())
   const sizes = useRef(new Map<string, Size>())
-  const slots = useMemo<Slots>(() => ({
-    remember(id, width, height) {
-      if (width >= 1 && height >= 1)
-        sizes.current.set(id, { width, height })
-    },
-    claim(id, host) {
-      const body = bodies.current.get(id)
-      if (!body || body.parentElement === host)
-        return
-      body.style.width = ""
-      body.style.height = ""
-      host.appendChild(body)
-    },
-    release(id, host) {
-      const body = bodies.current.get(id)
-      const park = parkRef.current
-      if (!body || !park || body.parentElement !== host)
-        return
-      const size = sizes.current.get(id)
-      if (size) {
-        body.style.width = `${size.width}px`
-        body.style.height = `${size.height}px`
-      }
-      park.appendChild(body)
-    },
-  }), [])
+  const slots = useMemo<Slots>(
+    () => ({
+      remember(id, width, height) {
+        if (width >= 1 && height >= 1) sizes.current.set(id, { width, height })
+      },
+      claim(id, host) {
+        const body = bodies.current.get(id)
+        if (!body || body.parentElement === host) return
+        body.style.width = ""
+        body.style.height = ""
+        host.appendChild(body)
+      },
+      release(id, host) {
+        const body = bodies.current.get(id)
+        const park = parkRef.current
+        if (!body || !park || body.parentElement !== host) return
+        const size = sizes.current.get(id)
+        if (size) {
+          body.style.width = `${size.width}px`
+          body.style.height = `${size.height}px`
+        }
+        park.appendChild(body)
+      },
+    }),
+    [],
+  )
   const ensure = useCallback((id: string) => {
     const found = bodies.current.get(id)
-    if (found)
-      return found
+    if (found) return found
     const body = document.createElement("div")
     body.className = "h-full min-h-0 min-w-0"
     body.dataset.paneBody = id
@@ -65,17 +63,14 @@ export function PaneSlots({ ids, render, children }: { ids: string[]; render: (i
   }, [])
   useLayoutEffect(() => {
     const park = parkRef.current
-    if (!park)
-      return
+    if (!park) return
     const open = new Set(ids)
     for (const id of ids) {
       const body = bodies.current.get(id)
-      if (body && !body.parentElement)
-        park.appendChild(body)
+      if (body && !body.parentElement) park.appendChild(body)
     }
     for (const [id, body] of bodies.current) {
-      if (open.has(id))
-        continue
+      if (open.has(id)) continue
       body.remove()
       bodies.current.delete(id)
       sizes.current.delete(id)
@@ -101,8 +96,7 @@ export function PaneHost({ id }: { id: string }) {
   const ref = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     const host = ref.current
-    if (!host || !slots)
-      return
+    if (!host || !slots) return
     slots.claim(id, host)
     return () => slots.release(id, host)
   }, [id, slots])

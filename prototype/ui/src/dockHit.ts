@@ -16,8 +16,7 @@ export type DropAim = {
 
 // 印の更新は、置き先が変わったときだけ。ポインタの移動そのものでは変えない。
 export function aimKey(aim: DropAim | null) {
-  if (!aim)
-    return ""
+  if (!aim) return ""
   const edge = aim.edge ?? ""
   const arms = aim.arms ? 1 : 0
   return `${edge}|${aim.hot ? 1 : 0}|${arms}|${aim.targetIds.join("\0")}`
@@ -34,12 +33,9 @@ const edges = ["left", "right", "top", "bottom"] as const
 export function armBox(target: ScreenBox, edge: DockEdge): ScreenBox {
   const cx = target.x + target.width / 2
   const cy = target.y + target.height / 2
-  if (edge === "left")
-    return { x: cx - armGap - armSize, y: cy - armSize / 2, width: armSize, height: armSize }
-  if (edge === "right")
-    return { x: cx + armGap, y: cy - armSize / 2, width: armSize, height: armSize }
-  if (edge === "top")
-    return { x: cx - armSize / 2, y: cy - armGap - armSize, width: armSize, height: armSize }
+  if (edge === "left") return { x: cx - armGap - armSize, y: cy - armSize / 2, width: armSize, height: armSize }
+  if (edge === "right") return { x: cx + armGap, y: cy - armSize / 2, width: armSize, height: armSize }
+  if (edge === "top") return { x: cx - armSize / 2, y: cy - armGap - armSize, width: armSize, height: armSize }
   return { x: cx - armSize / 2, y: cy + armGap, width: armSize, height: armSize }
 }
 
@@ -52,12 +48,9 @@ export function previewBox(half: ScreenBox, edge: "left" | "right", fraction: nu
 }
 
 export function halfBox(target: ScreenBox, edge: DockEdge): ScreenBox {
-  if (edge === "left")
-    return { x: target.x, y: target.y, width: target.width / 2, height: target.height }
-  if (edge === "right")
-    return { x: target.x + target.width / 2, y: target.y, width: target.width / 2, height: target.height }
-  if (edge === "top")
-    return { x: target.x, y: target.y, width: target.width, height: target.height / 2 }
+  if (edge === "left") return { x: target.x, y: target.y, width: target.width / 2, height: target.height }
+  if (edge === "right") return { x: target.x + target.width / 2, y: target.y, width: target.width / 2, height: target.height }
+  if (edge === "top") return { x: target.x, y: target.y, width: target.width, height: target.height / 2 }
   return { x: target.x, y: target.y + target.height / 2, width: target.width, height: target.height / 2 }
 }
 
@@ -65,22 +58,18 @@ export function hitDrop(leaves: HitLeaf[], regions: HitRegion[], draggedId: stri
   const leaf = leaves.find((item) => item.id !== draggedId && contains(item.rect, x, y))
   if (leaf) {
     const edge = hitArm(leaf.rect, x, y)
-    if (edge)
-      return { edge, targetIds: [leaf.id], highlight: halfBox(leaf.rect, edge), arms: leaf.rect, hot: true }
+    if (edge) return { edge, targetIds: [leaf.id], highlight: halfBox(leaf.rect, edge), arms: leaf.rect, hot: true }
   }
 
   let best: { region: HitRegion; edge: DockEdge; distance: number } | null = null
   for (const region of regions) {
-    if (!region.ids.some((id) => id !== draggedId))
-      continue
+    if (!region.ids.some((id) => id !== draggedId)) continue
     const found = edgeOf(region.rect, x, y)
-    if (!found)
-      continue
+    if (!found) continue
     const area = region.rect.width * region.rect.height
     const nearer = !best || found.distance < best.distance - 0.5
     const sameAndLarger = best != null && Math.abs(found.distance - best.distance) <= 0.5 && area > best.region.rect.width * best.region.rect.height + 0.5
-    if (!nearer && !sameAndLarger)
-      continue
+    if (!nearer && !sameAndLarger) continue
     best = { region, edge: found.edge, distance: found.distance }
   }
   if (best) {
@@ -94,23 +83,20 @@ export function hitDrop(leaves: HitLeaf[], regions: HitRegion[], draggedId: stri
       hot: false,
     }
   }
-  if (leaf)
-    return { edge: null, targetIds: [], highlight: null, arms: leaf.rect, hot: false }
+  if (leaf) return { edge: null, targetIds: [], highlight: null, arms: leaf.rect, hot: false }
   return null
 }
 
 function hitArm(target: ScreenBox, x: number, y: number): DockEdge | null {
   let best: DockEdge | null = null
   for (const edge of edges) {
-    if (contains(armBox(target, edge), x, y))
-      best = edge
+    if (contains(armBox(target, edge), x, y)) best = edge
   }
   return best
 }
 
 function edgeOf(rect: ScreenBox, x: number, y: number): { edge: DockEdge; distance: number } | null {
-  if (!contains(rect, x, y))
-    return null
+  if (!contains(rect, x, y)) return null
   let distance = x - rect.x
   let edge: DockEdge = "left"
   const right = rect.x + rect.width - x

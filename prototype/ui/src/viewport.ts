@@ -15,18 +15,11 @@ export function panRange(range: Range, fraction: number, duration: number): Rang
 
 const loudnessRangeDb = 40
 
-export function loudnessX(
-  index: number,
-  count: number,
-  duration: number,
-  view: Range,
-  width: number,
-): number {
+export function loudnessX(index: number, count: number, duration: number, view: Range, width: number): number {
   const shown = view.t1 > view.t0 ? view : { t0: 0, t1: duration }
   const span = shown.t1 - shown.t0
-  if (count < 1 || !(duration > 0) || !(span > 0) || !(width > 0))
-    return 0
-  const time = duration * (index + 0.5) / count
+  if (count < 1 || !(duration > 0) || !(span > 0) || !(width > 0)) return 0
+  const time = (duration * (index + 0.5)) / count
   return ((time - shown.t0) / span) * width
 }
 
@@ -34,15 +27,10 @@ export function loudnessLevel(value: number, peak: number): number {
   return Math.min(1, Math.max(0, (value - (peak - loudnessRangeDb)) / loudnessRangeDb))
 }
 
-export function imagePlacement(
-  source: Range,
-  view: Range,
-  width: number,
-): { x: number; width: number } {
+export function imagePlacement(source: Range, view: Range, width: number): { x: number; width: number } {
   const span = view.t1 - view.t0
   const sourceSpan = source.t1 - source.t0
-  if (!(span > 0) || !(sourceSpan > 0) || !(width > 0))
-    return { x: 0, width }
+  if (!(span > 0) || !(sourceSpan > 0) || !(width > 0)) return { x: 0, width }
   return {
     x: ((source.t0 - view.t0) / span) * width,
     width: (sourceSpan / span) * width,
@@ -50,8 +38,7 @@ export function imagePlacement(
 }
 
 function clampRange(start: number, span: number, duration: number): Range {
-  if (!(duration > 0))
-    return { t0: start, t1: start + span }
+  if (!(duration > 0)) return { t0: start, t1: start + span }
   const width = Math.min(span, duration)
   const t0 = Math.min(Math.max(0, start), duration - width)
   return { t0, t1: t0 + width }

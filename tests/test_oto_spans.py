@@ -168,7 +168,7 @@ class OtoSpanTests(unittest.TestCase):
             (folder / "oto.ini").write_bytes("い.wav=a い_C4#,0.000,200.000,-400.000,100.000,0.000\n".encode("cp932"))
             (bank / "prefix.map").write_bytes("C4\t\t_C4\r\n".encode("cp932"))
             (bank / "character.yaml").write_text(
-                "subbanks:\n- color: \"#\"\n  prefix: \"\"\n  suffix: \"#\"\n  tone_ranges:\n  - \"C1-B7\"\n",
+                'subbanks:\n- color: "#"\n  prefix: ""\n  suffix: "#"\n  tone_ranges:\n  - "C1-B7"\n',
                 encoding="utf-8",
             )
             prefixes, suffixes = alias_affixes(folder, bank)
@@ -195,7 +195,9 @@ class OtoSpanTests(unittest.TestCase):
             self.assertEqual(files[0].engine, "oto")
             self.assertEqual(skipped, [])
             self.assertFalse(cancelled)
-            picked, missing, _cancelled = oto_span_files(folder, [folder / "か.wav", folder / "あ.wav"], missing_line=True)
+            picked, missing, _cancelled = oto_span_files(
+                folder, [folder / "か.wav", folder / "あ.wav"], missing_line=True
+            )
             self.assertEqual([item.name for item in picked], ["か.wav"])
             self.assertEqual(missing, ["あ.wav（oto.iniに行がありません）"])
 

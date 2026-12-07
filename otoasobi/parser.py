@@ -382,9 +382,7 @@ def parse_stem(stem: str) -> list[Token]:
             entry = _lookup_mora(two)
             if entry is None and two[1] in SMALL_KANA:
                 entry = _combine_with_small(two[0], two[1])
-            if entry is not None and (
-                two in MORA_TABLE or _hira(two) in MORA_TABLE or two[1] in SMALL_KANA
-            ):
+            if entry is not None and (two in MORA_TABLE or _hira(two) in MORA_TABLE or two[1] in SMALL_KANA):
                 kind, cons, vow = entry
                 tokens.append(Token(kind, two, cons, vow))
                 i += 2

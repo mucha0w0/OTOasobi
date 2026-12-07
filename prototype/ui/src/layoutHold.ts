@@ -7,11 +7,9 @@ export function layoutHeld() {
 }
 
 export function setLayoutHold(next: boolean) {
-  if (holding === next)
-    return
+  if (holding === next) return
   holding = next
-  for (const listener of listeners)
-    listener(next)
+  for (const listener of listeners) listener(next)
 }
 
 export function subscribeLayoutHold(listener: (holding: boolean) => void) {

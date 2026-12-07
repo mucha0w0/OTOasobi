@@ -16,7 +16,7 @@ import { MenuBar } from "./MenuBar"
 import { OtoTable } from "./OtoTable"
 import { AnalyzePanel, OtoIni, OtoSettings } from "./OtoPanels"
 import { PluginFrame, type PluginContext } from "./PluginFrame"
-import { type PresetLists } from "./previewKeep"
+import type { PresetLists } from "./previewKeep"
 import type { BankEvent, EffectAudition, EffectsEvent, FrqSpecEvent, FrqViewEvent, LayoutTemplateItem, NoiseWaveEvent, OtoMark, OtoState, PageCommand, PluginItem, PluginReply, PrefixEvent, RecListEvent, RecLineInfo } from "./protocol"
 import { RecListPanel, RecScriptPanel } from "./RecPanels"
 import { LogBar, ToneRow, type NoticeTone } from "./notice"
@@ -41,11 +41,7 @@ function keptRows(files: { path: string; label: string }[]): TemplateGroup["item
   return files.map((item) => ({ name: item.path, label: item.label, hint: item.path }))
 }
 
-function templateGroups(
-  layout: LayoutTemplateItem[],
-  presets: PresetLists,
-  kept: { lists: { path: string; label: string }[]; guides: { path: string; label: string }[] },
-): TemplateGroup[] {
+function templateGroups(layout: LayoutTemplateItem[], presets: PresetLists, kept: { lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }): TemplateGroup[] {
   return [
     { id: "layout", title: "配置", items: layout },
     { id: "oto", title: "単独音", items: presets.oto },
@@ -429,20 +425,16 @@ export function EditorView(props: EditorProps) {
   function releaseGraphs() {
     window.cancelAnimationFrame(sharpenRef.current)
     const queue = [...bands.current]
-    for (const band of queue)
-      band.holdLayout(false)
+    for (const band of queue) band.holdLayout(false)
     sendPreview(rangeRef.current)
     let index = 0
     const step = () => {
       sharpenRef.current = 0
-      while (index < queue.length && !bands.current.has(queue[index]!))
-        index += 1
+      while (index < queue.length && !bands.current.has(queue[index]!)) index += 1
       const band = queue[index++]
-      if (!band)
-        return
+      if (!band) return
       band.sharpen()
-      if (index < queue.length)
-        sharpenRef.current = window.requestAnimationFrame(step)
+      if (index < queue.length) sharpenRef.current = window.requestAnimationFrame(step)
     }
     sharpenRef.current = window.requestAnimationFrame(() => {
       sharpenRef.current = window.requestAnimationFrame(step)
@@ -482,41 +474,9 @@ export function EditorView(props: EditorProps) {
           <PaneSlots
             ids={openPaneIds(layout ? idsOf(layout) : [], heldPane.current)}
             render={(id) => {
-              if (id === "explorer")
-                return (
-                  <Explorer
-                    folder={folder}
-                    voice={voice}
-                    tree={tree}
-                    current={pick.active}
-                    onFile={openExplorerFile}
-                    onSelect={(name) => sendRef.current({ type: "voice", name })}
-                  />
-                )
-              if (id === "file")
-                return (
-                  <FileList
-                    ref={fileListRef}
-                    folder={folder}
-                    names={names}
-                    selected={pick.selected}
-                    current={pick.active}
-                    onSelect={clickFile}
-                    onSelectAll={selectAllFiles}
-                  />
-                )
-              if (id === "aliasList")
-                return (
-                  <AliasList
-                    ref={aliasListRef}
-                    folder={folder}
-                    rows={aliasRows}
-                    selected={pick.selected}
-                    current={aliasCurrent}
-                    onSelect={clickAlias}
-                    onSelectAll={selectAllFiles}
-                  />
-                )
+              if (id === "explorer") return <Explorer folder={folder} voice={voice} tree={tree} current={pick.active} onFile={openExplorerFile} onSelect={(name) => sendRef.current({ type: "voice", name })} />
+              if (id === "file") return <FileList ref={fileListRef} folder={folder} names={names} selected={pick.selected} current={pick.active} onSelect={clickFile} onSelectAll={selectAllFiles} />
+              if (id === "aliasList") return <AliasList ref={aliasListRef} folder={folder} rows={aliasRows} selected={pick.selected} current={aliasCurrent} onSelect={clickAlias} onSelectAll={selectAllFiles} />
               if (id in graphKinds)
                 return (
                   <GraphBand
@@ -529,11 +489,9 @@ export function EditorView(props: EditorProps) {
                     onRange={onRange}
                     onFileStep={stepGraph}
                     onTune={(index, point, time) => {
-                      if (analyzingFile && sameName(analyzingFile, fileNameRef.current))
-                        return
+                      if (analyzingFile && sameName(analyzingFile, fileNameRef.current)) return
                       const key = (["offset", "overlap", "preutter", "consonant", "blank"] as const)[point]
-                      if (key)
-                        marksRef.current = marksRef.current.map((mark) => mark.index === index ? { ...mark, [key]: time } : mark)
+                      if (key) marksRef.current = marksRef.current.map((mark) => (mark.index === index ? { ...mark, [key]: time } : mark))
                       liveRef.current = null
                       modelRef.current = viewModel()
                       redraw()
@@ -551,8 +509,7 @@ export function EditorView(props: EditorProps) {
                       redraw()
                     }}
                     onSpans={(spans) => {
-                      if (analyzingFile && sameName(analyzingFile, fileNameRef.current))
-                        return
+                      if (analyzingFile && sameName(analyzingFile, fileNameRef.current)) return
                       spansRef.current = spans
                       draftRef.current = null
                       modelRef.current = viewModel()
@@ -584,7 +541,7 @@ export function EditorView(props: EditorProps) {
                     monitor={monitor}
                     setMonitor={setMonitor}
                     voice={voice}
-                    folders={tree.flatMap((row) => row.name === "" ? [] : [row.name])}
+                    folders={tree.flatMap((row) => (row.name === "" ? [] : [row.name]))}
                     onVoice={(name) => sendRef.current({ type: "voice", name })}
                     onCreateFolder={(name) => sendRef.current({ type: "voice", op: "create", name })}
                     send={(command) => sendRef.current(command)}
@@ -634,8 +591,7 @@ export function EditorView(props: EditorProps) {
                     activeWav={fileName}
                   />
                 )
-              if (id === "recScript")
-                return <RecScriptPanel line={recLine} next={recNext} outside={recOutside} />
+              if (id === "recScript") return <RecScriptPanel line={recLine} next={recNext} outside={recOutside} />
               if (id === "frq")
                 return (
                   <FrqPanel
@@ -652,12 +608,9 @@ export function EditorView(props: EditorProps) {
                     send={(command) => sendRef.current(command)}
                   />
                 )
-              if (id === "frqEdit")
-                return <FrqEditor view={frqView} spec={frqSpec} fileName={fileName} folder={folder} appearance={appearance} send={(command) => sendRef.current(command)} />
-              if (id === "otoParams")
-                return <OtoTable rows={oto?.rows ?? []} lockedFile={analyzingFile} pulse={sheetPulse} warn={onWarn} send={(command) => sendRef.current(command)} />
-              if (id === "level")
-                return <LevelPanel bus={bus} />
+              if (id === "frqEdit") return <FrqEditor view={frqView} spec={frqSpec} fileName={fileName} folder={folder} appearance={appearance} send={(command) => sendRef.current(command)} />
+              if (id === "otoParams") return <OtoTable rows={oto?.rows ?? []} lockedFile={analyzingFile} pulse={sheetPulse} warn={onWarn} send={(command) => sendRef.current(command)} />
+              if (id === "level") return <LevelPanel bus={bus} />
               if (id === "monitor")
                 return (
                   <MonitorPanel
@@ -671,31 +624,15 @@ export function EditorView(props: EditorProps) {
                     send={(command) => sendRef.current(command)}
                   />
                 )
-              if (id === "source")
-                return <EffectsPanel effects={effects} folder={folder} voice={voice} files={names} audition={effectAudition} wave={noiseWave} appearance={appearance} busy={Boolean(oto?.busy)} send={(command) => sendRef.current(command)} />
-              if (id === "bank")
-                return <BankPanel bank={bank} send={(command) => sendRef.current(command)} />
-              if (id === "map")
-                return <MapPanel map={prefixMap} send={(command) => sendRef.current(command)} />
-              if (id === "analyze")
-                return (
-                  <AnalyzePanel
-                    busy={Boolean(oto?.busy)}
-                    hasSelection={selectedNames.length > 0}
-                    onAll={() => setReanalyzeOpen(true)}
-                    onSelected={() => setOneOpen(true)}
-                    onOtoAll={() => setOtoAllOpen(true)}
-                    onOtoSelected={() => setOtoOneOpen(true)}
-                  />
-                )
-              if (id === "oto")
-                return <OtoSettings oto={oto} send={(command) => sendRef.current(command)} />
-              if (id === "otoIni")
-                return <OtoIni oto={oto} send={(command) => sendRef.current(command)} />
+              if (id === "source") return <EffectsPanel effects={effects} folder={folder} voice={voice} files={names} audition={effectAudition} wave={noiseWave} appearance={appearance} busy={Boolean(oto?.busy)} send={(command) => sendRef.current(command)} />
+              if (id === "bank") return <BankPanel bank={bank} send={(command) => sendRef.current(command)} />
+              if (id === "map") return <MapPanel map={prefixMap} send={(command) => sendRef.current(command)} />
+              if (id === "analyze") return <AnalyzePanel busy={Boolean(oto?.busy)} hasSelection={selectedNames.length > 0} onAll={() => setReanalyzeOpen(true)} onSelected={() => setOneOpen(true)} onOtoAll={() => setOtoAllOpen(true)} onOtoSelected={() => setOtoOneOpen(true)} />
+              if (id === "oto") return <OtoSettings oto={oto} send={(command) => sendRef.current(command)} />
+              if (id === "otoIni") return <OtoIni oto={oto} send={(command) => sendRef.current(command)} />
               if (id.startsWith("plugin.")) {
                 const plugin = plugins.find((item) => pluginPaneId(item.id) === id)
-                if (!plugin)
-                  return null
+                if (!plugin) return null
                 const pluginContext: PluginContext = {
                   theme: resolved,
                   accent: accentPaint.fill,
@@ -703,14 +640,7 @@ export function EditorView(props: EditorProps) {
                   file: fileName,
                   selected: selectedNames,
                 }
-                return (
-                  <PluginFrame
-                    item={plugin}
-                    context={pluginContext}
-                    onCall={(command) => sendRef.current(command)}
-                    bind={bindPlugin}
-                  />
-                )
+                return <PluginFrame item={plugin} context={pluginContext} onCall={(command) => sendRef.current(command)} bind={bindPlugin} />
               }
               return null
             }}
@@ -721,10 +651,8 @@ export function EditorView(props: EditorProps) {
               boxes={boxes}
               heldPane={heldPane}
               onChange={(next, persist) => {
-                if (persist)
-                  commitLayout(next)
-                else
-                  setLayout(next)
+                if (persist) commitLayout(next)
+                else setLayout(next)
               }}
               onRatio={(next) => commitLayout(next, true)}
               onResizing={(holding) => {
@@ -732,8 +660,7 @@ export function EditorView(props: EditorProps) {
                 if (holding) {
                   window.cancelAnimationFrame(sharpenRef.current)
                   sharpenRef.current = 0
-                  for (const band of bands.current)
-                    band.holdLayout(true)
+                  for (const band of bands.current) band.holdLayout(true)
                   return
                 }
                 releaseGraphs()
@@ -769,13 +696,7 @@ export function EditorView(props: EditorProps) {
           <div className="mt-4 w-full max-w-md text-left text-sm">
             <p className="mb-1 text-[var(--muted)]">最近開いたプロジェクト</p>
             {recentFolders.map((item) => (
-              <button
-                key={item.path}
-                type="button"
-                className="block w-full truncate rounded px-2 py-1 text-left hover:bg-[var(--line)]"
-                title={item.path}
-                onClick={() => sendRef.current({ type: "openRecent", path: item.path })}
-              >
+              <button key={item.path} type="button" className="block w-full truncate rounded px-2 py-1 text-left hover:bg-[var(--line)]" title={item.path} onClick={() => sendRef.current({ type: "openRecent", path: item.path })}>
                 {item.name}
               </button>
             ))}
@@ -792,8 +713,7 @@ export function EditorView(props: EditorProps) {
               event.preventDefault()
               const place = (createMode === "record" ? recordPlace : existingPlace).trim()
               const name = (createMode === "record" ? recordName : existingName).trim()
-              if (creating || name.length === 0 || place.length === 0)
-                return
+              if (creating || name.length === 0 || place.length === 0) return
               if (!connected) {
                 setCreateError("ホストに接続していません")
                 return
@@ -808,14 +728,19 @@ export function EditorView(props: EditorProps) {
               <Segmented
                 label="開始方法"
                 value={createMode}
-                options={[["record", "録音から開始"], ["existing", "既存フォルダから開始"]]}
+                options={[
+                  ["record", "録音から開始"],
+                  ["existing", "既存フォルダから開始"],
+                ]}
                 onChange={(mode) => {
                   setCreateMode(mode)
                   setCreateError("")
                 }}
               />
             </div>
-            <label className="mt-3 block text-sm" htmlFor="project-place">フォルダ</label>
+            <label className="mt-3 block text-sm" htmlFor="project-place">
+              フォルダ
+            </label>
             <div className="mt-1 flex gap-2">
               <input
                 id="project-place"
@@ -823,42 +748,34 @@ export function EditorView(props: EditorProps) {
                 value={createMode === "record" ? recordPlace : existingPlace}
                 placeholder="フォルダのパス"
                 onChange={(event) => {
-                  if (createMode === "record")
-                    setRecordPlace(event.target.value)
+                  if (createMode === "record") setRecordPlace(event.target.value)
                   else {
                     setExistingPlace(event.target.value)
                     setExistingName("")
                   }
                 }}
                 onBlur={(event) => {
-                  if (createMode !== "existing")
-                    return
+                  if (createMode !== "existing") return
                   const path = event.currentTarget.value.trim()
-                  if (path !== event.currentTarget.value)
-                    setExistingPlace(path)
-                  if (path.length > 0)
-                    sendRef.current({ type: "readProjectName", parent: path })
+                  if (path !== event.currentTarget.value) setExistingPlace(path)
+                  if (path.length > 0) sendRef.current({ type: "readProjectName", parent: path })
                 }}
               />
-              <button
-                type="button"
-                className="ghost-button shrink-0"
-                onClick={() => sendRef.current({ type: "pickProjectPlace", which: createMode })}
-              >
+              <button type="button" className="ghost-button shrink-0" onClick={() => sendRef.current({ type: "pickProjectPlace", which: createMode })}>
                 フォルダを選ぶ
               </button>
             </div>
-            <label className="mt-3 block text-sm" htmlFor="project-name">音源の名前</label>
+            <label className="mt-3 block text-sm" htmlFor="project-name">
+              音源の名前
+            </label>
             <input
               id="project-name"
               className="field mt-1 w-full"
               value={createMode === "record" ? recordName : existingName}
               placeholder="音源の名前"
               onChange={(event) => {
-                if (createMode === "record")
-                  setRecordName(event.target.value)
-                else
-                  setExistingName(event.target.value)
+                if (createMode === "record") setRecordName(event.target.value)
+                else setExistingName(event.target.value)
               }}
             />
             {createError && <ToneRow tone="error">{createError}</ToneRow>}
@@ -873,11 +790,7 @@ export function EditorView(props: EditorProps) {
               >
                 キャンセル
               </button>
-              <button
-                type="submit"
-                className="accent-button flex-1"
-                disabled={creating || (createMode === "record" ? recordName : existingName).trim().length === 0 || (createMode === "record" ? recordPlace : existingPlace).trim().length === 0}
-              >
+              <button type="submit" className="accent-button flex-1" disabled={creating || (createMode === "record" ? recordName : existingName).trim().length === 0 || (createMode === "record" ? recordPlace : existingPlace).trim().length === 0}>
                 作成
               </button>
             </div>
@@ -894,8 +807,7 @@ export function EditorView(props: EditorProps) {
             onSubmit={(event) => {
               event.preventDefault()
               const name = templateName.trim()
-              if (!name)
-                return
+              if (!name) return
               sendRef.current({ type: "template", op: "save", name })
               setTemplateOpen(false)
             }}
@@ -915,8 +827,12 @@ export function EditorView(props: EditorProps) {
               }}
             />
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setTemplateOpen(false)}>キャンセル</button>
-              <button type="submit" className="accent-button flex-1" disabled={templateName.trim().length === 0}>保存</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setTemplateOpen(false)}>
+                キャンセル
+              </button>
+              <button type="submit" className="accent-button flex-1" disabled={templateName.trim().length === 0}>
+                保存
+              </button>
             </div>
           </form>
         </div>
@@ -934,8 +850,12 @@ export function EditorView(props: EditorProps) {
             <h2 className="text-base font-semibold">設定を保存</h2>
             <input className="field mt-3 w-full" value={saveName} placeholder="設定名" onChange={(event) => setSaveName(event.target.value)} />
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setSaveOpen(false)}>キャンセル</button>
-              <button type="submit" className="accent-button flex-1">保存</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setSaveOpen(false)}>
+                キャンセル
+              </button>
+              <button type="submit" className="accent-button flex-1">
+                保存
+              </button>
             </div>
           </form>
         </div>
@@ -946,7 +866,9 @@ export function EditorView(props: EditorProps) {
             <h2 className="text-base font-semibold">設定を上書きしますか？</h2>
             <p className="mt-2 text-sm">「{replaceName}」は既にあります。いまの設定で置き換えます。</p>
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setReplaceName(null)}>キャンセル</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setReplaceName(null)}>
+                キャンセル
+              </button>
               <button
                 type="button"
                 className="accent-button flex-1"
@@ -982,7 +904,9 @@ export function EditorView(props: EditorProps) {
                 ))}
               </div>
             ) : null}
-            <button type="button" className="ghost-button mt-4 w-full" onClick={() => setLoadOpen(false)}>閉じる</button>
+            <button type="button" className="ghost-button mt-4 w-full" onClick={() => setLoadOpen(false)}>
+              閉じる
+            </button>
           </div>
         </div>
       )}
@@ -992,7 +916,9 @@ export function EditorView(props: EditorProps) {
             <h2 className="text-base font-semibold">すべてのデータを解析します</h2>
             <p className="mt-2 text-sm">フォルダ内の WAV をすべて解析します。</p>
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setReanalyzeOpen(false)}>いいえ</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setReanalyzeOpen(false)}>
+                いいえ
+              </button>
               <button
                 type="button"
                 className="accent-button flex-1"
@@ -1011,13 +937,11 @@ export function EditorView(props: EditorProps) {
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
           <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
             <h2 className="text-base font-semibold">選択した音声だけを解析します</h2>
-            <p className="mt-2 text-sm">
-              {selectedNames.length > 1
-                ? `${selectedNames.length} 件を解析し、いまの結果へ足します。`
-                : `${selectedNames[0] ?? fileName} を解析し、いまの結果へ足します。`}
-            </p>
+            <p className="mt-2 text-sm">{selectedNames.length > 1 ? `${selectedNames.length} 件を解析し、いまの結果へ足します。` : `${selectedNames[0] ?? fileName} を解析し、いまの結果へ足します。`}</p>
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setOneOpen(false)}>いいえ</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setOneOpen(false)}>
+                いいえ
+              </button>
               <button
                 type="button"
                 className="accent-button flex-1"
@@ -1042,7 +966,9 @@ export function EditorView(props: EditorProps) {
             <h2 className="text-base font-semibold">すべてのファイルの区間を oto.ini から作ります</h2>
             <p className="mt-2 text-sm">フォルダの oto.ini から区間を作ります。</p>
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setOtoAllOpen(false)}>いいえ</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setOtoAllOpen(false)}>
+                いいえ
+              </button>
               <button
                 type="button"
                 className="accent-button flex-1"
@@ -1061,13 +987,11 @@ export function EditorView(props: EditorProps) {
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
           <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
             <h2 className="text-base font-semibold">選択したファイルの区間を oto.ini から作ります</h2>
-            <p className="mt-2 text-sm">
-              {selectedNames.length > 1
-                ? `${selectedNames.length} 件の区間を oto.ini から作り、いまの結果へ足します。`
-                : `${selectedNames[0] ?? fileName} の区間を oto.ini から作り、いまの結果へ足します。`}
-            </p>
+            <p className="mt-2 text-sm">{selectedNames.length > 1 ? `${selectedNames.length} 件の区間を oto.ini から作り、いまの結果へ足します。` : `${selectedNames[0] ?? fileName} の区間を oto.ini から作り、いまの結果へ足します。`}</p>
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setOtoOneOpen(false)}>いいえ</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setOtoOneOpen(false)}>
+                いいえ
+              </button>
               <button
                 type="button"
                 className="accent-button flex-1"
@@ -1092,15 +1016,16 @@ export function EditorView(props: EditorProps) {
             <h2 className="text-base font-semibold">録音を上書きしますか？</h2>
             <p className="mt-2 text-sm">{overwriteWav} は既にあります。</p>
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setOverwriteWav(null)}>キャンセル</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setOverwriteWav(null)}>
+                キャンセル
+              </button>
               <button
                 type="button"
                 className="accent-button flex-1"
                 onClick={() => {
                   const line = recIndexRef.current == null ? null : recListRef.current?.lines[recIndexRef.current]
                   setOverwriteWav(null)
-                  if (line)
-                    sendRecord(line.sing)
+                  if (line) sendRecord(line.sing)
                 }}
               >
                 上書きする
@@ -1157,13 +1082,11 @@ export function EditorView(props: EditorProps) {
             <h2 className="text-base font-semibold">{updatePrompt.title}</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm">{updatePrompt.body}</p>
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setUpdatePrompt(null)}>閉じる</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setUpdatePrompt(null)}>
+                閉じる
+              </button>
               {updatePrompt.phase === "prompt" && (
-                <button
-                  type="button"
-                  className="accent-button flex-1"
-                  onClick={() => sendRef.current({ type: "update", op: "apply" })}
-                >
+                <button type="button" className="accent-button flex-1" onClick={() => sendRef.current({ type: "update", op: "apply" })}>
                   更新する
                 </button>
               )}

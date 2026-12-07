@@ -160,8 +160,7 @@ function sameExcept(before: Map<string, number>, after: Map<string, number>, dra
   expect(after.size).toBe(before.size)
   const skip = pathKey(dragged)
   for (const [key, value] of before) {
-    if (key === skip)
-      continue
+    if (key === skip) continue
     expect(after.get(key)).toBeCloseTo(value, 0)
   }
 }

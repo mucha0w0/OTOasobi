@@ -8,27 +8,7 @@ import type { EffectAudition, EffectsEvent, NoiseWaveEvent, PageCommand } from "
 
 const bands = [63, 125, 250, 500, 1000, 2000, 4000, 8000]
 
-export function EffectsPanel({
-  effects,
-  folder,
-  voice,
-  files,
-  audition,
-  wave,
-  appearance,
-  busy,
-  send,
-}: {
-  effects: EffectsEvent | null
-  folder: string
-  voice: string
-  files: string[]
-  audition: EffectAudition
-  wave: NoiseWaveEvent | null
-  appearance: string
-  busy: boolean
-  send: (command: PageCommand) => void
-}) {
+export function EffectsPanel({ effects, folder, voice, files, audition, wave, appearance, busy, send }: { effects: EffectsEvent | null; folder: string; voice: string; files: string[]; audition: EffectAudition; wave: NoiseWaveEvent | null; appearance: string; busy: boolean; send: (command: PageCommand) => void }) {
   const folderKey = `${folder}\0${voice}`
   const [form, setForm] = useState(effects)
   const [confirm, setConfirm] = useState(false)
@@ -49,29 +29,25 @@ export function EffectsPanel({
   const file = files.find((name) => sameName(name, stored)) ?? ""
   useEffect(() => {
     setForm(effects)
-    if (!effects?.noiseMessage)
-      setDraft(null)
+    if (!effects?.noiseMessage) setDraft(null)
   }, [effects])
   useEffect(() => {
     setAsked("")
   }, [audition])
   useEffect(() => {
-    if (!stored || files.some((name) => sameName(name, stored)))
-      return
+    if (!stored || files.some((name) => sameName(name, stored))) return
     setAsked("")
     sendRef.current({ type: "effects", op: "auditionStop" })
   }, [files, stored])
   const playing = playKey === folderKey && audition.playing && sameName(audition.file, file) ? audition.which : ""
   const shown = asked || playing
   function choose(next: string) {
-    setPicks((prev) => prev[folderKey] === next ? prev : { ...prev, [folderKey]: next })
+    setPicks((prev) => (prev[folderKey] === next ? prev : { ...prev, [folderKey]: next }))
     setAsked("")
-    if (audition.playing || asked)
-      send({ type: "effects", op: "auditionStop" })
+    if (audition.playing || asked) send({ type: "effects", op: "auditionStop" })
   }
   function toggle(which: "before" | "after") {
-    if (!file)
-      return
+    if (!file) return
     if (shown === which) {
       setAsked("")
       send({ type: "effects", op: "auditionStop" })
@@ -81,8 +57,7 @@ export function EffectsPanel({
     setPlayKey(folderKey)
     send({ type: "effects", op: "audition", which, file })
   }
-  if (!form)
-    return <p className="p-3 text-sm text-[var(--muted)]">エフェクトの設定を読み込んでいます。</p>
+  if (!form) return <p className="p-3 text-sm text-[var(--muted)]">エフェクトの設定を読み込んでいます。</p>
 
   function push(next: EffectsEvent) {
     setForm({ ...next, preset: "カスタム" })
@@ -111,7 +86,11 @@ export function EffectsPanel({
           プリセット
           <select className="field min-w-0 w-full" value={form.preset} onChange={(event) => send({ type: "effects", op: "preset", name: event.target.value })}>
             <option value="カスタム">カスタム</option>
-            {form.presets.filter((name) => name !== "カスタム").map((name) => <option key={name}>{name}</option>)}
+            {form.presets
+              .filter((name) => name !== "カスタム")
+              .map((name) => (
+                <option key={name}>{name}</option>
+              ))}
           </select>
         </label>
         <Audition title="適用前" files={files} file={file} playing={shown === "before"} onFile={choose} onToggle={() => toggle("before")} />
@@ -131,26 +110,23 @@ export function EffectsPanel({
               }}
             >
               <option value="">{noiseFiles(form).length === 0 && !form.noiseFile ? "WAV がありません" : "選択しない"}</option>
-              {noiseFiles(form).map((name) => <option key={name}>{name}</option>)}
+              {noiseFiles(form).map((name) => (
+                <option key={name}>{name}</option>
+              ))}
             </select>
           </label>
-          {form.noiseFile && (
-            <NoiseBody
-              form={form}
-              wave={wave}
-              appearance={appearance}
-              draft={draft}
-              setDraft={setDraft}
-              send={send}
-            />
-          )}
+          {form.noiseFile && <NoiseBody form={form} wave={wave} appearance={appearance} draft={draft} setDraft={setDraft} send={send} />}
           {form.noiseMessage && <p className="text-[var(--danger)]">{form.noiseMessage}</p>}
         </Block>
         <Block title="ハイパス" on={form.highpassEnabled} setOn={(highpassEnabled) => push({ ...form, highpassEnabled })}>
           <Slider label="周波数" min={20} max={200} step={1} value={form.highpassHz} suffix=" Hz" onChange={(highpassHz) => push({ ...form, highpassHz })} />
           <label className="mt-2 flex gap-3">
-            <span><input type="radio" checked={form.highpassSlope === 12} onChange={() => push({ ...form, highpassSlope: 12 })} /> 12 dB/oct</span>
-            <span><input type="radio" checked={form.highpassSlope === 24} onChange={() => push({ ...form, highpassSlope: 24 })} /> 24 dB/oct</span>
+            <span>
+              <input type="radio" checked={form.highpassSlope === 12} onChange={() => push({ ...form, highpassSlope: 12 })} /> 12 dB/oct
+            </span>
+            <span>
+              <input type="radio" checked={form.highpassSlope === 24} onChange={() => push({ ...form, highpassSlope: 24 })} /> 24 dB/oct
+            </span>
           </label>
         </Block>
         <Block title="イコライザー" on={form.eqEnabled} setOn={(eqEnabled) => push({ ...form, eqEnabled })}>
@@ -165,8 +141,7 @@ export function EffectsPanel({
               suffix=" dB"
               onChange={(value) => {
                 const gains = form.gains.slice(0, 8)
-                while (gains.length < 8)
-                  gains.push(0)
+                while (gains.length < 8) gains.push(0)
                 gains[index] = value
                 push({ ...form, gains })
               }}
@@ -184,15 +159,22 @@ export function EffectsPanel({
       <div className="grid gap-3 border-t border-[var(--line)] p-3">
         <Audition title="適用後" files={files} file={file} playing={shown === "after"} onFile={choose} onToggle={() => toggle("after")} />
         {blocked && <ToneRow tone="error">{blocked}</ToneRow>}
-        <button type="button" className="accent-button w-full" disabled={busy} onClick={() => {
-          if (form.noiseEnabled && !form.noiseReady) {
-            setBlocked("ノイズサプレッサーがオンです。原音から無音の範囲を選んでから、適用してください。")
-            return
-          }
-          setBlocked("")
-          setClearAnalysis(true)
-          setConfirm(true)
-        }}>適用</button>
+        <button
+          type="button"
+          className="accent-button w-full"
+          disabled={busy}
+          onClick={() => {
+            if (form.noiseEnabled && !form.noiseReady) {
+              setBlocked("ノイズサプレッサーがオンです。原音から無音の範囲を選んでから、適用してください。")
+              return
+            }
+            setBlocked("")
+            setClearAnalysis(true)
+            setConfirm(true)
+          }}
+        >
+          適用
+        </button>
       </div>
       {confirm && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
@@ -202,24 +184,32 @@ export function EffectsPanel({
             {form.noiseNote && <p className="mt-2 text-sm">{form.noiseNote}</p>}
             <div className="mt-3 grid gap-1" role="radiogroup" aria-label="解析データ">
               <p className="text-sm">解析データ</p>
-              {([
-                [true, "消す"],
-                [false, "残す"],
-              ] as const).map(([clear, label]) => (
+              {(
+                [
+                  [true, "消す"],
+                  [false, "残す"],
+                ] as const
+              ).map(([clear, label]) => (
                 <label key={label} className="flex items-start gap-2 text-sm">
-                  <input
-                    type="radio"
-                    name="effects-analysis"
-                    checked={clearAnalysis === clear}
-                    onChange={() => setClearAnalysis(clear)}
-                  />
+                  <input type="radio" name="effects-analysis" checked={clearAnalysis === clear} onChange={() => setClearAnalysis(clear)} />
                   {label}
                 </label>
               ))}
             </div>
             <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setConfirm(false)}>いいえ</button>
-              <button type="button" className="accent-button flex-1" onClick={() => { setConfirm(false); send({ type: "effects", op: "apply", clear: clearAnalysis }) }}>はい</button>
+              <button type="button" className="ghost-button flex-1" onClick={() => setConfirm(false)}>
+                いいえ
+              </button>
+              <button
+                type="button"
+                className="accent-button flex-1"
+                onClick={() => {
+                  setConfirm(false)
+                  send({ type: "effects", op: "apply", clear: clearAnalysis })
+                }}
+              >
+                はい
+              </button>
             </div>
           </div>
         </div>
@@ -228,43 +218,18 @@ export function EffectsPanel({
   )
 }
 
-function Audition({
-  title,
-  files,
-  file,
-  playing,
-  onFile,
-  onToggle,
-}: {
-  title: string
-  files: string[]
-  file: string
-  playing: boolean
-  onFile: (file: string) => void
-  onToggle: () => void
-}) {
+function Audition({ title, files, file, playing, onFile, onToggle }: { title: string; files: string[]; file: string; playing: boolean; onFile: (file: string) => void; onToggle: () => void }) {
   return (
     <section className="grid min-w-0 gap-2">
       <p className="section-title">{title}</p>
       <div className="flex min-w-0 items-center gap-2">
-        <select
-          className="field min-w-0 flex-1"
-          aria-label={title}
-          value={file}
-          disabled={files.length === 0}
-          onChange={(event) => onFile(event.target.value)}
-        >
+        <select className="field min-w-0 flex-1" aria-label={title} value={file} disabled={files.length === 0} onChange={(event) => onFile(event.target.value)}>
           <option value="">{files.length === 0 ? "WAV がありません" : "選択しない"}</option>
-          {files.map((name) => <option key={name}>{name}</option>)}
+          {files.map((name) => (
+            <option key={name}>{name}</option>
+          ))}
         </select>
-        <button
-          type="button"
-          className="ghost-button monitor-play"
-          aria-label={playing ? "停止" : "再生"}
-          title={playing ? "停止" : "再生"}
-          disabled={!file}
-          onClick={onToggle}
-        >
+        <button type="button" className="ghost-button monitor-play" aria-label={playing ? "停止" : "再生"} title={playing ? "停止" : "再生"} disabled={!file} onClick={onToggle}>
           {playing ? <IconStop /> : <IconPlay />}
         </button>
       </div>
@@ -273,26 +238,10 @@ function Audition({
 }
 
 function noiseFiles(form: EffectsEvent) {
-  return form.noiseFile && !form.noiseFiles.includes(form.noiseFile)
-    ? [...form.noiseFiles, form.noiseFile]
-    : form.noiseFiles
+  return form.noiseFile && !form.noiseFiles.includes(form.noiseFile) ? [...form.noiseFiles, form.noiseFile] : form.noiseFiles
 }
 
-function NoiseBody({
-  form,
-  wave,
-  appearance,
-  draft,
-  setDraft,
-  send,
-}: {
-  form: EffectsEvent
-  wave: NoiseWaveEvent | null
-  appearance: string
-  draft: { start: number; end: number } | null
-  setDraft: (draft: { start: number; end: number } | null) => void
-  send: (command: PageCommand) => void
-}) {
+function NoiseBody({ form, wave, appearance, draft, setDraft, send }: { form: EffectsEvent; wave: NoiseWaveEvent | null; appearance: string; draft: { start: number; end: number } | null; setDraft: (draft: { start: number; end: number } | null) => void; send: (command: PageCommand) => void }) {
   const shown = wave && sameName(wave.file, form.noiseFile) ? wave : null
   const range = draft ?? (form.noiseReady ? { start: form.noiseStart, end: form.noiseEnd } : null)
   return (
@@ -317,17 +266,7 @@ function NoiseBody({
   )
 }
 
-function Block({
-  title,
-  on,
-  setOn,
-  children,
-}: {
-  title: string
-  on: boolean
-  setOn: (on: boolean) => void
-  children: ReactNode
-}) {
+function Block({ title, on, setOn, children }: { title: string; on: boolean; setOn: (on: boolean) => void; children: ReactNode }) {
   return (
     <section className="grid min-w-0 gap-2">
       <label className="section-title flex items-center gap-2">
@@ -339,28 +278,15 @@ function Block({
   )
 }
 
-function Slider({
-  label,
-  min,
-  max,
-  step,
-  value,
-  suffix,
-  onChange,
-}: {
-  label: string
-  min: number
-  max: number
-  step: number
-  value: number
-  suffix: string
-  onChange: (value: number) => void
-}) {
+function Slider({ label, min, max, step, value, suffix, onChange }: { label: string; min: number; max: number; step: number; value: number; suffix: string; onChange: (value: number) => void }) {
   return (
     <label className="mt-2 grid gap-1">
       <span className="flex justify-between">
         {label}
-        <span className="num text-[var(--muted)]">{Number.isFinite(value) ? value.toFixed(step < 1 ? 1 : 0) : ""}{suffix}</span>
+        <span className="num text-[var(--muted)]">
+          {Number.isFinite(value) ? value.toFixed(step < 1 ? 1 : 0) : ""}
+          {suffix}
+        </span>
       </span>
       <input type="range" min={min} max={max} step={step} value={value} onChange={(event) => onChange(Number(event.target.value))} />
     </label>

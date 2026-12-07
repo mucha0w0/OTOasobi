@@ -22,17 +22,10 @@ function mark(over: Partial<OtoMark> = {}): OtoMark {
 }
 
 describe("エイリアスリスト", () => {
-  const rows = [
-    mark(),
-    mark({ alias: "a い", autoAlias: "a い", index: 1, file: "あい.wav" }),
-    mark({ alias: "い", autoAlias: "い", index: 0, file: "あい.wav", mode: "mono" }),
-  ]
+  const rows = [mark(), mark({ alias: "a い", autoAlias: "a い", index: 1, file: "あい.wav" }), mark({ alias: "い", autoAlias: "い", index: 0, file: "あい.wav", mode: "mono" })]
 
   it("ファイルの選択と同じ行を選び、強調中だけを現在にする", () => {
-    expect(selectedAliasIds(rows, ["あい.wav"])).toEqual([
-      aliasId(rows[1]!),
-      aliasId(rows[2]!),
-    ])
+    expect(selectedAliasIds(rows, ["あい.wav"])).toEqual([aliasId(rows[1]!), aliasId(rows[2]!)])
     expect(currentAliasId(rows, "あい.wav", 0, "mono")).toBe(aliasId(rows[2]!))
     expect(currentAliasId(rows, "あい.wav", 0, "renzoku")).toBe("")
     expect(currentAliasId(rows, "あい.wav", 1, "renzoku")).toBe(aliasId(rows[1]!))
@@ -61,19 +54,14 @@ describe("エイリアスリスト", () => {
   })
 
   it("今のモードの行を優先して強調する", () => {
-    const same = [
-      mark({ alias: "あ", index: 0, mode: "mono" }),
-      mark({ alias: "- あ", autoAlias: "- あ", index: 0, mode: "renzoku" }),
-    ]
+    const same = [mark({ alias: "あ", index: 0, mode: "mono" }), mark({ alias: "- あ", autoAlias: "- あ", index: 0, mode: "renzoku" })]
     expect(currentAliasId(same, "あ.wav", 0, "renzoku")).toBe(aliasId(same[1]!))
     expect(currentAliasId(same, "あ.wav", 0, "mono")).toBe(aliasId(same[0]!))
   })
 
   it("id から行を戻し、グラフの線に合わせる", () => {
     expect(findAlias(rows, aliasId(rows[1]!))).toEqual(rows[1])
-    const marks = [
-      mark({ alias: "a い *", autoAlias: "a い", index: 1, file: "あい.wav" }),
-    ]
+    const marks = [mark({ alias: "a い *", autoAlias: "a い", index: 1, file: "あい.wav" })]
     expect(markIndexForAlias(rows[1]!, marks, "renzoku")).toBe(1)
     expect(markIndexForAlias(rows[2]!, marks, "renzoku")).toBe(-1)
     expect(markIndexForAlias({ ...rows[2]!, autoAlias: "a い" }, marks, "renzoku")).toBe(1)

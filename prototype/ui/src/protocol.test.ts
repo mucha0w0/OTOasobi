@@ -56,7 +56,10 @@ describe("ホストのメッセージ", () => {
       voice: "D4",
       voices: ["D4", "G3"],
       names: [],
-      tree: [{ name: "", files: ["あ.wav"] }, { name: "G3", files: ["い.wav"] }],
+      tree: [
+        { name: "", files: ["あ.wav"] },
+        { name: "G3", files: ["い.wav"] },
+      ],
       file: 2,
     })
   })
@@ -92,16 +95,18 @@ describe("ホストのメッセージ", () => {
     expect(indexed).toMatchObject({ type: "preview", name: "", png: "", specColumns: 2, specRows: 1 })
     expect(preview && "names" in preview).toBe(false)
 
-    expect(parseHostEvent({
-      type: "saved",
-      path: "take.wav",
-      inputRate: 48000,
-      headerRate: 44100,
-      bits: 16,
-      channels: 1,
-      seconds: 1,
-      elapsed: 1.2,
-    })).toEqual({
+    expect(
+      parseHostEvent({
+        type: "saved",
+        path: "take.wav",
+        inputRate: 48000,
+        headerRate: 44100,
+        bits: 16,
+        channels: 1,
+        seconds: 1,
+        elapsed: 1.2,
+      }),
+    ).toEqual({
       type: "saved",
       path: "take.wav",
       inputRate: 48000,
@@ -115,13 +120,15 @@ describe("ホストのメッセージ", () => {
 
   it("oto の区間を読み、壊れた計算方法は捨てる", () => {
     expect(parseHostEvent({ type: "oto", mode: "other", scope: "all" })).toBeNull()
-    expect(parseHostEvent({
-      type: "oto",
-      mode: "mono",
-      scope: "all",
-      marks: [{ alias: "あ", offset: 0.1, overlap: 0.2, preutter: 0.3, consonant: 0.4, blank: 0.5 }],
-      spans: [{ label: "a", token: "あ", start: 0.2, end: 0.4 }],
-    })).toMatchObject({
+    expect(
+      parseHostEvent({
+        type: "oto",
+        mode: "mono",
+        scope: "all",
+        marks: [{ alias: "あ", offset: 0.1, overlap: 0.2, preutter: 0.3, consonant: 0.4, blank: 0.5 }],
+        spans: [{ label: "a", token: "あ", start: 0.2, end: 0.4 }],
+      }),
+    ).toMatchObject({
       type: "oto",
       marks: [{ alias: "あ", offset: 0.1, blank: 0.5 }],
       spans: [{ label: "a", token: "あ", start: 0.2, end: 0.4 }],
@@ -135,13 +142,15 @@ describe("ホストのメッセージ", () => {
       spans: undefined,
       rows: [],
     })
-    expect(parseHostEvent({
-      type: "oto",
-      mode: "mono",
-      scope: "all",
-      rowPatch: true,
-      rows: [{ alias: "あ", file: "a.wav", index: 2, offset: 0.25 }],
-    })).toMatchObject({
+    expect(
+      parseHostEvent({
+        type: "oto",
+        mode: "mono",
+        scope: "all",
+        rowPatch: true,
+        rows: [{ alias: "あ", file: "a.wav", index: 2, offset: 0.25 }],
+      }),
+    ).toMatchObject({
       rowPatch: true,
       rows: [{ alias: "あ", file: "a.wav", index: 2, offset: 0.25 }],
     })
@@ -177,23 +186,27 @@ describe("ホストのメッセージ", () => {
     })
     expect(parseHostEvent({ type: "analyzing", name: "あ.wav" })).toEqual({ type: "analyzing", name: "あ.wav" })
     expect(parseHostEvent({ type: "analyzing" })).toEqual({ type: "analyzing", name: "" })
-    expect(parseHostEvent({
-      type: "frqView",
-      missing: false,
-      name: "あ",
-      hop: 256,
-      sampleRate: 44100,
-      frequency: [440, 0],
-    })).toMatchObject({ type: "frqView", frequency: [440, 0], error: null, edit: 0 })
-    expect(parseHostEvent({
-      type: "frqView",
-      missing: false,
-      name: "あ",
-      hop: 256,
-      sampleRate: 44100,
-      frequency: [440],
-      edit: 3,
-    })).toMatchObject({ edit: 3 })
+    expect(
+      parseHostEvent({
+        type: "frqView",
+        missing: false,
+        name: "あ",
+        hop: 256,
+        sampleRate: 44100,
+        frequency: [440, 0],
+      }),
+    ).toMatchObject({ type: "frqView", frequency: [440, 0], error: null, edit: 0 })
+    expect(
+      parseHostEvent({
+        type: "frqView",
+        missing: false,
+        name: "あ",
+        hop: 256,
+        sampleRate: 44100,
+        frequency: [440],
+        edit: 3,
+      }),
+    ).toMatchObject({ edit: 3 })
     const frqSpec = parseHostEvent({
       type: "frqSpec",
       name: "あ",
@@ -208,25 +221,45 @@ describe("ホストのメッセージ", () => {
     })
     expect(frqSpec && frqSpec.type === "frqSpec" && [...frqSpec.indices]).toEqual([...decodeBase64("qqo=")])
     expect(frqSpec).toMatchObject({ name: "あ", specColumns: 2, specRows: 1, fmin: 40, fmax: 8000 })
-    expect(parseHostEvent({
+    expect(
+      parseHostEvent({
+        type: "templates",
+        items: [{ name: "初期配置", builtIn: true }, { name: "原音", builtIn: false }, { name: 1 }],
+      }),
+    ).toEqual({
       type: "templates",
-      items: [{ name: "初期配置", builtIn: true }, { name: "原音", builtIn: false }, { name: 1 }],
-    })).toEqual({
-      type: "templates",
-      items: [{ name: "初期配置", builtIn: true }, { name: "原音", builtIn: false }],
+      items: [
+        { name: "初期配置", builtIn: true },
+        { name: "原音", builtIn: false },
+      ],
     })
-    expect(parseHostEvent({
+    expect(
+      parseHostEvent({
+        type: "presetLists",
+        groups: [
+          { id: "oto", items: [{ name: "初期値", builtIn: true }, { name: "やわらか" }] },
+          { id: "other", items: [] },
+        ],
+      }),
+    ).toEqual({
       type: "presetLists",
-      groups: [{ id: "oto", items: [{ name: "初期値", builtIn: true }, { name: "やわらか" }] }, { id: "other", items: [] }],
-    })).toEqual({
-      type: "presetLists",
-      groups: [{ id: "oto", items: [{ name: "初期値", builtIn: true }, { name: "やわらか", builtIn: false }] }],
+      groups: [
+        {
+          id: "oto",
+          items: [
+            { name: "初期値", builtIn: true },
+            { name: "やわらか", builtIn: false },
+          ],
+        },
+      ],
     })
-    expect(parseHostEvent({
-      type: "keptFiles",
-      lists: [{ path: "C:/a/リスト.txt", label: "リスト.txt" }, { path: 1 }],
-      guides: [{ path: "C:/g/song.wav" }],
-    })).toEqual({
+    expect(
+      parseHostEvent({
+        type: "keptFiles",
+        lists: [{ path: "C:/a/リスト.txt", label: "リスト.txt" }, { path: 1 }],
+        guides: [{ path: "C:/g/song.wav" }],
+      }),
+    ).toEqual({
       type: "keptFiles",
       lists: [{ path: "C:/a/リスト.txt", label: "リスト.txt" }],
       guides: [{ path: "C:/g/song.wav", label: "C:/g/song.wav" }],
@@ -255,22 +288,26 @@ describe("ホストのメッセージ", () => {
       missing: true,
       file: 3,
     })
-    expect(parseHostEvent({
-      type: "bank",
-      generation: 2,
-      name: "音",
-      encoding: "utf-8",
-      profile: [{ label: "年齢", value: "16" }],
-      locales: [{ code: "ja", name: "音" }],
-    })).toMatchObject({ type: "bank", generation: 2, name: "音", encoding: "utf-8" })
-    expect(parseHostEvent({
-      type: "effects",
-      preset: "標準",
-      presets: ["標準"],
-      gains: [0, 0, 0, 0, 0, 0, 0, 0],
-      noiseNote: "ノイズサプレッサーは、選んだ 0.50秒の無音で抑えます。",
-      noiseMessage: "もう少し長く選んでください。",
-    })).toMatchObject({ type: "effects", preset: "標準", noiseNote: "ノイズサプレッサーは、選んだ 0.50秒の無音で抑えます。", noiseMessage: "もう少し長く選んでください。" })
+    expect(
+      parseHostEvent({
+        type: "bank",
+        generation: 2,
+        name: "音",
+        encoding: "utf-8",
+        profile: [{ label: "年齢", value: "16" }],
+        locales: [{ code: "ja", name: "音" }],
+      }),
+    ).toMatchObject({ type: "bank", generation: 2, name: "音", encoding: "utf-8" })
+    expect(
+      parseHostEvent({
+        type: "effects",
+        preset: "標準",
+        presets: ["標準"],
+        gains: [0, 0, 0, 0, 0, 0, 0, 0],
+        noiseNote: "ノイズサプレッサーは、選んだ 0.50秒の無音で抑えます。",
+        noiseMessage: "もう少し長く選んでください。",
+      }),
+    ).toMatchObject({ type: "effects", preset: "標準", noiseNote: "ノイズサプレッサーは、選んだ 0.50秒の無音で抑えます。", noiseMessage: "もう少し長く選んでください。" })
     expect(parseHostEvent({ type: "effectAudition", which: "after", file: "あ.wav", playing: true })).toEqual({
       type: "effectAudition",
       which: "after",
@@ -283,15 +320,17 @@ describe("ホストのメッセージ", () => {
       file: "",
       playing: false,
     })
-    expect(parseHostEvent({
-      type: "noiseWave",
-      file: "あ.wav",
-      lo: [0, -0.2],
-      hi: [0.1, 0.4],
-      duration: 1.5,
-      viewStart: 0.2,
-      viewLength: 1,
-    })).toEqual({
+    expect(
+      parseHostEvent({
+        type: "noiseWave",
+        file: "あ.wav",
+        lo: [0, -0.2],
+        hi: [0.1, 0.4],
+        duration: 1.5,
+        viewStart: 0.2,
+        viewLength: 1,
+      }),
+    ).toEqual({
       type: "noiseWave",
       file: "あ.wav",
       lo: [0, -0.2],
@@ -308,13 +347,15 @@ describe("ホストのメッセージ", () => {
       lockPanels: true,
     })
     expect(parseHostEvent({ type: "appearance", theme: "system", accent: null })).toMatchObject({ scale: 1, lockPanels: false })
-    expect(parseHostEvent({
-      type: "plugins",
-      items: [
-        { id: "sample", title: "見本", origin: "https://sample.plugins.otoasobi.assets", entry: "index.html" },
-        { id: "Bad", title: "外", origin: "https://otoasobi.assets", entry: "../index.html" },
-      ],
-    })).toEqual({
+    expect(
+      parseHostEvent({
+        type: "plugins",
+        items: [
+          { id: "sample", title: "見本", origin: "https://sample.plugins.otoasobi.assets", entry: "index.html" },
+          { id: "Bad", title: "外", origin: "https://otoasobi.assets", entry: "../index.html" },
+        ],
+      }),
+    ).toEqual({
       type: "plugins",
       items: [{ id: "sample", title: "見本", origin: "https://sample.plugins.otoasobi.assets", entry: "index.html" }],
     })

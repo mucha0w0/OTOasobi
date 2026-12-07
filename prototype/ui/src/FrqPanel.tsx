@@ -67,12 +67,7 @@ export function FrqPanel({
         </section>
       </div>
       <div className="border-t border-[var(--line)] p-3">
-        <button
-          type="button"
-          className="accent-button w-full"
-          disabled={busy || wavs === 0 || (mode === "selected" && !hasFile)}
-          onClick={() => send({ type: "frq", op: "write", mode, clear: preutter !== "keep", calibrate, names: mode === "selected" ? selectedNames : [] })}
-        >
+        <button type="button" className="accent-button w-full" disabled={busy || wavs === 0 || (mode === "selected" && !hasFile)} onClick={() => send({ type: "frq", op: "write", mode, clear: preutter !== "keep", calibrate, names: mode === "selected" ? selectedNames : [] })}>
           .frqを生成
         </button>
       </div>

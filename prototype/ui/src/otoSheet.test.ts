@@ -42,30 +42,27 @@ describe("oto数値表", () => {
 
   it("数値の貼り付けは、その欄だけをミリ秒で書き、0 未満のオフセットは 0 にする", () => {
     const one = pasteCommands([left], { row: 0, col: 2 }, normalizeRect({ row: 0, col: 2 }, { row: 0, col: 2 }), "-5")
-    expect(one).toEqual([{
-      type: "oto",
-      op: "fields",
-      file: "あ.wav",
-      index: 0,
-      alias: "あ",
-      mode: "",
-      offset: 0,
-      overlap: 50,
-      preutter: 100,
-      consonant: 200,
-      blank: -600,
-    }])
+    expect(one).toEqual([
+      {
+        type: "oto",
+        op: "fields",
+        file: "あ.wav",
+        index: 0,
+        alias: "あ",
+        mode: "",
+        offset: 0,
+        overlap: 50,
+        preutter: 100,
+        consonant: 200,
+        blank: -600,
+      },
+    ])
     const overlap = pasteCommands([left], { row: 0, col: 3 }, normalizeRect({ row: 0, col: 3 }, { row: 0, col: 3 }), "-12,5")
     expect(overlap[0]).toMatchObject({ op: "fields", mode: "", overlap: -12.5, offset: 200 })
   })
 
   it("1 マスを範囲へ貼ると、その範囲を同じ値で埋める", () => {
-    const commands = pasteCommands(
-      [left, right],
-      { row: 0, col: 7 },
-      normalizeRect({ row: 0, col: 7 }, { row: 1, col: 7 }),
-      "メモ",
-    )
+    const commands = pasteCommands([left, right], { row: 0, col: 7 }, normalizeRect({ row: 0, col: 7 }, { row: 1, col: 7 }), "メモ")
     expect(commands).toEqual([
       { type: "oto", op: "comment", file: "あ.wav", index: 0, alias: "あ", mode: "", comment: "メモ" },
       { type: "oto", op: "comment", file: "い.wav", index: 1, alias: "い", mode: "", comment: "メモ" },
@@ -73,34 +70,26 @@ describe("oto数値表", () => {
   })
 
   it("名前と 5 つの数値がある行は、数値の列へ貼ると 5 欄へ入る", () => {
-    const commands = pasteCommands(
-      [left],
-      { row: 0, col: 2 },
-      normalizeRect({ row: 0, col: 2 }, { row: 0, col: 2 }),
-      "か\t10\t-3\t20\t30\t-40",
-    )
-    expect(commands).toEqual([{
-      type: "oto",
-      op: "fields",
-      file: "あ.wav",
-      index: 0,
-      alias: "あ",
-      mode: "",
-      offset: 10,
-      overlap: -3,
-      preutter: 20,
-      consonant: 30,
-      blank: -40,
-    }])
+    const commands = pasteCommands([left], { row: 0, col: 2 }, normalizeRect({ row: 0, col: 2 }, { row: 0, col: 2 }), "か\t10\t-3\t20\t30\t-40")
+    expect(commands).toEqual([
+      {
+        type: "oto",
+        op: "fields",
+        file: "あ.wav",
+        index: 0,
+        alias: "あ",
+        mode: "",
+        offset: 10,
+        overlap: -3,
+        preutter: 20,
+        consonant: 30,
+        blank: -40,
+      },
+    ])
   })
 
   it("エイリアスから貼ると隣の欄へ進み、ファイル名は変わらない", () => {
-    const commands = pasteCommands(
-      [left, right],
-      { row: 0, col: 0 },
-      normalizeRect({ row: 0, col: 0 }, { row: 0, col: 0 }),
-      "あ.wav\tか\t10\nい.wav\tき\t",
-    )
+    const commands = pasteCommands([left, right], { row: 0, col: 0 }, normalizeRect({ row: 0, col: 0 }, { row: 0, col: 0 }), "あ.wav\tか\t10\nい.wav\tき\t")
     expect(commands).toEqual([
       {
         type: "oto",
@@ -133,27 +122,21 @@ describe("oto数値表", () => {
   })
 
   it("複数行の貼り付けは1件にまとめる", () => {
-    const commands = packSheet(pasteCommands(
-      [left, right],
-      { row: 0, col: 2 },
-      normalizeRect({ row: 0, col: 2 }, { row: 1, col: 2 }),
-      "10",
-    ))
-    expect(commands).toEqual([{
-      type: "oto",
-      op: "cells",
-      rows: [
-        { file: "あ.wav", index: 0, alias: "あ", offset: 10, overlap: 50, preutter: 100, consonant: 200, blank: -600 },
-        { file: "い.wav", index: 1, alias: "い", offset: 10, overlap: 20, preutter: 100, consonant: 200, blank: -400 },
-      ],
-    }])
+    const commands = packSheet(pasteCommands([left, right], { row: 0, col: 2 }, normalizeRect({ row: 0, col: 2 }, { row: 1, col: 2 }), "10"))
+    expect(commands).toEqual([
+      {
+        type: "oto",
+        op: "cells",
+        rows: [
+          { file: "あ.wav", index: 0, alias: "あ", offset: 10, overlap: 50, preutter: 100, consonant: 200, blank: -600 },
+          { file: "い.wav", index: 1, alias: "い", offset: 10, overlap: 20, preutter: 100, consonant: 200, blank: -400 },
+        ],
+      },
+    ])
   })
 
   it("切り取りは数値を 0 にし、メモを空にする", () => {
-    const commands = clearCommands(
-      [left, right],
-      normalizeRect({ row: 0, col: 1 }, { row: 1, col: 7 }),
-    )
+    const commands = clearCommands([left, right], normalizeRect({ row: 0, col: 1 }, { row: 1, col: 7 }))
     expect(commands).toEqual([
       {
         type: "oto",
@@ -201,17 +184,12 @@ describe("oto数値表", () => {
       consonant: 0,
       blank: 0,
     })
-    expect(inserted.map((row) => `${row.file}:${row.index}:${row.alias}`)).toEqual([
-      "あ.wav:0:あ",
-      "あ.wav:1:あ",
-      "い.wav:0:い",
-      "あ.wav:2:う",
+    expect(inserted.map((row) => `${row.file}:${row.index}:${row.alias}`)).toEqual(["あ.wav:0:あ", "あ.wav:1:あ", "い.wav:0:い", "あ.wav:2:う"])
+    const removed = withoutRows(inserted, [
+      { file: "あ.wav", index: 0 },
+      { file: "あ.wav", index: 2 },
     ])
-    const removed = withoutRows(inserted, [{ file: "あ.wav", index: 0 }, { file: "あ.wav", index: 2 }])
-    expect(removed.map((row) => `${row.file}:${row.index}:${row.alias}`)).toEqual([
-      "あ.wav:0:あ",
-      "い.wav:0:い",
-    ])
+    expect(removed.map((row) => `${row.file}:${row.index}:${row.alias}`)).toEqual(["あ.wav:0:あ", "い.wav:0:い"])
   })
 
   it("Tab は行末で次の行へ進む", () => {

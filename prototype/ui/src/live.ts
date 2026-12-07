@@ -11,13 +11,11 @@ export function createLiveBus(): LiveBus {
   return {
     show(event) {
       current = event
-      for (const listener of listeners)
-        listener(event)
+      for (const listener of listeners) listener(event)
     },
     listen(listener) {
       listeners.add(listener)
-      if (current)
-        listener(current)
+      if (current) listener(current)
       return () => listeners.delete(listener)
     },
   }

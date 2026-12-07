@@ -12,15 +12,15 @@ from otoasobi.oto import (
     OTO_INI_NAME,
     OtoSettings,
     _names_for_file,
-    finish_oto_lines,
-    merge_existing_aliases,
-    read_oto_ini_lines,
     _strip_alias_marks,
     apply_alias_names,
     apply_file_adjustments,
     cvvc_oto_lines,
-    mono_oto_lines,
+    finish_oto_lines,
     leading_hyphen_alias,
+    merge_existing_aliases,
+    mono_oto_lines,
+    read_oto_ini_lines,
     renzoku_oto_lines,
     write_oto_ini,
 )
@@ -107,10 +107,7 @@ def analyze_wav(
 
 def spans_to_txt(spans: list[Span]) -> str:
     """Full span log: start, end, phoneme, kana."""
-    lines = [
-        f"{span.start:.6f}\t{span.end:.6f}\t{span.label}\t{span.token}"
-        for span in spans
-    ]
+    lines = [f"{span.start:.6f}\t{span.end:.6f}\t{span.label}\t{span.token}" for span in spans]
     return "\n".join(lines) + ("\n" if lines else "")
 
 

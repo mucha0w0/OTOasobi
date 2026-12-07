@@ -138,14 +138,12 @@ export function pushStep(history: History, step: HistoryStep): History {
     return { undo, redo: [] }
   }
   const undo = [...history.undo, step]
-  if (undo.length > historyLimit)
-    undo.splice(0, undo.length - historyLimit)
+  if (undo.length > historyLimit) undo.splice(0, undo.length - historyLimit)
   return { undo, redo: [] }
 }
 
 export function groupEdits(edits: PendingEdit[], at: number): HistoryStep | null {
-  if (edits.length === 0)
-    return null
+  if (edits.length === 0) return null
   if (edits.length === 1) {
     const edit = edits[0]!
     return { ...edit, at }
@@ -161,8 +159,7 @@ export function groupEdits(edits: PendingEdit[], at: number): HistoryStep | null
 
 export function undoHistory(history: History): { history: History; step: HistoryStep } | null {
   const step = history.undo[history.undo.length - 1]
-  if (!step)
-    return null
+  if (!step) return null
   return {
     history: { undo: history.undo.slice(0, -1), redo: [...history.redo, step] },
     step,
@@ -171,8 +168,7 @@ export function undoHistory(history: History): { history: History; step: History
 
 export function redoHistory(history: History): { history: History; step: HistoryStep } | null {
   const step = history.redo[history.redo.length - 1]
-  if (!step)
-    return null
+  if (!step) return null
   return {
     history: { undo: [...history.undo, step], redo: history.redo.slice(0, -1) },
     step,
@@ -180,10 +176,8 @@ export function redoHistory(history: History): { history: History; step: History
 }
 
 export function clearsHistory(command: PageCommand): boolean {
-  if (command.type === "loadSettings")
-    return true
-  if (command.type === "effects" && command.op === "apply")
-    return true
+  if (command.type === "loadSettings") return true
+  if (command.type === "effects" && command.op === "apply") return true
   return command.type === "oto" && (command.op === "analyze" || command.op === "analyzeFile" || command.op === "otoSpans" || command.op === "otoSpansFile")
 }
 
@@ -192,13 +186,8 @@ export function textFieldOwnsUndo(text: boolean, value: string, committed: strin
 }
 
 export function frqStep(current: FrqRadios, next: FrqRadios, at: number): HistoryStep | null {
-  const changed = [
-    current.mode !== next.mode ? "mode" : "",
-    current.preutter !== next.preutter ? "preutter" : "",
-    current.calibrate !== next.calibrate ? "calibrate" : "",
-  ].filter((part) => part !== "")
-  if (changed.length === 0)
-    return null
+  const changed = [current.mode !== next.mode ? "mode" : "", current.preutter !== next.preutter ? "preutter" : "", current.calibrate !== next.calibrate ? "calibrate" : ""].filter((part) => part !== "")
+  if (changed.length === 0) return null
   const key = changed.length === 1 ? `frq.${changed[0]}` : "frq.radios"
   return { key, coalesce: false, at, undo: [], redo: [], undoFrq: current, redoFrq: next }
 }
@@ -226,11 +215,7 @@ export function bankFromEvent(event: BankEvent): BankSnapshot {
 export function absorbOto(snapshot: EditSnapshot, event: OtoState): EditSnapshot {
   const previousRows = snapshot.oto?.rows
   const incoming = event.rows
-  const rows = incoming == null || incoming === previousRows
-    ? previousRows ?? []
-    : event.rowPatch
-      ? incoming
-      : incoming.map((mark) => ({ ...mark }))
+  const rows = incoming == null || incoming === previousRows ? (previousRows ?? []) : event.rowPatch ? incoming : incoming.map((mark) => ({ ...mark }))
   const markSource = event.marks ?? snapshot.marks
   const spanSource = event.spans ?? snapshot.spans
   const oto = { ...event, rows, marks: markSource, spans: spanSource }
@@ -297,24 +282,27 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
     case "prefix":
       return {
         ...snapshot,
-        prefix: snapshot.prefix.map((color) => color.name !== (command.color ?? "") ? color : {
-          ...color,
-          rows: color.rows.map((row) => row.note === command.note
-            ? { note: command.note, prefix: command.set === false ? row.prefix : command.prefix, suffix: command.set === false ? row.suffix : command.suffix, set: command.set !== false }
-            : row),
-        }),
+        prefix: snapshot.prefix.map((color) =>
+          color.name !== (command.color ?? "")
+            ? color
+            : {
+                ...color,
+                rows: color.rows.map((row) => (row.note === command.note ? { note: command.note, prefix: command.set === false ? row.prefix : command.prefix, suffix: command.set === false ? row.suffix : command.suffix, set: command.set !== false } : row)),
+              },
+        ),
       }
     case "prefixColor":
-      if (command.op === "delete")
-        return { ...snapshot, prefix: snapshot.prefix.filter((color) => color.name !== command.name) }
-      if (snapshot.prefix.some((color) => color.name === command.name))
-        return snapshot
+      if (command.op === "delete") return { ...snapshot, prefix: snapshot.prefix.filter((color) => color.name !== command.name) }
+      if (snapshot.prefix.some((color) => color.name === command.name)) return snapshot
       return {
         ...snapshot,
-        prefix: [...snapshot.prefix, {
-          name: command.name,
-          rows: (command.rows ?? snapshot.prefix.find((color) => color.name === "")?.rows ?? []).map((row) => ({ ...row, set: row.set !== false })),
-        }],
+        prefix: [
+          ...snapshot.prefix,
+          {
+            name: command.name,
+            rows: (command.rows ?? snapshot.prefix.find((color) => color.name === "")?.rows ?? []).map((row) => ({ ...row, set: row.set !== false })),
+          },
+        ],
       }
     case "bank":
       return {
@@ -374,10 +362,8 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
         },
       }
     case "recList":
-      if (command.op === "none")
-        return { ...snapshot, recListPath: "" }
-      if (command.op === "open")
-        return { ...snapshot, recListPath: command.path ?? "" }
+      if (command.op === "none") return { ...snapshot, recListPath: "" }
+      if (command.op === "open") return { ...snapshot, recListPath: command.path ?? "" }
       return snapshot
     case "frq":
       return command.op === "samples" ? applyFrqSamples(snapshot, command.name, command.frames, command.hz) : snapshot
@@ -387,26 +373,18 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
 }
 
 function describeFrq(command: PageCommand & { type: "frq" }): PendingEdit | null {
-  if (command.op !== "samples" || !command.previous)
-    return null
-  if (command.frames.length === 0 || command.previous.length !== command.frames.length || command.hz.length !== command.frames.length)
-    return null
-  return edit("frq.pen", false, [
-    { type: "frq", op: "samples", name: command.name, frames: command.frames, hz: command.previous },
-  ], [
-    { type: "frq", op: "samples", name: command.name, frames: command.frames, hz: command.hz },
-  ])
+  if (command.op !== "samples" || !command.previous) return null
+  if (command.frames.length === 0 || command.previous.length !== command.frames.length || command.hz.length !== command.frames.length) return null
+  return edit("frq.pen", false, [{ type: "frq", op: "samples", name: command.name, frames: command.frames, hz: command.previous }], [{ type: "frq", op: "samples", name: command.name, frames: command.frames, hz: command.hz }])
 }
 
 function applyFrqSamples(snapshot: EditSnapshot, name: string, frames: number[], hz: number[]): EditSnapshot {
-  if (!snapshot.frq || snapshot.frq.name !== name)
-    return snapshot
+  if (!snapshot.frq || snapshot.frq.name !== name) return snapshot
   const next = snapshot.frq.hz.slice()
   const count = Math.min(frames.length, hz.length)
   for (let i = 0; i < count; i++) {
     const frame = frames[i]!
-    if (frame < 0 || frame >= next.length)
-      continue
+    if (frame < 0 || frame >= next.length) continue
     const value = hz[i]!
     next[frame] = value > 0 && Number.isFinite(value) ? value : 0
   }
@@ -432,34 +410,23 @@ function slider(group: string, key: string, value: number): PageCommand {
 function readSlider(oto: OtoState, group: string, key: string): number | null {
   switch (group) {
     case "mono":
-      if (key === "offset")
-        return oto.offset
-      if (key === "consonant")
-        return oto.consonant
-      if (key === "blank")
-        return oto.blank
+      if (key === "offset") return oto.offset
+      if (key === "consonant") return oto.consonant
+      if (key === "blank") return oto.blank
       return null
     case "monoOverlap":
       return key in oto.overlap ? oto.overlap[key]! : null
     case "renzoku":
-      if (key === "offset")
-        return oto.renzokuOffset
-      if (key === "consonant")
-        return oto.renzokuConsonant
-      if (key === "blank")
-        return oto.renzokuBlank
-      if (key === "overlap")
-        return oto.renzokuOverlap
+      if (key === "offset") return oto.renzokuOffset
+      if (key === "consonant") return oto.renzokuConsonant
+      if (key === "blank") return oto.renzokuBlank
+      if (key === "overlap") return oto.renzokuOverlap
       return null
     case "cvvc":
-      if (key === "consonant")
-        return oto.cvvcConsonant
-      if (key === "blank")
-        return oto.cvvcBlank
-      if (key === "vcOffset")
-        return oto.vcOffset
-      if (key === "vcOverlap")
-        return oto.vcOverlap
+      if (key === "consonant") return oto.cvvcConsonant
+      if (key === "blank") return oto.cvvcBlank
+      if (key === "vcOffset") return oto.vcOffset
+      if (key === "vcOverlap") return oto.vcOverlap
       return null
     case "cvvcOverlap":
       return key in oto.cvvcOverlap ? oto.cvvcOverlap[key]! : null
@@ -475,34 +442,23 @@ function readSlider(oto: OtoState, group: string, key: string): number | null {
 function writeSlider(oto: OtoState, group: string, key: string, value: number): OtoState | null {
   switch (group) {
     case "mono":
-      if (key === "offset")
-        return { ...oto, offset: value }
-      if (key === "consonant")
-        return { ...oto, consonant: value }
-      if (key === "blank")
-        return { ...oto, blank: value }
+      if (key === "offset") return { ...oto, offset: value }
+      if (key === "consonant") return { ...oto, consonant: value }
+      if (key === "blank") return { ...oto, blank: value }
       return null
     case "monoOverlap":
       return { ...oto, overlap: { ...oto.overlap, [key]: value } }
     case "renzoku":
-      if (key === "offset")
-        return { ...oto, renzokuOffset: value }
-      if (key === "consonant")
-        return { ...oto, renzokuConsonant: value }
-      if (key === "blank")
-        return { ...oto, renzokuBlank: value }
-      if (key === "overlap")
-        return { ...oto, renzokuOverlap: value }
+      if (key === "offset") return { ...oto, renzokuOffset: value }
+      if (key === "consonant") return { ...oto, renzokuConsonant: value }
+      if (key === "blank") return { ...oto, renzokuBlank: value }
+      if (key === "overlap") return { ...oto, renzokuOverlap: value }
       return null
     case "cvvc":
-      if (key === "consonant")
-        return { ...oto, cvvcConsonant: value }
-      if (key === "blank")
-        return { ...oto, cvvcBlank: value }
-      if (key === "vcOffset")
-        return { ...oto, vcOffset: value }
-      if (key === "vcOverlap")
-        return { ...oto, vcOverlap: value }
+      if (key === "consonant") return { ...oto, cvvcConsonant: value }
+      if (key === "blank") return { ...oto, cvvcBlank: value }
+      if (key === "vcOffset") return { ...oto, vcOffset: value }
+      if (key === "vcOverlap") return { ...oto, vcOverlap: value }
       return null
     case "cvvcOverlap":
       return { ...oto, cvvcOverlap: { ...oto.cvvcOverlap, [key]: value } }
@@ -516,12 +472,7 @@ function writeSlider(oto: OtoState, group: string, key: string, value: number): 
 }
 
 function monoSliders(oto: OtoState): PageCommand[] {
-  return [
-    slider("mono", "offset", oto.offset),
-    slider("mono", "consonant", oto.consonant),
-    slider("mono", "blank", oto.blank),
-    ...Object.entries(oto.overlap).map(([key, value]) => slider("monoOverlap", key, value)),
-  ]
+  return [slider("mono", "offset", oto.offset), slider("mono", "consonant", oto.consonant), slider("mono", "blank", oto.blank), ...Object.entries(oto.overlap).map(([key, value]) => slider("monoOverlap", key, value))]
 }
 
 function cvvcSliders(oto: OtoState): PageCommand[] {
@@ -537,51 +488,46 @@ function cvvcSliders(oto: OtoState): PageCommand[] {
 }
 
 function presetName(oto: OtoState, target: string) {
-  if (target === "rest")
-    return oto.restPreset
-  if (target === "lead")
-    return oto.leadPreset
-  if (target === "cvvc")
-    return oto.cvvcPreset
+  if (target === "rest") return oto.restPreset
+  if (target === "lead") return oto.leadPreset
+  if (target === "cvvc") return oto.cvvcPreset
   return oto.standalonePreset
 }
 
 function describeOto(command: Extract<PageCommand, { type: "oto" }>, snapshot: EditSnapshot): PendingEdit | null {
   const oto = snapshot.oto
-  if (!oto || command.op === "analyze" || command.op === "analyzeFile" || command.op === "otoSpans" || command.op === "otoSpansFile" || command.op === "write" || command.op === "savePreset")
-    return null
+  if (!oto || command.op === "analyze" || command.op === "analyzeFile" || command.op === "otoSpans" || command.op === "otoSpansFile" || command.op === "write" || command.op === "savePreset") return null
   switch (command.op) {
     case "mode":
       return command.mode === oto.mode ? null : edit("oto.mode", false, [{ type: "oto", op: "mode", mode: oto.mode }], [command])
     case "slider": {
       const current = readSlider(oto, command.group, command.key)
-      if (current == null || near(current, command.value))
-        return null
+      if (current == null || near(current, command.value)) return null
       return edit(`oto.slider.${command.group}.${command.key}`, true, [slider(command.group, command.key, current)], [command])
     }
     case "preset": {
       if (command.target === "rest" || command.target === "lead") {
-        if (oto.restPreset === command.name && oto.leadPreset === command.name)
-          return null
-        return edit(`oto.preset.${command.target}`, false, [
-          { type: "oto", op: "preset", target: "rest", name: oto.restPreset },
-          { type: "oto", op: "preset", target: "lead", name: oto.leadPreset },
-        ], [command])
+        if (oto.restPreset === command.name && oto.leadPreset === command.name) return null
+        return edit(
+          `oto.preset.${command.target}`,
+          false,
+          [
+            { type: "oto", op: "preset", target: "rest", name: oto.restPreset },
+            { type: "oto", op: "preset", target: "lead", name: oto.leadPreset },
+          ],
+          [command],
+        )
       }
       const current = presetName(oto, command.target)
-      if (current === command.name)
-        return null
+      if (current === command.name) return null
       const restore: PageCommand[] = [{ type: "oto", op: "preset", target: command.target, name: current }]
-      if (command.target === "cvvc")
-        restore.push(...cvvcSliders(oto))
-      else
-        restore.push(...monoSliders(oto))
+      if (command.target === "cvvc") restore.push(...cvvcSliders(oto))
+      else restore.push(...monoSliders(oto))
       return edit(`oto.preset.${command.target}`, false, restore, [command])
     }
     case "alias": {
       const current = command.which === "renzoku" ? oto.aliasRenzoku : command.which === "cvvc" ? oto.aliasCvvc : oto.aliasMono
-      if (current === command.on)
-        return null
+      if (current === command.on) return null
       return edit(`oto.alias.${command.which}`, false, [{ type: "oto", op: "alias", which: command.which, on: current }], [command])
     }
     case "scope":
@@ -593,89 +539,94 @@ function describeOto(command: Extract<PageCommand, { type: "oto" }>, snapshot: E
     case "tune": {
       const key = pointKeys[command.point]
       const mark = snapshot.marks.find((item) => item.index === command.index && (item.file.length === 0 || sameName(item.file, command.file)))
-      if (!key || !mark || near(mark[key], command.time))
-        return null
-      return edit(
-        `oto.tune.${command.file}.${command.index}.${command.point}`,
-        false,
-        [{ type: "oto", op: "tune", file: command.file, index: command.index, point: command.point, time: mark[key] }],
-        [command],
-      )
+      if (!key || !mark || near(mark[key], command.time)) return null
+      return edit(`oto.tune.${command.file}.${command.index}.${command.point}`, false, [{ type: "oto", op: "tune", file: command.file, index: command.index, point: command.point, time: mark[key] }], [command])
     }
     case "spans": {
-      if (snapshot.spans.length !== command.spans.length)
-        return null
+      if (snapshot.spans.length !== command.spans.length) return null
       const same = snapshot.spans.every((span, index) => near(span.start, command.spans[index]!.start) && near(span.end, command.spans[index]!.end))
-      if (same)
-        return null
-      return edit(
-        `oto.spans.${command.file}`,
-        false,
-        [{ type: "oto", op: "spans", file: command.file, spans: snapshot.spans.map((span) => ({ start: span.start, end: span.end })) }],
-        [command],
-      )
+      if (same) return null
+      return edit(`oto.spans.${command.file}`, false, [{ type: "oto", op: "spans", file: command.file, spans: snapshot.spans.map((span) => ({ start: span.start, end: span.end })) }], [command])
     }
     case "fields": {
       const mark = findPlaced(snapshot, command.file, command.index, command.alias, command.mode)
-      if (!mark || sameFields(mark, command))
-        return null
+      if (!mark || sameFields(mark, command)) return null
       const current = fieldCommand(mark, command)
       return edit(`oto.fields.${command.file}.${command.index}.${command.alias}`, false, [current], [command])
     }
     case "aliasName": {
       const mark = findPlaced(snapshot, command.file, command.index, command.alias, command.mode)
       const shown = mark ? aliasShown(mark) : ""
-      if (!mark || shown === command.name)
-        return null
-      return edit(`oto.aliasName.${command.file}.${command.index}`, false, [{
-        type: "oto",
-        op: "aliasName",
-        file: command.file,
-        index: command.index,
-        alias: command.name,
-        mode: command.mode,
-        name: shown,
-      }], [{
-        type: "oto",
-        op: "aliasName",
-        file: command.file,
-        index: command.index,
-        alias: shown,
-        mode: command.mode,
-        name: command.name,
-      }])
+      if (!mark || shown === command.name) return null
+      return edit(
+        `oto.aliasName.${command.file}.${command.index}`,
+        false,
+        [
+          {
+            type: "oto",
+            op: "aliasName",
+            file: command.file,
+            index: command.index,
+            alias: command.name,
+            mode: command.mode,
+            name: shown,
+          },
+        ],
+        [
+          {
+            type: "oto",
+            op: "aliasName",
+            file: command.file,
+            index: command.index,
+            alias: shown,
+            mode: command.mode,
+            name: command.name,
+          },
+        ],
+      )
     }
     case "comment": {
       const mark = findPlaced(snapshot, command.file, command.index, command.alias, command.mode)
-      if (!mark || mark.comment === command.comment)
-        return null
-      return edit(`oto.comment.${command.file}.${command.index}`, false, [{
-        type: "oto",
-        op: "comment",
-        file: command.file,
-        index: command.index,
-        alias: command.alias,
-        mode: command.mode,
-        comment: mark.comment,
-      }], [command])
+      if (!mark || mark.comment === command.comment) return null
+      return edit(
+        `oto.comment.${command.file}.${command.index}`,
+        false,
+        [
+          {
+            type: "oto",
+            op: "comment",
+            file: command.file,
+            index: command.index,
+            alias: command.alias,
+            mode: command.mode,
+            comment: mark.comment,
+          },
+        ],
+        [command],
+      )
     }
     case "insertRow": {
-      if (command.anchor.length > 0 && !findPlaced(snapshot, command.file, command.index, command.anchor))
-        return null
+      if (command.anchor.length > 0 && !findPlaced(snapshot, command.file, command.index, command.anchor)) return null
       const inserted = command.after ? command.index + 1 : command.index
-      return edit(`oto.insertRow.${command.file}.${inserted}`, false, [{
-        type: "oto",
-        op: "deleteRows",
-        rows: [{ file: command.file, index: inserted, alias: command.alias }],
-      }], [command])
+      return edit(
+        `oto.insertRow.${command.file}.${inserted}`,
+        false,
+        [
+          {
+            type: "oto",
+            op: "deleteRows",
+            rows: [{ file: command.file, index: inserted, alias: command.alias }],
+          },
+        ],
+        [command],
+      )
     }
     case "deleteRows": {
       const ordered = [...command.rows].sort((left, right) => left.index - right.index)
       const undo: PageCommand[] = []
       for (const target of ordered) {
         const mark = findPlaced(snapshot, target.file, target.index, target.alias)
-        if (!mark)
-          return null
+        if (!mark) return null
         undo.push({
           type: "oto",
           op: "insertRow",
@@ -699,8 +650,7 @@ function describeOto(command: Extract<PageCommand, { type: "oto" }>, snapshot: E
       const redo: Extract<PageCommand, { type: "oto"; op: "cells" }>["rows"] = []
       for (const row of command.rows) {
         const mark = findPlaced(snapshot, row.file, row.index, row.alias)
-        if (!mark)
-          continue
+        if (!mark) continue
         const prev = {
           file: row.file,
           index: row.index,
@@ -713,16 +663,12 @@ function describeOto(command: Extract<PageCommand, { type: "oto" }>, snapshot: E
           name: row.name == null ? undefined : aliasShown(mark),
           comment: row.comment == null ? undefined : mark.comment,
         }
-        const same = (row.offset == null || (prev.offset === row.offset && prev.overlap === row.overlap && prev.preutter === row.preutter && prev.consonant === row.consonant && prev.blank === row.blank))
-          && (row.name == null || row.name === aliasShown(mark))
-          && (row.comment == null || row.comment === mark.comment)
-        if (same)
-          continue
+        const same = (row.offset == null || (prev.offset === row.offset && prev.overlap === row.overlap && prev.preutter === row.preutter && prev.consonant === row.consonant && prev.blank === row.blank)) && (row.name == null || row.name === aliasShown(mark)) && (row.comment == null || row.comment === mark.comment)
+        if (same) continue
         undo.push(prev)
         redo.push(row)
       }
-      if (redo.length === 0)
-        return null
+      if (redo.length === 0) return null
       return edit("oto.cells", false, [{ type: "oto", op: "cells", rows: undo }], [{ type: "oto", op: "cells", rows: redo }])
     }
     default:
@@ -731,11 +677,7 @@ function describeOto(command: Extract<PageCommand, { type: "oto" }>, snapshot: E
 }
 
 function sameFields(mark: OtoMark, command: Extract<PageCommand, { type: "oto"; op: "fields" }>) {
-  return near(otoField(mark, 0), command.offset)
-    && near(otoField(mark, 1), command.overlap)
-    && near(otoField(mark, 2), command.preutter)
-    && near(otoField(mark, 3), command.consonant)
-    && near(otoField(mark, 4), command.blank)
+  return near(otoField(mark, 0), command.offset) && near(otoField(mark, 1), command.overlap) && near(otoField(mark, 2), command.preutter) && near(otoField(mark, 3), command.consonant) && near(otoField(mark, 4), command.blank)
 }
 
 function fieldCommand(mark: OtoMark, command: Extract<PageCommand, { type: "oto"; op: "fields" }>): Extract<PageCommand, { type: "oto"; op: "fields" }> {
@@ -775,10 +717,7 @@ function timesFromFields(offset: number, overlap: number, preutter: number, cons
 function findPlaced(snapshot: EditSnapshot, file: string, index: number, alias: string, mode?: string) {
   const rows = snapshot.oto?.rows ?? []
   const pool = rows.length > 0 ? rows : snapshot.marks
-  return pool.find((mark) => mark.index === index
-    && (sameName(mark.alias, alias) || sameName(mark.autoAlias, alias))
-    && (mark.file.length === 0 || sameName(mark.file, file))
-    && modeMatches(mark, mode))
+  return pool.find((mark) => mark.index === index && (sameName(mark.alias, alias) || sameName(mark.autoAlias, alias)) && (mark.file.length === 0 || sameName(mark.file, file)) && modeMatches(mark, mode))
 }
 
 function withOto(snapshot: EditSnapshot, oto: OtoState, marks = oto.marks ?? snapshot.marks, spans = snapshot.spans): EditSnapshot {
@@ -787,8 +726,7 @@ function withOto(snapshot: EditSnapshot, oto: OtoState, marks = oto.marks ?? sna
 
 function applyOto(snapshot: EditSnapshot, command: Extract<PageCommand, { type: "oto" }>): EditSnapshot {
   const oto = snapshot.oto
-  if (!oto)
-    return snapshot
+  if (!oto) return snapshot
   switch (command.op) {
     case "mode":
       return withOto(snapshot, { ...oto, mode: command.mode === "renzoku" || command.mode === "cvvc" ? command.mode : "mono" })
@@ -797,17 +735,13 @@ function applyOto(snapshot: EditSnapshot, command: Extract<PageCommand, { type: 
       return next ? withOto(snapshot, next) : snapshot
     }
     case "preset": {
-      if (command.target === "rest" || command.target === "lead")
-        return withOto(snapshot, { ...oto, restPreset: command.name, leadPreset: command.name })
-      if (command.target === "cvvc")
-        return withOto(snapshot, { ...oto, cvvcPreset: command.name })
+      if (command.target === "rest" || command.target === "lead") return withOto(snapshot, { ...oto, restPreset: command.name, leadPreset: command.name })
+      if (command.target === "cvvc") return withOto(snapshot, { ...oto, cvvcPreset: command.name })
       return withOto(snapshot, { ...oto, standalonePreset: command.name })
     }
     case "alias":
-      if (command.which === "renzoku")
-        return withOto(snapshot, { ...oto, aliasRenzoku: command.on })
-      if (command.which === "cvvc")
-        return withOto(snapshot, { ...oto, aliasCvvc: command.on })
+      if (command.which === "renzoku") return withOto(snapshot, { ...oto, aliasRenzoku: command.on })
+      if (command.which === "cvvc") return withOto(snapshot, { ...oto, aliasCvvc: command.on })
       return withOto(snapshot, { ...oto, aliasMono: command.on })
     case "scope":
       return withOto(snapshot, { ...oto, scope: command.scope === "missing" || command.scope === "overlap" ? command.scope : "all" })
@@ -817,9 +751,8 @@ function applyOto(snapshot: EditSnapshot, command: Extract<PageCommand, { type: 
       return withOto(snapshot, { ...oto, prefixMap: command.on })
     case "tune": {
       const key = pointKeys[command.point]
-      if (!key)
-        return snapshot
-      const marks = snapshot.marks.map((mark) => mark.index === command.index ? { ...mark, [key]: command.time } : mark)
+      if (!key) return snapshot
+      const marks = snapshot.marks.map((mark) => (mark.index === command.index ? { ...mark, [key]: command.time } : mark))
       return withOto(snapshot, { ...oto, marks }, marks)
     }
     case "spans": {
@@ -846,9 +779,17 @@ function applyOto(snapshot: EditSnapshot, command: Extract<PageCommand, { type: 
     case "insertRow":
       return applyStructure(snapshot, withInsertedRow(oto.rows ?? [], command), [command.file])
     case "deleteRows":
-      return applyStructure(snapshot, withoutRows(oto.rows ?? [], command.rows), command.rows.map((row) => row.file))
+      return applyStructure(
+        snapshot,
+        withoutRows(oto.rows ?? [], command.rows),
+        command.rows.map((row) => row.file),
+      )
     case "cells":
-      return applyStructure(snapshot, applyCellEdits(oto.rows ?? [], command.rows), command.rows.map((row) => row.file))
+      return applyStructure(
+        snapshot,
+        applyCellEdits(oto.rows ?? [], command.rows),
+        command.rows.map((row) => row.file),
+      )
     default:
       return snapshot
   }
@@ -856,32 +797,18 @@ function applyOto(snapshot: EditSnapshot, command: Extract<PageCommand, { type: 
 
 function applyStructure(snapshot: EditSnapshot, rows: OtoMark[], files: string[]): EditSnapshot {
   const oto = snapshot.oto
-  if (!oto)
-    return snapshot
+  if (!oto) return snapshot
   const open = snapshot.marks.find((mark) => files.some((file) => sameName(mark.file, file)))
-  const marks = open
-    ? rows.filter((mark) => sameName(mark.file, open.file)).map((mark) => ({ ...mark }))
-    : snapshot.marks
+  const marks = open ? rows.filter((mark) => sameName(mark.file, open.file)).map((mark) => ({ ...mark })) : snapshot.marks
   return withOto(snapshot, { ...oto, rows, marks }, marks)
 }
 
-function withPlaced(
-  snapshot: EditSnapshot,
-  file: string,
-  index: number,
-  alias: string,
-  mode: string | undefined,
-  map: (mark: OtoMark) => OtoMark,
-): EditSnapshot {
-  const hit = (mark: OtoMark) => mark.index === index
-    && (sameName(mark.alias, alias) || sameName(mark.autoAlias, alias))
-    && (mark.file.length === 0 || sameName(mark.file, file))
-    && modeMatches(mark, mode)
+function withPlaced(snapshot: EditSnapshot, file: string, index: number, alias: string, mode: string | undefined, map: (mark: OtoMark) => OtoMark): EditSnapshot {
+  const hit = (mark: OtoMark) => mark.index === index && (sameName(mark.alias, alias) || sameName(mark.autoAlias, alias)) && (mark.file.length === 0 || sameName(mark.file, file)) && modeMatches(mark, mode)
   const oto = snapshot.oto
-  if (!oto)
-    return snapshot
-  const rows = oto.rows?.map((mark) => hit(mark) ? map(mark) : mark) ?? null
-  const marks = snapshot.marks.map((mark) => hit(mark) ? map(mark) : mark)
+  if (!oto) return snapshot
+  const rows = oto.rows?.map((mark) => (hit(mark) ? map(mark) : mark)) ?? null
+  const marks = snapshot.marks.map((mark) => (hit(mark) ? map(mark) : mark))
   return withOto(snapshot, { ...oto, rows, marks }, marks)
 }
 
@@ -906,21 +833,18 @@ function effectsSet(effects: EffectsEvent): PageCommand {
 
 function describeEffects(command: Extract<PageCommand, { type: "effects" }>, snapshot: EditSnapshot): PendingEdit | null {
   const effects = snapshot.effects
-  if (!effects || command.op === "apply")
-    return null
+  if (!effects || command.op === "apply") return null
   switch (command.op) {
     case "set": {
       const changed = effectChanges(effects, command)
-      if (changed.length === 0)
-        return null
+      if (changed.length === 0) return null
       const key = changed.length === 1 ? `effects.${changed[0]}` : `effects.${changed.join("+")}`
       return edit(key, changed.length === 1, [effectsSet(effects)], [command])
     }
     case "preset":
       return command.name === effects.preset ? null : edit("effects.preset", false, [effectsSet(effects)], [command])
     case "noise":
-      if (sameNoise(effects, command))
-        return null
+      if (sameNoise(effects, command)) return null
       return edit(noiseKey(effects, command), noiseCoalesce(effects, command), [noiseUndo(effects)], [command])
     default:
       return null
@@ -929,32 +853,20 @@ function describeEffects(command: Extract<PageCommand, { type: "effects" }>, sna
 
 function effectChanges(effects: EffectsEvent, command: Extract<PageCommand, { type: "effects"; op: "set" }>) {
   const changed: string[] = []
-  if (effects.noiseEnabled !== command.noiseEnabled)
-    changed.push("noiseEnabled")
-  if (!near(effects.noiseReduction, command.noiseReduction))
-    changed.push("noiseReduction")
-  if (effects.highpassEnabled !== command.highpassEnabled)
-    changed.push("highpassEnabled")
-  if (!near(effects.highpassHz, command.highpassHz))
-    changed.push("highpassHz")
-  if (!near(effects.highpassSlope, command.highpassSlope))
-    changed.push("highpassSlope")
-  if (effects.eqEnabled !== command.eqEnabled)
-    changed.push("eqEnabled")
+  if (effects.noiseEnabled !== command.noiseEnabled) changed.push("noiseEnabled")
+  if (!near(effects.noiseReduction, command.noiseReduction)) changed.push("noiseReduction")
+  if (effects.highpassEnabled !== command.highpassEnabled) changed.push("highpassEnabled")
+  if (!near(effects.highpassHz, command.highpassHz)) changed.push("highpassHz")
+  if (!near(effects.highpassSlope, command.highpassSlope)) changed.push("highpassSlope")
+  if (effects.eqEnabled !== command.eqEnabled) changed.push("eqEnabled")
   command.gains.forEach((gain, index) => {
-    if (!near(effects.gains[index] ?? 0, gain))
-      changed.push(`gains.${index}`)
+    if (!near(effects.gains[index] ?? 0, gain)) changed.push(`gains.${index}`)
   })
-  if (effects.compressorEnabled !== command.compressorEnabled)
-    changed.push("compressorEnabled")
-  if (!near(effects.compressorRatio, command.compressorRatio))
-    changed.push("compressorRatio")
-  if (!near(effects.compressorReduction, command.compressorReduction))
-    changed.push("compressorReduction")
-  if (effects.normalizeEnabled !== command.normalizeEnabled)
-    changed.push("normalizeEnabled")
-  if (!near(effects.normalizeTarget, command.normalizeTarget))
-    changed.push("normalizeTarget")
+  if (effects.compressorEnabled !== command.compressorEnabled) changed.push("compressorEnabled")
+  if (!near(effects.compressorRatio, command.compressorRatio)) changed.push("compressorRatio")
+  if (!near(effects.compressorReduction, command.compressorReduction)) changed.push("compressorReduction")
+  if (effects.normalizeEnabled !== command.normalizeEnabled) changed.push("normalizeEnabled")
+  if (!near(effects.normalizeTarget, command.normalizeTarget)) changed.push("normalizeTarget")
   return changed
 }
 
@@ -963,32 +875,25 @@ function noiseHasRange(command: Extract<PageCommand, { type: "effects"; op: "noi
 }
 
 function sameNoise(effects: EffectsEvent, command: Extract<PageCommand, { type: "effects"; op: "noise" }>) {
-  if (command.file !== effects.noiseFile)
-    return false
-  if (!noiseHasRange(command))
-    return !effects.noiseReady
+  if (command.file !== effects.noiseFile) return false
+  if (!noiseHasRange(command)) return !effects.noiseReady
   return effects.noiseReady && near(command.start ?? 0, effects.noiseStart) && near(command.end ?? 0, effects.noiseEnd)
 }
 
 function noiseUndo(effects: EffectsEvent): Extract<PageCommand, { type: "effects"; op: "noise" }> {
-  if (!effects.noiseReady)
-    return { type: "effects", op: "noise", file: effects.noiseFile }
+  if (!effects.noiseReady) return { type: "effects", op: "noise", file: effects.noiseFile }
   return { type: "effects", op: "noise", file: effects.noiseFile, start: effects.noiseStart, end: effects.noiseEnd }
 }
 
 function noiseKey(effects: EffectsEvent, command: Extract<PageCommand, { type: "effects"; op: "noise" }>) {
-  const changed = [
-    command.file !== effects.noiseFile ? "file" : "",
-    noiseHasRange(command) && !near(command.start ?? 0, effects.noiseStart) ? "start" : "",
-    noiseHasRange(command) && !near(command.end ?? 0, effects.noiseEnd) ? "end" : "",
-    !noiseHasRange(command) && effects.noiseReady ? "range" : "",
-  ].filter((item) => item.length > 0)
+  const changed = [command.file !== effects.noiseFile ? "file" : "", noiseHasRange(command) && !near(command.start ?? 0, effects.noiseStart) ? "start" : "", noiseHasRange(command) && !near(command.end ?? 0, effects.noiseEnd) ? "end" : "", !noiseHasRange(command) && effects.noiseReady ? "range" : ""].filter(
+    (item) => item.length > 0,
+  )
   return changed.length === 1 ? `effects.noise.${changed[0]}` : "effects.noise"
 }
 
 function noiseCoalesce(effects: EffectsEvent, command: Extract<PageCommand, { type: "effects"; op: "noise" }>) {
-  if (command.file !== effects.noiseFile || !noiseHasRange(command))
-    return false
+  if (command.file !== effects.noiseFile || !noiseHasRange(command)) return false
   const start = !near(command.start ?? 0, effects.noiseStart)
   const end = !near(command.end ?? 0, effects.noiseEnd)
   return start !== end
@@ -996,8 +901,7 @@ function noiseCoalesce(effects: EffectsEvent, command: Extract<PageCommand, { ty
 
 function applyEffects(snapshot: EditSnapshot, command: Extract<PageCommand, { type: "effects" }>): EditSnapshot {
   const effects = snapshot.effects
-  if (!effects)
-    return snapshot
+  if (!effects) return snapshot
   switch (command.op) {
     case "set":
       return {
@@ -1062,33 +966,26 @@ function bankCommand(bank: BankSnapshot): PageCommand {
 function describePrefix(command: Extract<PageCommand, { type: "prefix" }>, snapshot: EditSnapshot): PendingEdit | null {
   const colorName = command.color ?? ""
   const row = snapshot.prefix.find((item) => item.name === colorName)?.rows.find((item) => item.note === command.note)
-  if (!row)
-    return null
+  if (!row) return null
   const same = row.prefix === command.prefix && row.suffix === command.suffix
-  if (same && row.set !== false)
-    return null
-  const undo: PageCommand = row.set === false
-    ? { type: "prefix", color: colorName, note: row.note, prefix: row.prefix, suffix: row.suffix, set: false }
-    : { type: "prefix", color: colorName, note: row.note, prefix: row.prefix, suffix: row.suffix }
+  if (same && row.set !== false) return null
+  const undo: PageCommand = row.set === false ? { type: "prefix", color: colorName, note: row.note, prefix: row.prefix, suffix: row.suffix, set: false } : { type: "prefix", color: colorName, note: row.note, prefix: row.prefix, suffix: row.suffix }
   return edit(`prefix.${colorName}.${command.note}`, true, [undo], [command])
 }
 
 function describePrefixColor(command: Extract<PageCommand, { type: "prefixColor" }>, snapshot: EditSnapshot): PendingEdit | null {
   if (command.op === "add") {
-    if (command.name.length === 0 || snapshot.prefix.some((color) => color.name === command.name))
-      return null
+    if (command.name.length === 0 || snapshot.prefix.some((color) => color.name === command.name)) return null
     return edit(`prefixColor.${command.name}`, false, [{ type: "prefixColor", op: "delete", name: command.name }], [command])
   }
   const color = snapshot.prefix.find((item) => item.name === command.name)
-  if (!color || command.name.length === 0)
-    return null
+  if (!color || command.name.length === 0) return null
   return edit(`prefixColor.${command.name}`, false, [{ type: "prefixColor", op: "add", name: command.name, rows: color.rows.map((row) => ({ ...row })) }], [command])
 }
 
 function describeBank(command: Extract<PageCommand, { type: "bank" }>, snapshot: EditSnapshot): PendingEdit | null {
   const bank = snapshot.bank
-  if (!bank)
-    return null
+  if (!bank) return null
   const changed = [
     command.name !== bank.name ? "name" : "",
     command.image !== bank.image ? "image" : "",
@@ -1105,39 +1002,35 @@ function describeBank(command: Extract<PageCommand, { type: "bank" }>, snapshot:
     near(command.opacity, bank.opacity) ? "" : "opacity",
     command.height !== bank.height ? "height" : "",
   ].filter((item) => item.length > 0)
-  if (changed.length === 0)
-    return null
+  if (changed.length === 0) return null
   const key = changed.length === 1 ? `bank.${changed[0]}` : `bank.${changed.join("+")}`
   return edit(key, changed.length === 1, [bankCommand(bank)], [command])
 }
 
 function describeAppearance(command: Extract<PageCommand, { type: "appearance" }>, snapshot: EditSnapshot): PendingEdit | null {
   const current = snapshot.appearance
-  const changed = [
-    command.theme !== current.theme ? "theme" : "",
-    command.accent !== current.accent ? "accent" : "",
-    near(command.scale, current.scale) ? "" : "scale",
-    command.lockPanels !== current.lockPanels ? "lockPanels" : "",
-  ].filter((item) => item.length > 0)
-  if (changed.length === 0)
-    return null
+  const changed = [command.theme !== current.theme ? "theme" : "", command.accent !== current.accent ? "accent" : "", near(command.scale, current.scale) ? "" : "scale", command.lockPanels !== current.lockPanels ? "lockPanels" : ""].filter((item) => item.length > 0)
+  if (changed.length === 0) return null
   const key = changed.length === 1 ? `appearance.${changed[0]}` : `appearance.${changed.join("+")}`
-  return edit(key, changed.length === 1 && changed[0] === "scale", [{
-    type: "appearance",
-    theme: current.theme,
-    accent: current.accent,
-    scale: current.scale,
-    lockPanels: current.lockPanels,
-  }], [command])
+  return edit(
+    key,
+    changed.length === 1 && changed[0] === "scale",
+    [
+      {
+        type: "appearance",
+        theme: current.theme,
+        accent: current.accent,
+        scale: current.scale,
+        lockPanels: current.lockPanels,
+      },
+    ],
+    [command],
+  )
 }
 
 function describeDevices(command: Extract<PageCommand, { type: "setDevices" }>, snapshot: EditSnapshot): PendingEdit | null {
-  const changed = [
-    command.inputId !== snapshot.devices.inputId ? "input" : "",
-    command.outputId !== snapshot.devices.outputId ? "output" : "",
-  ].filter((item) => item.length > 0)
-  if (changed.length === 0)
-    return null
+  const changed = [command.inputId !== snapshot.devices.inputId ? "input" : "", command.outputId !== snapshot.devices.outputId ? "output" : ""].filter((item) => item.length > 0)
+  if (changed.length === 0) return null
   const key = changed.length === 1 ? `devices.${changed[0]}` : "devices"
   return edit(key, false, [{ type: "setDevices", inputId: snapshot.devices.inputId, outputId: snapshot.devices.outputId }], [command])
 }
@@ -1159,31 +1052,25 @@ function describeRec(command: Extract<PageCommand, { type: "recSettings" }>, sna
     !near(command.recStartAfter, current.recStartAfter) ? "recStartAfter" : "",
     !near(command.recEndBefore, current.recEndBefore) ? "recEndBefore" : "",
   ].filter((item) => item.length > 0)
-  if (changed.length === 0)
-    return null
-  const numeric = changed.length === 1 && (changed[0] === "semitones" || changed[0] === "speed" || changed[0] === "volume" || changed[0] === "bpm" || changed[0] === "moras" || changed[0] === "moraBeats" || changed[0] === "countBeats" || changed[0] === "countBeatsAfter" || changed[0] === "recStartAfter" || changed[0] === "recEndBefore")
+  if (changed.length === 0) return null
+  const numeric =
+    changed.length === 1 &&
+    (changed[0] === "semitones" || changed[0] === "speed" || changed[0] === "volume" || changed[0] === "bpm" || changed[0] === "moras" || changed[0] === "moraBeats" || changed[0] === "countBeats" || changed[0] === "countBeatsAfter" || changed[0] === "recStartAfter" || changed[0] === "recEndBefore")
   const key = changed.length === 1 ? `rec.${changed[0]}` : `rec.${changed.join("+")}`
   return edit(key, numeric, [{ type: "recSettings", ...current }], [command])
 }
 
 function describeGuide(command: Extract<PageCommand, { type: "guideFile" }>, snapshot: EditSnapshot): PendingEdit | null {
-  if (command.pick)
-    return null
-  if (command.manual != null && command.manual !== snapshot.guide.manual)
-    return edit("guide.manual", false, [{ type: "guideFile", manual: snapshot.guide.manual }], [command])
-  if (command.path != null && command.path !== snapshot.guide.path)
-    return edit("guide.path", false, [{ type: "guideFile", path: snapshot.guide.path }], [command])
+  if (command.pick) return null
+  if (command.manual != null && command.manual !== snapshot.guide.manual) return edit("guide.manual", false, [{ type: "guideFile", manual: snapshot.guide.manual }], [command])
+  if (command.path != null && command.path !== snapshot.guide.path) return edit("guide.path", false, [{ type: "guideFile", path: snapshot.guide.path }], [command])
   return null
 }
 
 function describeRecList(command: Extract<PageCommand, { type: "recList" }>, snapshot: EditSnapshot): PendingEdit | null {
-  if (command.op === "pick")
-    return null
-  const next = command.op === "none" ? "" : command.path ?? ""
-  if (next === snapshot.recListPath)
-    return null
-  const undo: PageCommand = snapshot.recListPath.length === 0
-    ? { type: "recList", op: "none" }
-    : { type: "recList", op: "open", path: snapshot.recListPath }
+  if (command.op === "pick") return null
+  const next = command.op === "none" ? "" : (command.path ?? "")
+  if (next === snapshot.recListPath) return null
+  const undo: PageCommand = snapshot.recListPath.length === 0 ? { type: "recList", op: "none" } : { type: "recList", op: "open", path: snapshot.recListPath }
   return edit("recList", false, [undo], [command])
 }

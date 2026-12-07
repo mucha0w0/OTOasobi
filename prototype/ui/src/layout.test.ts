@@ -4,12 +4,9 @@ import { commitMove, contains, createDefault, createRecording, hidePane, liftPan
 describe("表示メニュー", () => {
   it("フォルダは既知のパネルだけで、どのパネルも一度は出る", () => {
     const ids = viewFolders.flatMap((folder) => folder.ids)
-    for (const id of ids)
-      expect(paneTitles[id], id).toBeTruthy()
-    for (const id of Object.keys(paneTitles))
-      expect(ids, id).toContain(id)
-    for (const folder of viewFolders)
-      expect(new Set(folder.ids).size, folder.title).toBe(folder.ids.length)
+    for (const id of ids) expect(paneTitles[id], id).toBeTruthy()
+    for (const id of Object.keys(paneTitles)) expect(ids, id).toContain(id)
+    for (const folder of viewFolders) expect(new Set(folder.ids).size, folder.title).toBe(folder.ids.length)
   })
 
   it("スペクトログラムは推定と原音設定にあり、id は一つ", () => {
@@ -28,8 +25,7 @@ describe("初期配置", () => {
   const root = createDefault()
 
   it("製品の初期パネルだけを開く", () => {
-    for (const id of ["explorer", "file", "wave", "spec", "loud", "otoBand", "oto", "otoIni"])
-      expect(contains(root, id)).toBe(true)
+    for (const id of ["explorer", "file", "wave", "spec", "loud", "otoBand", "oto", "otoIni"]) expect(contains(root, id)).toBe(true)
     expect(paneTitles.explorer).toBe("エクスプローラー")
     expect(contains(root, "rec")).toBe(false)
     expect(contains(root, "level")).toBe(false)
@@ -54,8 +50,7 @@ describe("初期配置", () => {
 describe("録音の配置", () => {
   it("製品の録音テンプレートと同じパネルを開く", () => {
     const root = createRecording()
-    for (const id of ["recList", "recScript", "rec", "guide", "level", "monitor", "explorer", "file", "wave"])
-      expect(contains(root, id)).toBe(true)
+    for (const id of ["recList", "recScript", "rec", "guide", "level", "monitor", "explorer", "file", "wave"]) expect(contains(root, id)).toBe(true)
     expect(contains(root, "spec")).toBe(false)
   })
 
@@ -266,29 +261,33 @@ describe("パネルの移動", () => {
       expect(parseLayout(shown)).toEqual(shown)
       expect(paneTitle("plugin.sample")).toBe("見本")
       registerPlugins([])
-      expect(parseLayout({
-        axis: "h",
-        ratio: 0.4,
-        first: { id: "file" },
-        second: {
-          axis: "v",
-          ratio: 0.5,
-          first: { id: "plugin.sample" },
-          second: { id: "wave" },
-        },
-      })).toEqual({
+      expect(
+        parseLayout({
+          axis: "h",
+          ratio: 0.4,
+          first: { id: "file" },
+          second: {
+            axis: "v",
+            ratio: 0.5,
+            first: { id: "plugin.sample" },
+            second: { id: "wave" },
+          },
+        }),
+      ).toEqual({
         axis: "h",
         ratio: 0.4,
         first: { id: "file" },
         second: { id: "wave" },
       })
       expect(parseLayout({ id: "plugin.sample" })).toBeNull()
-      expect(parseLayout({
-        axis: "h",
-        ratio: 0.5,
-        first: { id: "plugin.a" },
-        second: { id: "plugin.b" },
-      })).toBeNull()
+      expect(
+        parseLayout({
+          axis: "h",
+          ratio: 0.5,
+          first: { id: "plugin.a" },
+          second: { id: "plugin.b" },
+        }),
+      ).toBeNull()
       expect(showPane({ id: "file" }, "plugin.sample", {})).toEqual({ id: "file" })
     } finally {
       registerPlugins([])

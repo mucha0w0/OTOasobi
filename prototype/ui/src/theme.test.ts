@@ -28,7 +28,10 @@ describe("アクセントの文字色", () => {
 
 describe("アクセントの明度", () => {
   it("範囲の中にある色は、その色のまま", () => {
-    for (const [hex, theme] of [["#0f766e", "light"], ["#2bb8a0", "dark"]] as const) {
+    for (const [hex, theme] of [
+      ["#0f766e", "light"],
+      ["#2bb8a0", "dark"],
+    ] as const) {
       const oklch = oklchOf(hex)
       expect(oklch).not.toBeNull()
       const [min, max] = theme === "dark" ? [0.65, 0.85] : [0.38, 0.58]

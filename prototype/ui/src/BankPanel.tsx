@@ -1,13 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import type { BankEvent, BankLocale, BankRow, PageCommand } from "./protocol"
 
-export function BankPanel({
-  bank,
-  send,
-}: {
-  bank: BankEvent | null
-  send: (command: PageCommand) => void
-}) {
+export function BankPanel({ bank, send }: { bank: BankEvent | null; send: (command: PageCommand) => void }) {
   const [form, setForm] = useState<BankEvent | null>(bank)
   const formRef = useRef(form)
   const sendRef = useRef(send)
@@ -15,30 +9,32 @@ export function BankPanel({
   formRef.current = form
   sendRef.current = send
 
-  useEffect(() => () => {
-    window.clearTimeout(timer.current)
-    const current = formRef.current
-    if (!current)
-      return
-    sendRef.current({
-      type: "bank",
-      generation: current.generation,
-      name: current.name,
-      image: current.image,
-      sample: current.sample,
-      author: current.author,
-      web: current.web,
-      profile: current.profile,
-      extra: current.extra,
-      readme: current.readme,
-      voice: current.voice,
-      version: current.version,
-      locales: current.locales,
-      portrait: current.portrait,
-      opacity: current.opacity,
-      height: current.height,
-    })
-  }, [])
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current)
+      const current = formRef.current
+      if (!current) return
+      sendRef.current({
+        type: "bank",
+        generation: current.generation,
+        name: current.name,
+        image: current.image,
+        sample: current.sample,
+        author: current.author,
+        web: current.web,
+        profile: current.profile,
+        extra: current.extra,
+        readme: current.readme,
+        voice: current.voice,
+        version: current.version,
+        locales: current.locales,
+        portrait: current.portrait,
+        opacity: current.opacity,
+        height: current.height,
+      })
+    },
+    [],
+  )
 
   useEffect(() => {
     setForm(bank)
@@ -51,8 +47,7 @@ export function BankPanel({
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
       const current = formRef.current
-      if (!current)
-        return
+      if (!current) return
       send({
         type: "bank",
         generation: current.generation,
@@ -102,23 +97,21 @@ export function BankPanel({
 
   function patch(partial: Partial<BankEvent>) {
     const current = formRef.current
-    if (!current)
-      return
+    if (!current) return
     commit({ ...current, ...partial })
   }
 
-  if (!form)
-    return null
+  if (!form) return null
 
   const portraitHeight = form.height > 0 ? form.height : undefined
   return (
     <div className="flex h-full flex-col gap-4 overflow-auto p-3 text-sm">
       <section className="grid gap-2">
         <h2 className="section-title">アイコン</h2>
-        {form.icon
-          ? <img src={form.icon} alt="アイコン" className="mt-2 h-[100px] w-[100px]" />
-          : <p className="mt-2 text-[var(--muted)]">アイコン画像が設定されていません</p>}
-        <button type="button" className="ghost-button mt-2 w-full" onClick={() => flush("icon")}>ファイルを選ぶ</button>
+        {form.icon ? <img src={form.icon} alt="アイコン" className="mt-2 h-[100px] w-[100px]" /> : <p className="mt-2 text-[var(--muted)]">アイコン画像が設定されていません</p>}
+        <button type="button" className="ghost-button mt-2 w-full" onClick={() => flush("icon")}>
+          ファイルを選ぶ
+        </button>
       </section>
       <section className="grid gap-2">
         <h2 className="section-title">character.txt</h2>
@@ -128,7 +121,11 @@ export function BankPanel({
           サンプル
           <select className="field" value={form.sample} onChange={(event) => patch({ sample: event.target.value })}>
             <option value="">ランダム</option>
-            {form.samples.filter((item) => item !== "ランダム").map((item) => <option key={item}>{item}</option>)}
+            {form.samples
+              .filter((item) => item !== "ランダム")
+              .map((item) => (
+                <option key={item}>{item}</option>
+              ))}
           </select>
         </label>
         <Field label="作者" value={form.author} onChange={(author) => patch({ author })} />
@@ -139,11 +136,15 @@ export function BankPanel({
             <input className="field" value={row.label} placeholder="項目" onChange={(event) => patch({ profile: replaceRow(form.profile, index, { ...row, label: event.target.value }) })} />
             <input className="field" value={row.value} placeholder="内容" onChange={(event) => patch({ profile: replaceRow(form.profile, index, { ...row, value: event.target.value }) })} />
             {form.profile.length > 1 && (
-              <button type="button" className="ghost-button" onClick={() => patch({ profile: form.profile.filter((_, item) => item !== index) })}>削除</button>
+              <button type="button" className="ghost-button" onClick={() => patch({ profile: form.profile.filter((_, item) => item !== index) })}>
+                削除
+              </button>
             )}
           </div>
         ))}
-        <button type="button" className="ghost-button mt-2" onClick={() => patch({ profile: [...form.profile, { label: "", value: "", fullwidth: true }] })}>行を追加</button>
+        <button type="button" className="ghost-button mt-2" onClick={() => patch({ profile: [...form.profile, { label: "", value: "", fullwidth: true }] })}>
+          行を追加
+        </button>
         <label className="mt-3 grid gap-1">
           その他の行
           <textarea className="field min-h-16" value={form.extra} onChange={(event) => patch({ extra: event.target.value })} />
@@ -169,23 +170,31 @@ export function BankPanel({
           <div key={index} className="mt-2 flex gap-2">
             <select className="field" value={row.code} onChange={(event) => patch({ locales: replaceLocale(form.locales, index, { ...row, code: event.target.value }) })}>
               <option value="">言語</option>
-              {form.languages.map((item) => <option key={item.code} value={item.code}>{item.label}</option>)}
+              {form.languages.map((item) => (
+                <option key={item.code} value={item.code}>
+                  {item.label}
+                </option>
+              ))}
             </select>
             <input className="field" value={row.name} placeholder="名前" onChange={(event) => patch({ locales: replaceLocale(form.locales, index, { ...row, name: event.target.value }) })} />
             {form.locales.length > 1 && (
-              <button type="button" className="ghost-button" onClick={() => patch({ locales: form.locales.filter((_, item) => item !== index) })}>削除</button>
+              <button type="button" className="ghost-button" onClick={() => patch({ locales: form.locales.filter((_, item) => item !== index) })}>
+                削除
+              </button>
             )}
           </div>
         ))}
-        <button type="button" className="ghost-button mt-2" onClick={() => patch({ locales: [...form.locales, { code: "", name: "" }] })}>言語を追加</button>
+        <button type="button" className="ghost-button mt-2" onClick={() => patch({ locales: [...form.locales, { code: "", name: "" }] })}>
+          言語を追加
+        </button>
       </section>
       <section className="grid gap-2">
         <h2 className="section-title">立ち絵</h2>
-        {form.portraitImage
-          ? <img src={form.portraitImage} alt="立ち絵" className="mt-2 max-w-full" style={{ opacity: form.opacity, maxHeight: portraitHeight && portraitHeight < 800 ? portraitHeight : 320 }} />
-          : <p className="mt-2 text-[var(--muted)]">立ち絵が設定されていません</p>}
+        {form.portraitImage ? <img src={form.portraitImage} alt="立ち絵" className="mt-2 max-w-full" style={{ opacity: form.opacity, maxHeight: portraitHeight && portraitHeight < 800 ? portraitHeight : 320 }} /> : <p className="mt-2 text-[var(--muted)]">立ち絵が設定されていません</p>}
         <Field label="ファイル" value={form.portrait} onChange={(portrait) => patch({ portrait })} />
-        <button type="button" className="ghost-button mt-2 w-full" onClick={() => flush("portrait")}>ファイルを選ぶ</button>
+        <button type="button" className="ghost-button mt-2 w-full" onClick={() => flush("portrait")}>
+          ファイルを選ぶ
+        </button>
         <label className="mt-2 grid gap-1">
           <span className="flex justify-between">
             不透明度
@@ -209,9 +218,9 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
 }
 
 function replaceRow(rows: BankRow[], index: number, row: BankRow) {
-  return rows.map((item, itemIndex) => itemIndex === index ? row : item)
+  return rows.map((item, itemIndex) => (itemIndex === index ? row : item))
 }
 
 function replaceLocale(rows: BankLocale[], index: number, row: BankLocale) {
-  return rows.map((item, itemIndex) => itemIndex === index ? row : item)
+  return rows.map((item, itemIndex) => (itemIndex === index ? row : item))
 }

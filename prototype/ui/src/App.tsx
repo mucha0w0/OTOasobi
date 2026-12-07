@@ -6,28 +6,35 @@ import { applyFileClick, emptyFilePick, sameName, type FilePick } from "./filePi
 import { activeListPane, firstRecRow, isListPane, type ListPane } from "./listSelect"
 import { nextFileIndex } from "./fileStep"
 import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
-import {
-  applySnapshot,
-  clearsHistory,
-  describeEdit,
-  emptyHistory,
-  emptySnapshot,
-  frqStep,
-  groupEdits,
-  pushStep,
-  redoHistory,
-  textFieldOwnsUndo,
-  undoHistory,
-  type EditSnapshot,
-  type FrqRadios,
-  type History,
-  type PendingEdit,
-} from "./history"
+import { applySnapshot, clearsHistory, describeEdit, emptyHistory, emptySnapshot, frqStep, groupEdits, pushStep, redoHistory, textFieldOwnsUndo, undoHistory, type EditSnapshot, type FrqRadios, type History, type PendingEdit } from "./history"
 import { connectHost } from "./host"
 import { contains, createDefault, hidePane, idsOf, showPane, type LayoutNode, type PaneBox } from "./layout"
 import { panelWatch, sameWatch } from "./panelWatch"
 import { createLiveBus, type LiveBus } from "./live"
-import { previewColumnLimit, previewRowLimit, previewStillCovers, requestsPreviewAfter, uiScale, type BankEvent, type DeviceInfo, type EffectAudition, type EffectsEvent, type FrqSpecEvent, type FrqViewEvent, type HostEvent, type LayoutTemplateItem, type NoiseWaveEvent, type OtoMark, type OtoState, type PageCommand, type PluginItem, type PluginReply, type PrefixEvent, type PreviewEvent, type RecListEvent } from "./protocol"
+import {
+  previewColumnLimit,
+  previewRowLimit,
+  previewStillCovers,
+  requestsPreviewAfter,
+  uiScale,
+  type BankEvent,
+  type DeviceInfo,
+  type EffectAudition,
+  type EffectsEvent,
+  type FrqSpecEvent,
+  type FrqViewEvent,
+  type HostEvent,
+  type LayoutTemplateItem,
+  type NoiseWaveEvent,
+  type OtoMark,
+  type OtoState,
+  type PageCommand,
+  type PluginItem,
+  type PluginReply,
+  type PrefixEvent,
+  type PreviewEvent,
+  type RecListEvent,
+} from "./protocol"
 import type { NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
 import type { GuideFileState } from "./SidePanels"
@@ -44,24 +51,19 @@ function applyPageScale(scale: number) {
 }
 
 function applyPanelsLocked(locked: boolean) {
-  if (locked)
-    document.documentElement.dataset.panelsLocked = "1"
-  else
-    delete document.documentElement.dataset.panelsLocked
+  if (locked) document.documentElement.dataset.panelsLocked = "1"
+  else delete document.documentElement.dataset.panelsLocked
 }
 
 function isTextControl(target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement {
-  if (target instanceof HTMLTextAreaElement)
-    return true
-  if (!(target instanceof HTMLInputElement))
-    return false
+  if (target instanceof HTMLTextAreaElement) return true
+  if (!(target instanceof HTMLInputElement)) return false
   return !["button", "checkbox", "color", "file", "radio", "range", "reset", "submit"].includes(target.type)
 }
 
 function stampActiveText() {
   const target = document.activeElement
-  if (!isTextControl(target))
-    return
+  if (!isTextControl(target)) return
   target.dataset.history = target.value
 }
 
@@ -105,8 +107,7 @@ export function App() {
   const stepTarget = useRef<number | null>(null)
   const aliasStepTarget = useRef<number | null>(null)
   const busRef = useRef<LiveBus | null>(null)
-  if (!busRef.current)
-    busRef.current = createLiveBus()
+  if (!busRef.current) busRef.current = createLiveBus()
   const bus = busRef.current
 
   const [connected, setConnected] = useState(false)
@@ -116,8 +117,7 @@ export function App() {
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches)
   const [accent, setAccent] = useState<string | null>(null)
   const pointerState = useRef<ReturnType<typeof createPointerBus> | null>(null)
-  if (!pointerState.current)
-    pointerState.current = createPointerBus()
+  if (!pointerState.current) pointerState.current = createPointerBus()
   const pointerBus = pointerState.current
   const [inputs, setInputs] = useState<DeviceInfo[]>([])
   const [outputs, setOutputs] = useState<DeviceInfo[]>([])
@@ -206,10 +206,8 @@ export function App() {
   const [plugins, setPlugins] = useState<PluginItem[]>([])
   const pluginPorts = useRef(new Map<string, (reply: PluginReply) => void>())
   const bindPlugin = useCallback((id: string, send: ((reply: PluginReply) => void) | null) => {
-    if (send)
-      pluginPorts.current.set(id, send)
-    else
-      pluginPorts.current.delete(id)
+    if (send) pluginPorts.current.set(id, send)
+    else pluginPorts.current.delete(id)
   }, [])
   const [updatePrompt, setUpdatePrompt] = useState<{ phase: string; title: string; body: string } | null>(null)
   const [frqMode, setFrqMode] = useState<FrqRadios["mode"]>("all")
@@ -285,17 +283,14 @@ export function App() {
   useEffect(() => {
     const focus = (event: FocusEvent) => {
       const target = event.target
-      if (!isTextControl(target) || target.dataset.history != null)
-        return
+      if (!isTextControl(target) || target.dataset.history != null) return
       target.dataset.history = target.value
     }
     const markList = (event: Event) => {
       const target = event.target
-      if (!(target instanceof Element))
-        return
+      if (!(target instanceof Element)) return
       const pane = target.closest("[data-pane]")?.getAttribute("data-pane")
-      if (pane && isListPane(pane))
-        activeListRef.current = pane
+      if (pane && isListPane(pane)) activeListRef.current = pane
     }
     window.addEventListener("focusin", focus)
     window.addEventListener("pointerdown", markList, true)
@@ -318,8 +313,7 @@ export function App() {
 
   useEffect(() => {
     const blockZoom = (event: WheelEvent) => {
-      if (event.ctrlKey)
-        event.preventDefault()
+      if (event.ctrlKey) event.preventDefault()
     }
     window.addEventListener("wheel", blockZoom, { capture: true, passive: false })
     return () => window.removeEventListener("wheel", blockZoom, { capture: true })
@@ -330,8 +324,7 @@ export function App() {
       if (event.ctrlKey && !event.altKey && !event.shiftKey && (event.key.toLowerCase() === "z" || event.key.toLowerCase() === "y")) {
         const target = event.target
         const text = isTextControl(target)
-        if (textFieldOwnsUndo(text, text ? target.value : "", text ? target.dataset.history ?? null : null))
-          return
+        if (textFieldOwnsUndo(text, text ? target.value : "", text ? (target.dataset.history ?? null) : null)) return
         event.preventDefault()
         replayRef.current(event.key.toLowerCase() === "z" ? "undo" : "redo")
         return
@@ -342,13 +335,11 @@ export function App() {
       }
       if (event.ctrlKey && event.key.toLowerCase() === "s") {
         event.preventDefault()
-        if (oto?.analyzed && !oto.busy)
-          sendRef.current({ type: "oto", op: "write" })
+        if (oto?.analyzed && !oto.busy) sendRef.current({ type: "oto", op: "write" })
       }
       if (event.key === "Escape" && focusRef.current >= 0) {
         const target = event.target
-        if (target instanceof HTMLElement && target.closest("input, textarea, select"))
-          return
+        if (target instanceof HTMLElement && target.closest("input, textarea, select")) return
         pendingFocus.current = null
         liveRef.current = null
         draftRef.current = null
@@ -362,16 +353,14 @@ export function App() {
   useEffect(() => {
     const next = panelWatch(layout, heldPane.current)
     const prev = watchSent.current
-    if (prev && sameWatch(prev, next))
-      return
+    if (prev && sameWatch(prev, next)) return
     watchSent.current = next
     sendRef.current({ type: "watchMic", on: next.mic })
     sendRef.current({ type: "watchPanels", frq: next.frq, oto: next.oto })
   }, [layout])
 
   useEffect(() => {
-    if (!fileName || missingRef.current || stepTarget.current != null)
-      return
+    if (!fileName || missingRef.current || stepTarget.current != null) return
     const frame = window.requestAnimationFrame(() => sendPreview(rangeRef.current))
     return () => window.cancelAnimationFrame(frame)
   }, [fileName])
@@ -381,8 +370,7 @@ export function App() {
       suppressRec.current = false
       return
     }
-    if (!recTouched.current)
-      return
+    if (!recTouched.current) return
     const timer = window.setTimeout(() => {
       sendRef.current({
         type: "recSettings",
@@ -420,8 +408,7 @@ export function App() {
   }
 
   function redraw() {
-    for (const band of bands.current)
-      band.redraw()
+    for (const band of bands.current) band.redraw()
   }
 
   function setFocus(index: number) {
@@ -436,14 +423,12 @@ export function App() {
   }
 
   function sendPreview(range: Range) {
-    if (!fileNameRef.current || missingRef.current)
-      return
+    if (!fileNameRef.current || missingRef.current) return
     const spec = [...bands.current].find((band) => band.kind === "spec")
     const measured = spec?.pixelSize() ?? { columns: 800, rows: 256 }
     const columns = Math.min(previewColumnLimit, Math.max(32, measured.columns))
     const kept = pictureCache.current.get(fileNameRef.current)
-    if (kept && previewStillCovers(kept.picture, kept.columns, range, columns))
-      return
+    if (kept && previewStillCovers(kept.picture, kept.columns, range, columns)) return
     previewAsk.current = { t0: range.t0, t1: range.t1, columns }
     sendRef.current({
       type: "preview",
@@ -463,8 +448,7 @@ export function App() {
     rangeRef.current = range
     modelRef.current = viewModel()
     redraw()
-    if (!requestsPreviewAfter(commit ? "pan" : "zoom"))
-      return
+    if (!requestsPreviewAfter(commit ? "pan" : "zoom")) return
     if (commit) {
       window.clearTimeout(previewTimer.current)
       sendPreview(range)
@@ -483,8 +467,7 @@ export function App() {
         pictureName: pictureName.current,
       }
     }
-    if (pictureRef.current == null && noteRef.current === "読み込み中")
-      return
+    if (pictureRef.current == null && noteRef.current === "読み込み中") return
     pictureName.current = ""
     noteRef.current = "読み込み中"
     setPicture(null)
@@ -503,8 +486,7 @@ export function App() {
     const held = wheelHold.current
     wheeling.current = false
     wheelHold.current = null
-    if (!held)
-      return
+    if (!held) return
     pictureName.current = held.pictureName
     noteRef.current = held.note
     pictureRef.current = held.picture
@@ -545,8 +527,7 @@ export function App() {
   }
 
   function armFile(name: string) {
-    if (fileArmed.current !== "" && sameName(fileArmed.current, name))
-      return fileToken.current
+    if (fileArmed.current !== "" && sameName(fileArmed.current, name)) return fileToken.current
     fileArmed.current = name
     fileToken.current += 1
     return fileToken.current
@@ -554,10 +535,8 @@ export function App() {
 
   function acceptFileEcho(file: number | undefined) {
     const echoed = file ?? 0
-    if (echoed < fileToken.current)
-      return false
-    if (echoed > fileToken.current)
-      fileToken.current = echoed
+    if (echoed < fileToken.current) return false
+    if (echoed > fileToken.current) fileToken.current = echoed
     return true
   }
 
@@ -570,16 +549,13 @@ export function App() {
       wheeling.current = false
       wheelHold.current = null
       showFilePending(name)
-    } else if (wheeling.current)
-      restoreWheelHold()
+    } else if (wheeling.current) restoreWheelHold()
     sendRef.current({ type: "selectFile", name, file })
   }
 
   function focusFile(name: string) {
     const listed = namesRef.current.some((item) => sameName(item, name))
-    commitPick(listed
-      ? { selected: [name], active: name, anchor: name }
-      : { selected: [], active: name, anchor: name })
+    commitPick(listed ? { selected: [name], active: name, anchor: name } : { selected: [], active: name, anchor: name })
     chooseFile(name)
   }
 
@@ -610,8 +586,7 @@ export function App() {
     const next = applyFileClick(namesRef.current, pickRef.current, name, shift, ctrl)
     const changed = !sameName(next.active, pickRef.current.active)
     commitPick(next)
-    if (changed)
-      chooseFile(next.active)
+    if (changed) chooseFile(next.active)
     else {
       fileListRef.current?.release()
       aliasListRef.current?.release()
@@ -620,13 +595,11 @@ export function App() {
 
   function selectAllFiles() {
     const list = namesRef.current
-    if (list.length === 0)
-      return
+    if (list.length === 0) return
     const active = list.find((name) => sameName(name, pickRef.current.active)) ?? ""
     const anchor = list.find((name) => sameName(name, pickRef.current.anchor)) ?? active
     commitPick({ selected: [...list], active: active || list[0] || "", anchor: anchor || list[0] || "" })
-    if (!active && list[0])
-      chooseFile(list[0])
+    if (!active && list[0]) chooseFile(list[0])
     else {
       fileListRef.current?.release()
       aliasListRef.current?.release()
@@ -637,61 +610,48 @@ export function App() {
     pendingFocus.current = { file: row.file, index: row.index, alias: row.alias, autoAlias: row.autoAlias, mode: row.mode }
     const mode = aliasPanelMode(row.mode)
     const modeChanged = mode != null && mode !== otoRef.current?.mode
-    if (modeChanged)
-      sendRef.current({ type: "oto", op: "mode", mode })
-    if (!sameName(row.file, fileNameRef.current) || modeChanged)
-      return
+    if (modeChanged) sendRef.current({ type: "oto", op: "mode", mode })
+    if (!sameName(row.file, fileNameRef.current) || modeChanged) return
     setFocus(markIndexForAlias(row, marksRef.current, otoRef.current?.mode))
   }
 
   function clickAlias(id: string, shift: boolean, ctrl: boolean) {
     const row = findAlias(otoRef.current?.rows ?? [], id)
-    if (!row)
-      return
+    if (!row) return
     clickFile(row.file, shift, ctrl)
     pinAlias(id)
     aliasListRef.current?.highlight(id)
-    if (!sameName(pickRef.current.active, row.file))
-      return
+    if (!sameName(pickRef.current.active, row.file)) return
     applyAlias(row)
   }
 
   function stepGraph(direction: number) {
-    if (contains(layout, "aliasList"))
-      stepAlias(direction)
-    else
-      stepFile(direction)
+    if (contains(layout, "aliasList")) stepAlias(direction)
+    else stepFile(direction)
   }
 
   function stepAlias(direction: number) {
     const rows = otoRef.current?.rows ?? []
-    if (rows.length === 0 || direction === 0)
-      return
+    if (rows.length === 0 || direction === 0) return
     const index = aliasWheelIndex(rows, fileNameRef.current, focusRef.current, otoRef.current?.mode, pinnedAliasRef.current, aliasStepTarget.current)
     const next = nextFileIndex(index, rows.length, direction)
-    if (next < 0 || next === index)
-      return
+    if (next < 0 || next === index) return
     const row = rows[next]
-    if (!row)
-      return
+    if (!row) return
     aliasStepTarget.current = next
     stepTarget.current = null
     armFile(row.file)
     const pickNow = pickRef.current
-    const pickSame = sameName(pickNow.active, row.file)
-      && pickNow.selected.length === 1
-      && sameName(pickNow.selected[0] ?? "", row.file)
-    if (!pickSame)
-      commitPick({ selected: [row.file], active: row.file, anchor: row.file })
+    const pickSame = sameName(pickNow.active, row.file) && pickNow.selected.length === 1 && sameName(pickNow.selected[0] ?? "", row.file)
+    if (!pickSame) commitPick({ selected: [row.file], active: row.file, anchor: row.file })
     fileListRef.current?.highlight(row.file)
     aliasListRef.current?.highlight(aliasId(row))
-    if (!sameName(row.file, fileNameRef.current))
-      showWheelLoading()
+    if (!sameName(row.file, fileNameRef.current)) showWheelLoading()
     window.clearTimeout(fileStepTimer.current)
     fileStepTimer.current = window.setTimeout(() => {
       const landed = aliasStepTarget.current
       const rowsNow = otoRef.current?.rows ?? []
-      const chosen = landed == null ? null : rowsNow[landed] ?? null
+      const chosen = landed == null ? null : (rowsNow[landed] ?? null)
       wheeling.current = false
       if (!chosen) {
         aliasStepTarget.current = null
@@ -705,10 +665,8 @@ export function App() {
       const mode = aliasPanelMode(chosen.mode)
       const waiting = !sameName(chosen.file, fileNameRef.current) || (mode != null && mode !== otoRef.current?.mode)
       const synced = !waiting && aliasStepIndex(rowsNow, fileNameRef.current, focusRef.current, otoRef.current?.mode) === landed
-      if (synced)
-        aliasStepTarget.current = null
-      if (!sameName(chosen.file, fileNameRef.current))
-        focusFile(chosen.file)
+      if (synced) aliasStepTarget.current = null
+      if (!sameName(chosen.file, fileNameRef.current)) focusFile(chosen.file)
       else {
         if (synced) {
           fileListRef.current?.release()
@@ -721,16 +679,13 @@ export function App() {
 
   function stepFile(direction: number) {
     const list = namesRef.current
-    if (list.length === 0 || direction === 0)
-      return
-    const shown = stepTarget.current == null ? fileNameRef.current : list[stepTarget.current] ?? ""
+    if (list.length === 0 || direction === 0) return
+    const shown = stepTarget.current == null ? fileNameRef.current : (list[stepTarget.current] ?? "")
     const index = list.findIndex((name) => sameName(name, shown))
     const next = nextFileIndex(stepTarget.current ?? index, list.length, direction)
-    if (next < 0 || next === (stepTarget.current ?? index))
-      return
+    if (next < 0 || next === (stepTarget.current ?? index)) return
     const name = list[next]
-    if (!name)
-      return
+    if (!name) return
     stepTarget.current = next
     aliasStepTarget.current = null
     armFile(name)
@@ -741,10 +696,9 @@ export function App() {
     window.clearTimeout(fileStepTimer.current)
     fileStepTimer.current = window.setTimeout(() => {
       const landed = stepTarget.current
-      const chosen = landed == null ? "" : namesRef.current[landed] ?? ""
+      const chosen = landed == null ? "" : (namesRef.current[landed] ?? "")
       wheeling.current = false
-      if (chosen && !sameName(chosen, fileNameRef.current))
-        focusFile(chosen)
+      if (chosen && !sameName(chosen, fileNameRef.current)) focusFile(chosen)
       else {
         stepTarget.current = null
         fileListRef.current?.release()
@@ -755,8 +709,7 @@ export function App() {
   }
 
   function fillEmptyPick(wait: boolean) {
-    if (pickRef.current.selected.length > 0)
-      return
+    if (pickRef.current.selected.length > 0) return
     const pane = activeListPane(layoutRef.current ? idsOf(layoutRef.current) : [], activeListRef.current)
     if (pane === "aliasList") {
       if (wait) {
@@ -781,8 +734,7 @@ export function App() {
       }
     }
     const name = namesRef.current[0]
-    if (name)
-      focusFile(name)
+    if (name) focusFile(name)
   }
 
   function commitLayout(next: LayoutNode | null, keep = keepRatios.current) {
@@ -794,29 +746,20 @@ export function App() {
 
   function sendCatalog(group: string, command: { op: "rename"; name: string; to: string } | { op: "delete"; name: string } | { op: "move"; name: string; to: "up" | "down" }) {
     if (group === "layout") {
-      if (command.op === "rename")
-        sendRef.current({ type: "template", op: "rename", name: command.name, to: command.to })
-      else if (command.op === "move")
-        sendRef.current({ type: "template", op: "move", name: command.name, to: command.to })
-      else
-        sendRef.current({ type: "template", op: "delete", name: command.name })
+      if (command.op === "rename") sendRef.current({ type: "template", op: "rename", name: command.name, to: command.to })
+      else if (command.op === "move") sendRef.current({ type: "template", op: "move", name: command.name, to: command.to })
+      else sendRef.current({ type: "template", op: "delete", name: command.name })
       return
     }
     if (group === "recLists" || group === "guides") {
-      if (command.op === "move")
-        sendRef.current({ type: "recentFile", group, op: "move", path: command.name, to: command.to })
-      else if (command.op === "delete")
-        sendRef.current({ type: "recentFile", group, op: "delete", path: command.name })
+      if (command.op === "move") sendRef.current({ type: "recentFile", group, op: "move", path: command.name, to: command.to })
+      else if (command.op === "delete") sendRef.current({ type: "recentFile", group, op: "delete", path: command.name })
       return
     }
-    if (group !== "oto" && group !== "cvvc" && group !== "effects")
-      return
-    if (command.op === "rename")
-      sendRef.current({ type: "presetList", group, op: "rename", name: command.name, to: command.to })
-    else if (command.op === "move")
-      sendRef.current({ type: "presetList", group, op: "move", name: command.name, to: command.to })
-    else
-      sendRef.current({ type: "presetList", group, op: "delete", name: command.name })
+    if (group !== "oto" && group !== "cvvc" && group !== "effects") return
+    if (command.op === "rename") sendRef.current({ type: "presetList", group, op: "rename", name: command.name, to: command.to })
+    else if (command.op === "move") sendRef.current({ type: "presetList", group, op: "move", name: command.name, to: command.to })
+    else sendRef.current({ type: "presetList", group, op: "delete", name: command.name })
   }
 
   function applyTemplate(name: string) {
@@ -870,8 +813,7 @@ export function App() {
 
   function chooseRec(index: number | null, wav: string) {
     setRecIndex(index)
-    if (wav)
-      focusFile(wav)
+    if (wav) focusFile(wav)
   }
 
   function syncRecIndex(wav: string) {
@@ -908,7 +850,7 @@ export function App() {
       sendRef.current({ type: "recordStop" })
       return
     }
-    const line = recIndexRef.current == null ? null : recListRef.current?.lines[recIndexRef.current] ?? null
+    const line = recIndexRef.current == null ? null : (recListRef.current?.lines[recIndexRef.current] ?? null)
     if (line?.error) {
       setNotice({ message: line.error, tone: "error" })
       return
@@ -930,16 +872,14 @@ export function App() {
     const edits = batchRef.current
     batchRef.current = []
     const step = groupEdits(edits, Date.now())
-    if (!step)
-      return
+    if (!step) return
     historyRef.current = pushStep(historyRef.current, step)
     rememberFlags()
     stampActiveText()
   }
 
   function queueBatch() {
-    if (batchQueued.current)
-      return
+    if (batchQueued.current) return
     batchQueued.current = true
     queueMicrotask(flushBatch)
   }
@@ -955,13 +895,10 @@ export function App() {
       rawSend.current(command)
       return
     }
-    if (command.type === "guideFile")
-      guidePick.current = command.pick === true
-    if (command.type === "recList")
-      recPick.current = command.op === "pick"
+    if (command.type === "guideFile") guidePick.current = command.pick === true
+    if (command.type === "recList") recPick.current = command.op === "pick"
     const snap = snapRef.current ?? emptySnapshot()
-    if (replaying.current)
-      snapRef.current = applySnapshot(snap, command)
+    if (replaying.current) snapRef.current = applySnapshot(snap, command)
     else {
       const edit = describeEdit(command, snap)
       if (edit) {
@@ -983,12 +920,9 @@ export function App() {
       modelRef.current = viewModel()
       redraw()
     }
-    if (commands.some((command) => command.type === "effects") && snap.effects)
-      setEffects(snap.effects)
-    if (commands.some((command) => command.type === "bank") && snap.bank)
-      setBank((current) => current ? { ...current, ...snap.bank, type: "bank" } : current)
-    if (commands.some((command) => command.type === "prefix" || command.type === "prefixColor"))
-      setPrefixMap({ type: "prefix", colors: snap.prefix.map((color) => ({ name: color.name, rows: color.rows.map((row) => ({ ...row })) })) })
+    if (commands.some((command) => command.type === "effects") && snap.effects) setEffects(snap.effects)
+    if (commands.some((command) => command.type === "bank") && snap.bank) setBank((current) => (current ? { ...current, ...snap.bank, type: "bank" } : current))
+    if (commands.some((command) => command.type === "prefix" || command.type === "prefixColor")) setPrefixMap({ type: "prefix", colors: snap.prefix.map((color) => ({ name: color.name, rows: color.rows.map((row) => ({ ...row })) })) })
     if (commands.some((command) => command.type === "appearance")) {
       const next = snap.appearance
       setTheme(next.theme)
@@ -1003,21 +937,11 @@ export function App() {
       setInputId(snap.devices.inputId)
       setOutputId(snap.devices.outputId)
     }
-    if (commands.some((command) => command.type === "monitor"))
-      setMonitor(snap.monitor)
+    if (commands.some((command) => command.type === "monitor")) setMonitor(snap.monitor)
     if (commands.some((command) => command.type === "recSettings")) {
       const rec = snap.rec
-      const changed = note !== rec.note
-        || semitones !== rec.semitones
-        || speed !== rec.speed
-        || volume !== rec.volume
-        || countBeats !== rec.countBeats
-        || countBeatsAfter !== rec.countBeatsAfter
-        || bpm !== rec.bpm
-        || moras !== rec.moras
-        || moraBeats !== rec.moraBeats
-        || advance !== rec.advance
-        || useGuide !== rec.useGuide
+      const changed =
+        note !== rec.note || semitones !== rec.semitones || speed !== rec.speed || volume !== rec.volume || countBeats !== rec.countBeats || countBeatsAfter !== rec.countBeatsAfter || bpm !== rec.bpm || moras !== rec.moras || moraBeats !== rec.moraBeats || advance !== rec.advance || useGuide !== rec.useGuide
       if (changed) {
         suppressRec.current = true
         setNote(rec.note)
@@ -1033,25 +957,20 @@ export function App() {
         setUseGuide(rec.useGuide)
       }
     }
-    if (commands.some((command) => command.type === "guideFile"))
-      setGuideFile((current) => ({ ...current, manual: snap.guide.manual, path: snap.guide.path }))
-    if (commands.some((command) => command.type === "recList"))
-      setRecList((current) => current ? { ...current, path: snap.recListPath } : current)
+    if (commands.some((command) => command.type === "guideFile")) setGuideFile((current) => ({ ...current, manual: snap.guide.manual, path: snap.guide.path }))
+    if (commands.some((command) => command.type === "recList")) setRecList((current) => (current ? { ...current, path: snap.recListPath } : current))
   }
 
   function replay(direction: "undo" | "redo") {
-    if (batchQueued.current)
-      flushBatch()
+    if (batchQueued.current) flushBatch()
     const result = direction === "undo" ? undoHistory(historyRef.current) : redoHistory(historyRef.current)
-    if (!result)
-      return
+    if (!result) return
     historyRef.current = result.history
     rememberFlags()
     const commands = direction === "undo" ? result.step.undo : result.step.redo
     const radios = direction === "undo" ? result.step.undoFrq : result.step.redoFrq
     replaying.current = true
-    for (const command of commands)
-      track(command)
+    for (const command of commands) track(command)
     replaying.current = false
     if (radios) {
       setFrqMode(radios.mode)
@@ -1064,13 +983,11 @@ export function App() {
 
   function changeFrq(next: FrqRadios) {
     const step = frqStep({ mode: frqMode, preutter: frqPreutter, calibrate: frqCalibrate }, next, Date.now())
-    if (!step)
-      return
+    if (!step) return
     setFrqMode(next.mode)
     setFrqPreutter(next.preutter)
     setFrqCalibrate(next.calibrate)
-    if (batchQueued.current)
-      flushBatch()
+    if (batchQueued.current) flushBatch()
     historyRef.current = pushStep(historyRef.current, step)
     rememberFlags()
   }
@@ -1086,147 +1003,147 @@ export function App() {
     advanceRef,
     chooseRec,
   })
-  applyRef.current = (event) => applyHost(event, {
-    setInputs,
-    setOutputs,
-    fileNameRef,
-    missingRef,
-    setCreateOpen,
-    setCreating,
-    folderRef,
-    voiceRef,
-    pendingTreeFile,
-    pictureCache,
-    otoGenRef,
-    otoRowGenRef,
-    fileArmed,
-    fileToken,
-    batchRef,
-    historyRef,
-    guidePick,
-    recPick,
-    setCanUndo,
-    setCanRedo,
-    snapRef,
-    setPrefixMap,
-    otoRef,
-    setOto,
-    setFolder,
-    setVoice,
-    setTree,
-    setNames,
-    namesRef,
-    commitPick,
-    pickRef,
-    fileStepTimer,
-    wheeling,
-    restoreWheelHold,
-    stepTarget,
-    aliasStepTarget,
-    fileListRef,
-    aliasListRef,
-    chooseFile,
-    setFileName,
-    setPicture,
-    pictureRef,
-    rangeRef,
-    noteRef,
-    pendingFocus,
-    focusRef,
-    setFocusIndex,
-    liveRef,
-    draftRef,
-    modelRef,
-    viewModel,
-    redraw,
-    autoSelect,
-    fillEmptyPick,
-    acceptFileEcho,
-    marksRef,
-    showFilePending,
-    pictureName,
-    loadingFile,
-    previewTimer,
-    syncRecIndex,
-    previewAsk,
-    bus,
-    setGuidePlaying,
-    setGuideFile,
-    setTakePlay,
-    setTakeWave,
-    setNoiseWave,
-    setRecentFolders,
-    existingPlaceRef,
-    setExistingPlace,
-    setExistingName,
-    setRecordPlace,
-    setCreateError,
-    setTemplates,
-    setPresetLists,
-    setKeptFiles,
-    setTheme,
-    setScale,
-    applyPageScale,
-    setLockPanels,
-    applyPanelsLocked,
-    accentCustom,
-    setAccent,
-    setUpdatePrompt,
-    advanceAfterSave,
-    createOpenRef,
-    setNotice,
-    bumpSheet: () => setSheetPulse((value) => value + 1),
-    setStatus,
-    analyzingRef,
-    setAnalyzingFile,
-    setWaiting,
-    setGuideSession,
-    recListRef,
-    chooseRec,
-    setReplaceName,
-    spansRef,
-    clickAlias,
-    focusFile,
-    bands,
-    setFrqCount,
-    setFrqView,
-    setFrqSpec,
-    setRecList,
-    recFilterRef,
-    setRecIndex,
-    setBank,
-    setEffects,
-    setEffectAudition,
-    recTouched,
-    setNote,
-    setSemitones,
-    setSpeed,
-    setVolume,
-    setCountBeats,
-    setCountBeatsAfter,
-    setBpm,
-    setMoras,
-    setMoraBeats,
-    setRecStartAfter,
-    setRecEndBefore,
-    setAdvance,
-    setUseGuide,
-    acceptLayout,
-    layoutTouched,
-    keepRatios,
-    setLayout,
-    setPlugins,
-    pluginPorts,
-  })
+  applyRef.current = (event) =>
+    applyHost(event, {
+      setInputs,
+      setOutputs,
+      fileNameRef,
+      missingRef,
+      setCreateOpen,
+      setCreating,
+      folderRef,
+      voiceRef,
+      pendingTreeFile,
+      pictureCache,
+      otoGenRef,
+      otoRowGenRef,
+      fileArmed,
+      fileToken,
+      batchRef,
+      historyRef,
+      guidePick,
+      recPick,
+      setCanUndo,
+      setCanRedo,
+      snapRef,
+      setPrefixMap,
+      otoRef,
+      setOto,
+      setFolder,
+      setVoice,
+      setTree,
+      setNames,
+      namesRef,
+      commitPick,
+      pickRef,
+      fileStepTimer,
+      wheeling,
+      restoreWheelHold,
+      stepTarget,
+      aliasStepTarget,
+      fileListRef,
+      aliasListRef,
+      chooseFile,
+      setFileName,
+      setPicture,
+      pictureRef,
+      rangeRef,
+      noteRef,
+      pendingFocus,
+      focusRef,
+      setFocusIndex,
+      liveRef,
+      draftRef,
+      modelRef,
+      viewModel,
+      redraw,
+      autoSelect,
+      fillEmptyPick,
+      acceptFileEcho,
+      marksRef,
+      showFilePending,
+      pictureName,
+      loadingFile,
+      previewTimer,
+      syncRecIndex,
+      previewAsk,
+      bus,
+      setGuidePlaying,
+      setGuideFile,
+      setTakePlay,
+      setTakeWave,
+      setNoiseWave,
+      setRecentFolders,
+      existingPlaceRef,
+      setExistingPlace,
+      setExistingName,
+      setRecordPlace,
+      setCreateError,
+      setTemplates,
+      setPresetLists,
+      setKeptFiles,
+      setTheme,
+      setScale,
+      applyPageScale,
+      setLockPanels,
+      applyPanelsLocked,
+      accentCustom,
+      setAccent,
+      setUpdatePrompt,
+      advanceAfterSave,
+      createOpenRef,
+      setNotice,
+      bumpSheet: () => setSheetPulse((value) => value + 1),
+      setStatus,
+      analyzingRef,
+      setAnalyzingFile,
+      setWaiting,
+      setGuideSession,
+      recListRef,
+      chooseRec,
+      setReplaceName,
+      spansRef,
+      clickAlias,
+      focusFile,
+      bands,
+      setFrqCount,
+      setFrqView,
+      setFrqSpec,
+      setRecList,
+      recFilterRef,
+      setRecIndex,
+      setBank,
+      setEffects,
+      setEffectAudition,
+      recTouched,
+      setNote,
+      setSemitones,
+      setSpeed,
+      setVolume,
+      setCountBeats,
+      setCountBeatsAfter,
+      setBpm,
+      setMoras,
+      setMoraBeats,
+      setRecStartAfter,
+      setRecEndBefore,
+      setAdvance,
+      setUseGuide,
+      acceptLayout,
+      layoutTouched,
+      keepRatios,
+      setLayout,
+      setPlugins,
+      pluginPorts,
+    })
 
-  const recLine = recIndex == null ? null : recList?.lines[recIndex] ?? null
+  const recLine = recIndex == null ? null : (recList?.lines[recIndex] ?? null)
   const selectedNames = names.filter((name) => pick.selected.some((item) => sameName(item, name)))
   const aliasRows = oto?.rows ?? []
   const aliasCurrent = shownAliasId(aliasRows, pick.active, focusIndex, oto?.mode, pinnedAlias, aliasStepTarget.current)
   const takeName = useRef("")
   useEffect(() => {
-    if (takeName.current && !sameName(takeName.current, fileName))
-      sendRef.current({ type: "take", op: "stop" })
+    if (takeName.current && !sameName(takeName.current, fileName)) sendRef.current({ type: "take", op: "stop" })
     takeName.current = fileName
     if (!fileName || missingRef.current) {
       setTakeWave(null)
@@ -1234,7 +1151,7 @@ export function App() {
     }
     sendRef.current({ type: "take", op: "wave", name: fileName })
   }, [fileName, names])
-  const recNext = recLine && recIndex != null ? recList?.lines[nextShown(recIndex)]?.sing ?? "" : ""
+  const recNext = recLine && recIndex != null ? (recList?.lines[nextShown(recIndex)]?.sing ?? "") : ""
   const recOutside = !recLine && (recList?.outside.some((name) => sameName(name, fileName)) ?? false) ? fileName : ""
   const appearance = `${resolved}-${accentPaint.fill}-${scale}`
   const layoutTemplates = templates ?? [

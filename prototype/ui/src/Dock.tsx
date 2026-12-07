@@ -56,27 +56,21 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
 
   useLayoutEffect(() => {
     const current = gesture.current
-    if (current.splitter && current.frame && current.live)
-      applyLayout(current.frame, current.live)
-    if (current.splitter)
-      return
+    if (current.splitter && current.frame && current.live) applyLayout(current.frame, current.live)
+    if (current.splitter) return
     const root = rootRef.current
-    if (!root)
-      return
+    if (!root) return
     for (const section of root.querySelectorAll<HTMLElement>("[data-pane]")) {
       const id = section.dataset.pane
-      if (!id)
-        continue
+      if (!id) continue
       boxes.current[id] = { width: section.clientWidth, height: section.clientHeight }
       const host = section.querySelector<HTMLElement>("[data-pane-host]")
-      if (host)
-        slots?.remember(id, host.clientWidth, host.clientHeight)
+      if (host) slots?.remember(id, host.clientWidth, host.clientHeight)
     }
   })
 
   function onTitleDown(event: ReactPointerEvent<HTMLDivElement>, id: string) {
-    if (locked || event.button !== 0 || !layout)
-      return
+    if (locked || event.button !== 0 || !layout) return
     const session: DragSession = {
       id,
       title: paneTitle(id),
@@ -97,13 +91,11 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
       frameId = 0
       const current = dragRef.current
       const at = point
-      if (!current || !at)
-        return
+      if (!current || !at) return
       if (!current.moving) {
         const dx = at.x - current.startX
         const dy = at.y - current.startY
-        if (dx * dx + dy * dy < 16)
-          return
+        if (dx * dx + dy * dy < 16) return
         const root = rootRef.current
         const dock = root?.getBoundingClientRect() ?? null
         const span = dock && dock.width >= 1 && dock.height >= 1 ? { width: dock.width, height: dock.height } : undefined
@@ -123,44 +115,32 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
       const shown = hit ? withInsert(current, hit) : null
       current.drop = shown
       const key = aimKey(shown)
-      if (key === current.aimKey)
-        return
+      if (key === current.aimKey) return
       current.aimKey = key
       setAim(shown)
     }
     const move = (ev: PointerEvent) => {
       point = { x: ev.clientX, y: ev.clientY }
-      if (frameId === 0)
-        frameId = window.requestAnimationFrame(flush)
+      if (frameId === 0) frameId = window.requestAnimationFrame(flush)
     }
     const up = (ev: PointerEvent) => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
-      if (frameId !== 0)
-        window.cancelAnimationFrame(frameId)
+      if (frameId !== 0) window.cancelAnimationFrame(frameId)
       point = { x: ev.clientX, y: ev.clientY }
       flush()
       const current = dragRef.current
       dragRef.current = null
       document.documentElement.classList.remove("dragging")
       hideGhost(ghostRef.current)
-      if (current?.aimKey)
-        setAim(null)
+      if (current?.aimKey) setAim(null)
       if (!current?.moving) {
         heldPane.current = null
         return
       }
       const hit = current.drop
-      const span = current.dock && current.dock.width >= 1 && current.dock.height >= 1
-        ? { width: current.dock.width, height: current.dock.height }
-        : undefined
-      const next = commitMove(
-        current.origin,
-        current.id,
-        hit?.edge && hit.targetIds.length ? hit.targetIds : null,
-        hit?.edge ?? null,
-        span,
-      )
+      const span = current.dock && current.dock.width >= 1 && current.dock.height >= 1 ? { width: current.dock.width, height: current.dock.height } : undefined
+      const next = commitMove(current.origin, current.id, hit?.edge && hit.targetIds.length ? hit.targetIds : null, hit?.edge ?? null, span)
       heldPane.current = null
       onChange(next, true)
       window.requestAnimationFrame(() => window.requestAnimationFrame(() => onResizing(false)))
@@ -172,19 +152,7 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
   const origin = originRef.current
   return (
     <div ref={rootRef} data-dock-root="" className="relative h-full min-h-0 min-w-0 overflow-hidden bg-[var(--bg)]">
-      {layout && (
-        <Node
-          layout={layout}
-          node={layout}
-          path={[]}
-          locked={locked}
-          gesture={gesture}
-          onRatio={onRatio}
-          onResizing={onResizing}
-          onTitleDown={onTitleDown}
-          onClose={(id) => onChange(hidePane(layout, id), true)}
-        />
-      )}
+      {layout && <Node layout={layout} node={layout} path={[]} locked={locked} gesture={gesture} onRatio={onRatio} onResizing={onResizing} onTitleDown={onTitleDown} onClose={(id) => onChange(hidePane(layout, id), true)} />}
       {aim?.highlight && origin && <Shade box={aim.highlight} origin={origin} />}
       {aim?.arms && origin && <Arms rect={aim.arms} hot={aim.hot ? aim.edge : null} origin={origin} />}
       <Ghost ghostRef={ghostRef} />
@@ -193,21 +161,11 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
 }
 
 const Ghost = memo(function Ghost({ ghostRef }: { ghostRef: RefObject<HTMLDivElement | null> }) {
-  return (
-    <div
-      ref={ghostRef}
-      className="pointer-events-none invisible fixed top-0 left-0 z-50 rounded border border-[var(--line)] bg-[var(--panel)] px-2 py-1 text-xs text-[var(--text)] shadow"
-    />
-  )
+  return <div ref={ghostRef} className="pointer-events-none invisible fixed top-0 left-0 z-50 rounded border border-[var(--line)] bg-[var(--panel)] px-2 py-1 text-xs text-[var(--text)] shadow" />
 })
 
 function Shade({ box, origin }: { box: ScreenBox; origin: DOMRect }) {
-  return (
-    <div
-      className="pointer-events-none absolute z-20 border border-[var(--accent)] bg-[var(--accent)]/25"
-      style={placed(box, origin)}
-    />
-  )
+  return <div className="pointer-events-none absolute z-20 border border-[var(--accent)] bg-[var(--accent)]/25" style={placed(box, origin)} />
 }
 
 function Arms({ rect, hot, origin }: { rect: ScreenBox; hot: DropAim["edge"]; origin: DOMRect }) {
@@ -216,11 +174,7 @@ function Arms({ rect, hot, origin }: { rect: ScreenBox; hot: DropAim["edge"]; or
       {(["left", "right", "top", "bottom"] as const).map((edge) => {
         const box = armBox(rect, edge)
         return (
-          <div
-            key={edge}
-            className={`pointer-events-none absolute z-30 grid place-items-center rounded border ${hot === edge ? "border-[var(--accent)] bg-[var(--panel)] text-[var(--text)]" : "border-[var(--line)] bg-[var(--panel)] text-[var(--muted)]"}`}
-            style={placed(box, origin)}
-          >
+          <div key={edge} className={`pointer-events-none absolute z-30 grid place-items-center rounded border ${hot === edge ? "border-[var(--accent)] bg-[var(--panel)] text-[var(--text)]" : "border-[var(--line)] bg-[var(--panel)] text-[var(--muted)]"}`} style={placed(box, origin)}>
             {edge === "left" ? <IconPrev /> : edge === "right" ? <IconNext /> : edge === "top" ? <IconUp /> : <IconDown />}
           </div>
         )
@@ -240,14 +194,12 @@ function placed(box: ScreenBox, origin: DOMRect) {
 
 function withInsert(session: DragSession, aim: DropAim): DropAim {
   const dock = session.dock
-  if (!aim.highlight || !aim.edge || !dock || dock.width < 1 || dock.height < 1)
-    return aim
+  if (!aim.highlight || !aim.edge || !dock || dock.width < 1 || dock.height < 1) return aim
   const cacheKey = `${aim.edge}|${aim.targetIds.join("\0")}`
   let rect = session.rects.get(cacheKey)
   if (!rect) {
     const found = insertedRect(session.origin, session.id, aim.targetIds, aim.edge, { width: dock.width, height: dock.height })
-    if (!found)
-      return aim
+    if (!found) return aim
     session.rects.set(cacheKey, found)
     rect = found
   }
@@ -255,17 +207,14 @@ function withInsert(session: DragSession, aim: DropAim): DropAim {
 }
 
 function placeGhost(node: HTMLDivElement | null, x: number, y: number, title: string) {
-  if (!node)
-    return
+  if (!node) return
   node.style.visibility = "visible"
   node.style.transform = `translate(${x + 14}px, ${y + 14}px)`
-  if (node.textContent !== title)
-    node.textContent = title
+  if (node.textContent !== title) node.textContent = title
 }
 
 function hideGhost(node: HTMLDivElement | null) {
-  if (!node)
-    return
+  if (!node) return
   node.style.visibility = ""
   node.style.transform = ""
 }
@@ -278,10 +227,7 @@ function filledHits(node: LayoutNode, dock: DOMRect): [HitLeaf[], HitRegion[]] {
     width: rect.width,
     height: rect.height,
   })
-  return [
-    model.leaves.map((leaf) => ({ id: leaf.id, rect: shift(leaf.rect) })),
-    model.regions.map((region) => ({ ids: region.ids, rect: shift(region.rect) })),
-  ]
+  return [model.leaves.map((leaf) => ({ id: leaf.id, rect: shift(leaf.rect) })), model.regions.map((region) => ({ ids: region.ids, rect: shift(region.rect) }))]
 }
 
 function nodeKey(node: LayoutNode, path: number[]) {
@@ -293,13 +239,7 @@ function Node({ layout, node, path, locked, gesture, onRatio, onResizing, onTitl
   if ("id" in node) {
     const title = paneTitle(node.id)
     return (
-      <section
-        key={node.id}
-        data-dock-node=""
-        data-ids={ids}
-        data-pane={node.id}
-        className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--panel)]"
-      >
+      <section key={node.id} data-dock-node="" data-ids={ids} data-pane={node.id} className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[var(--panel)]">
         {!locked && (
           <div
             className="drag-handle relative z-10 flex h-[18px] shrink-0 items-center border-b border-[var(--line)] bg-[var(--title)] select-none"
@@ -309,25 +249,16 @@ function Node({ layout, node, path, locked, gesture, onRatio, onResizing, onTitl
               event.currentTarget.style.cursor = ""
             }}
             onPointerDown={(event) => {
-              if (event.button !== 0)
-                return
+              if (event.button !== 0) return
               const split = titleSplit(event.currentTarget, event.clientX, event.clientY, event.target)
-              if (!split)
-                return onTitleDown(event, node.id)
+              if (!split) return onTitleDown(event, node.id)
               clearSplitHot(event.currentTarget)
               event.currentTarget.style.cursor = ""
               beginResize(event, split, layout, gesture, onRatio, onResizing)
             }}
           >
             <span className="min-w-0 flex-1 truncate px-2 text-xs leading-none text-[var(--muted)]">{title}</span>
-            <button
-              type="button"
-              className="mr-0.5 grid h-full w-[18px] place-items-center rounded text-sm leading-none text-[var(--muted)] hover:bg-[var(--line)]"
-              aria-label={`${title}を閉じる`}
-              title="閉じます"
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={() => onClose(node.id)}
-            >
+            <button type="button" className="mr-0.5 grid h-full w-[18px] place-items-center rounded text-sm leading-none text-[var(--muted)] hover:bg-[var(--line)]" aria-label={`${title}を閉じる`} title="閉じます" onPointerDown={(event) => event.stopPropagation()} onClick={() => onClose(node.id)}>
               ×
             </button>
           </div>
@@ -339,15 +270,8 @@ function Node({ layout, node, path, locked, gesture, onRatio, onResizing, onTitl
 
   const horizontal = node.axis === "h"
   return (
-    <div
-      data-dock-node=""
-      data-ids={ids}
-      className={`flex h-full min-h-0 min-w-0 ${horizontal ? "" : "flex-col"}`}
-    >
-      <div
-        className="min-h-0 min-w-0"
-        style={horizontal ? { width: `${node.ratio * 100}%` } : { height: `${node.ratio * 100}%` }}
-      >
+    <div data-dock-node="" data-ids={ids} className={`flex h-full min-h-0 min-w-0 ${horizontal ? "" : "flex-col"}`}>
+      <div className="min-h-0 min-w-0" style={horizontal ? { width: `${node.ratio * 100}%` } : { height: `${node.ratio * 100}%` }}>
         <Node key={nodeKey(node.first, [...path, 0])} layout={layout} node={node.first} path={[...path, 0]} locked={locked} gesture={gesture} onRatio={onRatio} onResizing={onResizing} onTitleDown={onTitleDown} onClose={onClose} />
       </div>
       <div
@@ -360,8 +284,7 @@ function Node({ layout, node, path, locked, gesture, onRatio, onResizing, onTitl
         data-path={path.join(".")}
         className={horizontal ? "split-x" : "split-y"}
         onPointerDown={(event) => {
-          if (!locked)
-            beginResize(event, event.currentTarget, layout, gesture, onRatio, onResizing)
+          if (!locked) beginResize(event, event.currentTarget, layout, gesture, onRatio, onResizing)
         }}
       >
         <span className="split-line" />
@@ -373,20 +296,11 @@ function Node({ layout, node, path, locked, gesture, onRatio, onResizing, onTitl
   )
 }
 
-function beginResize(
-  event: ReactPointerEvent<HTMLDivElement>,
-  split: HTMLElement,
-  layout: LayoutNode,
-  gesture: { current: Gesture },
-  onRatio: (next: LayoutNode) => void,
-  onResizing: (holding: boolean) => void,
-) {
-  if (event.button !== 0 || document.documentElement.dataset.panelsLocked === "1")
-    return
+function beginResize(event: ReactPointerEvent<HTMLDivElement>, split: HTMLElement, layout: LayoutNode, gesture: { current: Gesture }, onRatio: (next: LayoutNode) => void, onResizing: (holding: boolean) => void) {
+  if (event.button !== 0 || document.documentElement.dataset.panelsLocked === "1") return
   const dock = split.closest("[data-dock-root]")
   const frame = dock?.querySelector(":scope > [data-dock-node]") as HTMLElement | null
-  if (!frame)
-    return
+  if (!frame) return
   event.preventDefault()
   event.stopPropagation()
   const horizontal = split.classList.contains("split-x")
@@ -402,17 +316,14 @@ function beginResize(
   onResizing(true)
   document.documentElement.classList.add(horizontal ? "resizing-x" : "resizing-y")
   const line = split.querySelector(".split-line") as HTMLElement | null
-  if (line)
-    line.style.background = "var(--accent)"
+  if (line) line.style.background = "var(--accent)"
   const flush = () => {
     frameId = 0
-    if (pending == null)
-      return
+    if (pending == null) return
     const proposed = pending
     pending = null
     const next = moveSplitter(layout, path, proposed, frozen, bounds.width, bounds.height, floors)
-    if (next === applied)
-      return
+    if (next === applied) return
     latest = next
     applied = next
     gesture.current.live = next
@@ -420,22 +331,18 @@ function beginResize(
   }
   const move = (ev: PointerEvent) => {
     pending = horizontal ? ev.clientX - bounds.left : ev.clientY - bounds.top
-    if (frameId === 0)
-      frameId = window.requestAnimationFrame(flush)
+    if (frameId === 0) frameId = window.requestAnimationFrame(flush)
   }
   const up = () => {
     window.removeEventListener("pointermove", move)
     window.removeEventListener("pointerup", up)
-    if (frameId !== 0)
-      window.cancelAnimationFrame(frameId)
+    if (frameId !== 0) window.cancelAnimationFrame(frameId)
     flush()
     document.documentElement.classList.remove("resizing-x", "resizing-y")
-    if (line)
-      line.style.background = ""
+    if (line) line.style.background = ""
     gesture.current = { splitter: false, frame: null, live: null }
     onResizing(false)
-    if (latest !== layout)
-      onRatio(latest)
+    if (latest !== layout) onRatio(latest)
   }
   window.addEventListener("pointermove", move)
   window.addEventListener("pointerup", up)
@@ -444,27 +351,22 @@ function beginResize(
 }
 
 function applyLayout(frame: HTMLElement, node: LayoutNode) {
-  if ("id" in node)
-    return
+  if ("id" in node) return
   const horizontal = node.axis === "h"
   const firstWrap = frame.children[0] as HTMLElement | undefined
   const secondWrap = frame.children[2] as HTMLElement | undefined
-  if (!firstWrap || !secondWrap)
-    return
+  if (!firstWrap || !secondWrap) return
   if (horizontal) {
     firstWrap.style.width = `${node.ratio * 100}%`
     firstWrap.style.height = ""
-  }
-  else {
+  } else {
     firstWrap.style.height = `${node.ratio * 100}%`
     firstWrap.style.width = ""
   }
   const first = firstWrap.firstElementChild as HTMLElement | null
   const second = secondWrap.firstElementChild as HTMLElement | null
-  if (first)
-    applyLayout(first, node.first)
-  if (second)
-    applyLayout(second, node.second)
+  if (first) applyLayout(first, node.first)
+  if (second) applyLayout(second, node.second)
 }
 
 function hoverTitle(title: HTMLDivElement, clientX: number, clientY: number, target: EventTarget | null) {
@@ -484,11 +386,9 @@ function hoverTitle(title: HTMLDivElement, clientX: number, clientY: number, tar
 }
 
 function titleSplit(title: HTMLDivElement, clientX: number, clientY: number, target: EventTarget | null) {
-  if (target instanceof Element && target.closest("button"))
-    return null
+  if (target instanceof Element && target.closest("button")) return null
   const pane = title.parentElement
-  if (!pane)
-    return null
+  if (!pane) return null
   const rect = pane.getBoundingClientRect()
   const edge = pickTitleResize(clientX - rect.left, clientY - rect.top, rect.width, {
     left: adjacentSplit(pane, "left") != null,
@@ -502,17 +402,14 @@ function adjacentSplit(pane: HTMLElement, edge: TitleEdge) {
   let wrapper = pane.parentElement
   while (wrapper) {
     const frame = wrapper.parentElement
-    if (!frame?.hasAttribute("data-dock-node") || frame.hasAttribute("data-pane"))
-      return null
+    if (!frame?.hasAttribute("data-dock-node") || frame.hasAttribute("data-pane")) return null
     const split = frame.children[1] as HTMLElement | undefined
     const axis = split?.dataset.axis
     if (split && (axis === "h" || axis === "v")) {
       const inFirst = wrapper === frame.children[0]
       const inSecond = wrapper === frame.children[2]
-      if (axis === "h" && ((inFirst && edge === "right") || (inSecond && edge === "left")))
-        return split
-      if (axis === "v" && inSecond && edge === "top")
-        return split
+      if (axis === "h" && ((inFirst && edge === "right") || (inSecond && edge === "left"))) return split
+      if (axis === "v" && inSecond && edge === "top") return split
     }
     wrapper = frame.parentElement
   }
@@ -520,5 +417,10 @@ function adjacentSplit(pane: HTMLElement, edge: TitleEdge) {
 }
 
 function clearSplitHot(from: HTMLElement) {
-  from.closest("[data-dock-root]")?.querySelectorAll(".is-hot").forEach((element) => element.classList.remove("is-hot"))
+  from
+    .closest("[data-dock-root]")
+    ?.querySelectorAll(".is-hot")
+    .forEach((element) => {
+      element.classList.remove("is-hot")
+    })
 }

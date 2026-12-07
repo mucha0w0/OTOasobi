@@ -11,14 +11,6 @@ export function round3(value: number): number {
 }
 
 export function otoField(mark: OtoMark, point: number): number {
-  const seconds = point === 0
-    ? mark.offset
-    : point === 1
-      ? mark.overlap - mark.offset
-      : point === 2
-        ? mark.preutter - mark.offset
-        : point === 3
-          ? mark.consonant - mark.offset
-          : mark.offset - mark.blank
+  const seconds = point === 0 ? mark.offset : point === 1 ? mark.overlap - mark.offset : point === 2 ? mark.preutter - mark.offset : point === 3 ? mark.consonant - mark.offset : mark.offset - mark.blank
   return round3(seconds * 1000)
 }

@@ -26,26 +26,26 @@ export function PluginFrame({ item, context, onCall, bind }: Props) {
 
   useEffect(() => {
     bind(item.id, (reply) => {
-      frame.current?.contentWindow?.postMessage({
-        type: "otoasobi",
-        request: reply.request,
-        ok: reply.ok,
-        result: reply.result,
-        error: reply.error,
-      }, item.origin)
+      frame.current?.contentWindow?.postMessage(
+        {
+          type: "otoasobi",
+          request: reply.request,
+          ok: reply.ok,
+          result: reply.result,
+          error: reply.error,
+        },
+        item.origin,
+      )
     })
     return () => bind(item.id, null)
   }, [bind, item.id, item.origin])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
-      if (event.origin !== item.origin || event.source !== frame.current?.contentWindow)
-        return
+      if (event.origin !== item.origin || event.source !== frame.current?.contentWindow) return
       const data = event.data as { type?: unknown; request?: unknown; op?: unknown; path?: unknown; text?: unknown; encoding?: unknown; body?: unknown } | null
-      if (!data || data.type !== "otoasobi" || typeof data.request !== "string")
-        return
-      if (data.op !== "list" && data.op !== "read" && data.op !== "write" && data.op !== "run")
-        return
+      if (!data || data.type !== "otoasobi" || typeof data.request !== "string") return
+      if (data.op !== "list" && data.op !== "read" && data.op !== "write" && data.op !== "run") return
       onCallRef.current({
         type: "plugin",
         id: item.id,
@@ -65,14 +65,5 @@ export function PluginFrame({ item, context, onCall, bind }: Props) {
     frame.current?.contentWindow?.postMessage({ type: "otoasobi", context: contextRef.current }, item.origin)
   }, [item.origin, signature])
 
-  return (
-    <iframe
-      ref={frame}
-      title={item.title}
-      src={`${item.origin}/${item.entry}`}
-      sandbox="allow-scripts allow-same-origin"
-      className="h-full w-full border-0 bg-[var(--panel)]"
-      onLoad={() => frame.current?.contentWindow?.postMessage({ type: "otoasobi", context: contextRef.current }, item.origin)}
-    />
-  )
+  return <iframe ref={frame} title={item.title} src={`${item.origin}/${item.entry}`} sandbox="allow-scripts allow-same-origin" className="h-full w-full border-0 bg-[var(--panel)]" onLoad={() => frame.current?.contentWindow?.postMessage({ type: "otoasobi", context: contextRef.current }, item.origin)} />
 }

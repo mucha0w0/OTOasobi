@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { bitmapRatio, canvasContext, shouldReplaceBitmap } from "./bitmap"
 import { IconButton, IconNext, IconPlay, IconPrev, IconRecord, IconSkip, IconStop } from "./IconButton"
 import { drawPeaks } from "./drawPeaks"
-import { type CaptureEvent, type PageCommand } from "./protocol"
+import type { CaptureEvent, PageCommand } from "./protocol"
 import type { LiveBus } from "./live"
 import { Segmented } from "./Segmented"
 
@@ -78,13 +78,14 @@ export function RecPanel({
               }
               setNaming(false)
               pendingFolder.current = null
-              if (value !== voice)
-                onVoice(value)
+              if (value !== voice) onVoice(value)
             }}
           >
             <option value="">root</option>
             {folders.map((name) => (
-              <option key={name} value={name}>{name}</option>
+              <option key={name} value={name}>
+                {name}
+              </option>
             ))}
             {voice.length > 0 && !known && <option value={voice}>{voice}</option>}
             <option value={"\u0000"}>新しいフォルダ</option>
@@ -96,22 +97,26 @@ export function RecPanel({
             onSubmit={(event) => {
               event.preventDefault()
               const name = folderName.trim()
-              if (name.length === 0)
-                return
+              if (name.length === 0) return
               pendingFolder.current = name
               onCreateFolder(name)
             }}
           >
-            <input
-              className="field"
-              aria-label="フォルダ名"
-              value={folderName}
-              autoFocus
-              onChange={(event) => setFolderName(event.target.value)}
-            />
+            <input className="field" aria-label="フォルダ名" value={folderName} autoFocus onChange={(event) => setFolderName(event.target.value)} />
             <div className="flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => { pendingFolder.current = null; setNaming(false) }}>キャンセル</button>
-              <button type="submit" className="accent-button flex-1" disabled={folderName.trim().length === 0}>作成</button>
+              <button
+                type="button"
+                className="ghost-button flex-1"
+                onClick={() => {
+                  pendingFolder.current = null
+                  setNaming(false)
+                }}
+              >
+                キャンセル
+              </button>
+              <button type="submit" className="accent-button flex-1" disabled={folderName.trim().length === 0}>
+                作成
+              </button>
             </div>
           </form>
         )}
@@ -137,15 +142,16 @@ export function RecPanel({
         </label>
       </div>
       <div className="flex gap-2 border-t border-[var(--line)] p-3">
-        <IconButton label="前へ" onClick={onPrev}><IconPrev /></IconButton>
-        <IconButton label="次へ" onClick={onNext}><IconNext /></IconButton>
-        <IconButton label="次の未録音" onClick={onNextMissing}><IconSkip /></IconButton>
-        <IconButton
-          label={recording || waiting || session ? "停止" : "録音"}
-          accent
-          disabled={Boolean(blocked) && !recording && !waiting && !session}
-          onClick={() => onRecord(recording || waiting || session)}
-        >
+        <IconButton label="前へ" onClick={onPrev}>
+          <IconPrev />
+        </IconButton>
+        <IconButton label="次へ" onClick={onNext}>
+          <IconNext />
+        </IconButton>
+        <IconButton label="次の未録音" onClick={onNextMissing}>
+          <IconSkip />
+        </IconButton>
+        <IconButton label={recording || waiting || session ? "停止" : "録音"} accent disabled={Boolean(blocked) && !recording && !waiting && !session} onClick={() => onRecord(recording || waiting || session)}>
           {recording || waiting || session ? <IconStop /> : <IconRecord />}
         </IconButton>
       </div>
@@ -306,21 +312,19 @@ export function GuidePanel({
           <>
             <label className="grid gap-1">
               ファイル
-              <select
-                className="field"
-                value={guide.path}
-                onChange={(event) => send({ type: "guideFile", path: event.target.value })}
-              >
+              <select className="field" value={guide.path} onChange={(event) => send({ type: "guideFile", path: event.target.value })}>
                 <option value="">選択しない</option>
                 {guide.recent.map((item) => (
-                  <option key={item.path} value={item.path}>{item.label}</option>
+                  <option key={item.path} value={item.path}>
+                    {item.label}
+                  </option>
                 ))}
-                {guide.path && !guide.recent.some((item) => item.path === guide.path) && (
-                  <option value={guide.path}>{guide.label || guide.path}</option>
-                )}
+                {guide.path && !guide.recent.some((item) => item.path === guide.path) && <option value={guide.path}>{guide.label || guide.path}</option>}
               </select>
             </label>
-            <button type="button" className="ghost-button" onClick={() => send({ type: "guideFile", pick: true })}>ファイルから選ぶ</button>
+            <button type="button" className="ghost-button" onClick={() => send({ type: "guideFile", pick: true })}>
+              ファイルから選ぶ
+            </button>
             <label className="grid gap-1">
               <span className="flex justify-between">
                 再生速度
@@ -340,11 +344,7 @@ export function GuidePanel({
         )}
       </div>
       <div className="flex border-t border-[var(--line)] p-3">
-        <IconButton
-          label={playing ? "停止" : "ガイドを聴く"}
-          accent
-          onClick={() => send(playing ? { type: "guideStop" } : { type: "guide", note, semitones, speed, volume, bpm, moras, moraBeats, countBeats, countBeatsAfter })}
-        >
+        <IconButton label={playing ? "停止" : "ガイドを聴く"} accent onClick={() => send(playing ? { type: "guideStop" } : { type: "guide", note, semitones, speed, volume, bpm, moras, moraBeats, countBeats, countBeatsAfter })}>
           {playing ? <IconStop /> : <IconPlay />}
         </IconButton>
       </div>
@@ -357,31 +357,12 @@ export function LevelPanel({ bus }: { bus: LiveBus }) {
   return <LevelMeter peak={capture?.peak ?? 0} />
 }
 
-export function MonitorPanel({
-  bus,
-  appearance,
-  unrecorded,
-  wave,
-  name,
-  playing,
-  position,
-  send,
-}: {
-  bus: LiveBus
-  appearance: string
-  unrecorded: boolean
-  wave: { lo: number[]; hi: number[]; duration: number } | null
-  name: string
-  playing: boolean
-  position: number
-  send: (command: PageCommand) => void
-}) {
+export function MonitorPanel({ bus, appearance, unrecorded, wave, name, playing, position, send }: { bus: LiveBus; appearance: string; unrecorded: boolean; wave: { lo: number[]; hi: number[]; duration: number } | null; name: string; playing: boolean; position: number; send: (command: PageCommand) => void }) {
   const capture = useCapture(bus)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const bindCanvas = useCallback((node: HTMLCanvasElement | null) => {
     canvasRef.current = node
-    if (node)
-      canvasContext(node)
+    if (node) canvasContext(node)
   }, [])
   const live = capture?.recording ?? false
   const shown = live ? null : wave
@@ -390,12 +371,10 @@ export function MonitorPanel({
 
   useEffect(() => {
     const canvas = canvasRef.current
-    if (!canvas)
-      return
+    if (!canvas) return
     const width = canvas.clientWidth
     const height = canvas.clientHeight
-    if (width <= 0 || height <= 0)
-      return
+    if (width <= 0 || height <= 0) return
     const ratio = bitmapRatio()
     const nextWidth = Math.max(1, Math.floor(width * ratio))
     const nextHeight = Math.max(1, Math.floor(height * ratio))
@@ -404,17 +383,14 @@ export function MonitorPanel({
       canvas.height = nextHeight
     }
     const ctx = canvasContext(canvas)
-    if (!ctx)
-      return
+    if (!ctx) return
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     ctx.clearRect(0, 0, width, height)
-    if (missing)
-      return
+    if (missing) return
     const peaks = live ? capture : shown
-    if (peaks)
-      drawPeaks(ctx, width, height, peaks.lo, peaks.hi, getCss("--wave"))
+    if (peaks) drawPeaks(ctx, width, height, peaks.lo, peaks.hi, getCss("--wave"))
     if (shown && shown.duration > 0 && playing) {
-      const x = Math.min(width, Math.max(0, width * position / shown.duration))
+      const x = Math.min(width, Math.max(0, (width * position) / shown.duration))
       ctx.fillStyle = getCss("--accent")
       ctx.fillRect(x, 0, 2, height)
     }
@@ -423,18 +399,9 @@ export function MonitorPanel({
   return (
     <div className="relative h-full min-h-0 bg-[var(--canvas)]">
       <canvas ref={bindCanvas} className="h-full w-full" />
-      {missing && (
-        <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">録音されていません</p>
-      )}
+      {missing && <p className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-[var(--muted)]">録音されていません</p>}
       <div className="monitor-bar">
-        <button
-          type="button"
-          className="ghost-button monitor-play"
-          aria-label={playing ? "停止" : "再生"}
-          title={playing ? "停止" : "再生"}
-          disabled={!canPlay}
-          onClick={() => send(playing ? { type: "take", op: "stop" } : { type: "take", op: "play", name })}
-        >
+        <button type="button" className="ghost-button monitor-play" aria-label={playing ? "停止" : "再生"} title={playing ? "停止" : "再生"} disabled={!canPlay} onClick={() => send(playing ? { type: "take", op: "stop" } : { type: "take", op: "play", name })}>
           {playing ? <IconStop /> : <IconPlay />}
         </button>
       </div>
@@ -446,22 +413,18 @@ const meterMarks = [0, -3, -6, -9, -12, -15, -18, -20, -24, -30, -36, -42, -48]
 const meterMinor = new Set([-3, -9, -15, -20, -30, -42])
 
 function meterTop(db: number): number {
-  if (db >= 0)
-    return 0
-  if (db <= -48)
-    return 1
+  if (db >= 0) return 0
+  if (db <= -48) return 1
   for (let i = 0; i < meterMarks.length - 1; i++) {
     const hi = meterMarks[i]
     const lo = meterMarks[i + 1]
-    if (db <= hi && db >= lo)
-      return (i + (hi - db) / (hi - lo)) / (meterMarks.length - 1)
+    if (db <= hi && db >= lo) return (i + (hi - db) / (hi - lo)) / (meterMarks.length - 1)
   }
   return 1
 }
 
 function formatMeter(db: number): { text: string; color: string } {
-  if (db <= -96)
-    return { text: "-∞", color: "#737373" }
+  if (db <= -96) return { text: "-∞", color: "#737373" }
   const text = (Math.round(db * 10) / 10).toFixed(1)
   const color = db >= -6 ? "#fca5a5" : db >= -18 ? "#fdba74" : "#86efac"
   return { text, color }
@@ -485,11 +448,7 @@ function LevelMeter({ peak }: { peak: number }) {
         </div>
         <div className="level-meter-scale">
           {meterMarks.map((mark) => (
-            <span
-              key={mark}
-              className={meterMinor.has(mark) ? "level-meter-mark is-minor" : "level-meter-mark"}
-              style={{ top: `${meterTop(mark) * 100}%` }}
-            >
+            <span key={mark} className={meterMinor.has(mark) ? "level-meter-mark is-minor" : "level-meter-mark"} style={{ top: `${meterTop(mark) * 100}%` }}>
               <span className="num">{mark === 0 ? "0" : mark}</span>
               <i className="level-meter-rule" aria-hidden="true" />
             </span>

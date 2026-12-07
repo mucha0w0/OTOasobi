@@ -62,7 +62,12 @@ def compute(doc: dict) -> dict:
     tunes = []
     for item in doc["tunes"]:
         tunes.append(
-            _apply_line(item["line"], item["alias"], {key: float(value) for key, value in item["points"].items()}, float(item["duration"]))
+            _apply_line(
+                item["line"],
+                item["alias"],
+                {key: float(value) for key, value in item["points"].items()},
+                float(item["duration"]),
+            )
         )
     return {
         "mono": mono_oto_lines(
@@ -79,13 +84,18 @@ def compute(doc: dict) -> dict:
             _settings(renzoku, "renzoku"),
             _loudness(renzoku.get("loudness")),
         ),
-        "blank": round(float(release_blank_seconds(
-            _loudness(blank["loudness"]),
-            float(blank["duration"]),
-            _spans(blank["spans"]),
-            int(blank["index"]),
-            float(blank["shift"]),
-        )), 6),
+        "blank": round(
+            float(
+                release_blank_seconds(
+                    _loudness(blank["loudness"]),
+                    float(blank["duration"]),
+                    _spans(blank["spans"]),
+                    int(blank["index"]),
+                    float(blank["shift"]),
+                )
+            ),
+            6,
+        ),
         "tunes": tunes,
     }
 

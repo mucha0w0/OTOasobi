@@ -27,7 +27,6 @@ from otoasobi.frq import (
     write_frq,
 )
 
-
 SR = 44100
 
 
@@ -166,9 +165,9 @@ class FrqTests(unittest.TestCase):
         high = np.full(40, 440.0)
         two_down = np.concatenate([high, np.full(6, 110.0), high])
         np.testing.assert_allclose(correct_steep_octaves(two_down), np.full(two_down.size, 440.0))
-        near = np.concatenate([low, np.full(5, 880.0 * 2.0 ** 0.2), low])
-        np.testing.assert_allclose(correct_steep_octaves(near)[40:45], 220.0 * 2.0 ** 0.2)
-        off = np.concatenate([low, np.full(5, 880.0 * 2.0 ** 0.4), low])
+        near = np.concatenate([low, np.full(5, 880.0 * 2.0**0.2), low])
+        np.testing.assert_allclose(correct_steep_octaves(near)[40:45], 220.0 * 2.0**0.2)
+        off = np.concatenate([low, np.full(5, 880.0 * 2.0**0.4), low])
         np.testing.assert_allclose(correct_steep_octaves(off), off)
 
     def test_octave_up_follows_the_median_when_high_outliers_lift_the_mean(self) -> None:

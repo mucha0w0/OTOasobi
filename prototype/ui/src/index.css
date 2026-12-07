@@ -293,10 +293,18 @@ html[data-panels-locked="1"] .split-y.is-hot > .split-line {
   user-select: none;
 }
 
-.sheet-col-file { width: 168px; }
-.sheet-col-alias { width: 128px; }
-.sheet-col-num { width: 112px; }
-.sheet-col-key { width: 72px; }
+.sheet-col-file {
+  width: 168px;
+}
+.sheet-col-alias {
+  width: 128px;
+}
+.sheet-col-num {
+  width: 112px;
+}
+.sheet-col-key {
+  width: 72px;
+}
 
 .sheet.sheet-map {
   min-width: 280px;

@@ -1,5 +1,35 @@
 import { describe, expect, it } from "vitest"
-import { clampFrqPixels, dropFrames, fillSpecSheet, frqChanges, frqClampScroll, frqPan, frqPixelLimit, frqPixelMax, frqPixelMin, frqRow, frqRowMax, frqRowMin, frqRuler, frqScrollToKeepPitch, frqScrollToKeepPoint, frqSelectionStale, frqWheelAxes, frqWheelGesture, frqWheelNotches, frqZoomStep, hzOfMidi, logImageY, midiAtPixel, midiOf, noteName, pitchSpan, specX, strokeFrames, strokeFrq } from "./frqRoll"
+import {
+  clampFrqPixels,
+  dropFrames,
+  fillSpecSheet,
+  frqChanges,
+  frqClampScroll,
+  frqPan,
+  frqPixelLimit,
+  frqPixelMax,
+  frqPixelMin,
+  frqRow,
+  frqRowMax,
+  frqRowMin,
+  frqRuler,
+  frqScrollToKeepPitch,
+  frqScrollToKeepPoint,
+  frqSelectionStale,
+  frqWheelAxes,
+  frqWheelGesture,
+  frqWheelNotches,
+  frqZoomStep,
+  hzOfMidi,
+  logImageY,
+  midiAtPixel,
+  midiOf,
+  noteName,
+  pitchSpan,
+  specX,
+  strokeFrames,
+  strokeFrq,
+} from "./frqRoll"
 
 function hz(midi: number) {
   return 440 * 2 ** ((midi - 69) / 12)
@@ -67,7 +97,7 @@ describe("frq の背景", () => {
   it("スペクトログラムの時刻を、frq の幅へ置く", () => {
     expect(specX(0, 2, 256, 256, 4, 100)).toEqual({ x: 0, w: 50 })
     expect(specX(0, 4, 256, 256, 4, 100)).toEqual({ x: 0, w: 100 })
-    expect(specX(0, 4 * 256 / 44100, 256, 44100, 4, 16)).toEqual({ x: 0, w: 16 })
+    expect(specX(0, (4 * 256) / 44100, 256, 44100, 4, 16)).toEqual({ x: 0, w: 16 })
   })
 
   it("鍵盤の高さへ、近い行をそのまま写す", () => {

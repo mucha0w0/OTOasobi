@@ -10,8 +10,7 @@ export function createPointerBus(): PointerBus {
   return {
     set(next) {
       time = next
-      for (const listener of listeners)
-        listener(time)
+      for (const listener of listeners) listener(time)
     },
     get: () => time,
     watch(apply) {
@@ -24,10 +23,8 @@ export function createPointerBus(): PointerBus {
 
 export function xForTime(time: number, t0: number, t1: number, width: number): number | null {
   const span = t1 - t0
-  if (!(span > 0) || !(width > 0))
-    return null
+  if (!(span > 0) || !(width > 0)) return null
   const x = ((time - t0) / span) * width
-  if (x < 0 || x > width)
-    return null
+  if (x < 0 || x > width) return null
   return x
 }
