@@ -16,9 +16,12 @@ public sealed partial class MainWindow : Window
     const int MonitorDefaultNull = 0;
     const int MonitorDefaultNearest = 2;
     const uint SwpMove = 0x0001 | 0x0004 | 0x0010;
-    const uint SwpPlace = 0x0004 | 0x0010;
+
+    const int MinWidth = 960;
+    const int MinHeight = 640;
 
     readonly HostSession _session;
+    readonly Microsoft.UI.Dispatching.DispatcherQueue _ui;
     MouseHookProc? _dragHookProc;
     nint _dragHook;
     nint _dragHwnd;
@@ -46,10 +49,8 @@ public sealed partial class MainWindow : Window
                 MaximizedChanged?.Invoke();
         };
         if (AppWindow.Presenter is OverlappedPresenter presenter)
-        {
-            presenter.PreferredMinimumWidth = 960;
-            presenter.PreferredMinimumHeight = 640;
-        }
+            KeepMinimum(presenter);
+        _ui = DispatcherQueue;
 
         AppWindow.Resize(new Windows.Graphics.SizeInt32(1280, 800));
         _session = new HostSession(this, View, ShowMissing);
@@ -110,6 +111,8 @@ public sealed partial class MainWindow : Window
     {
         // WebView からの移動要求は、ボタンを離したあとに Windows の移動へ渡ると追従が遅れる。
         // 押しているあいだは位置を合わせ、離したときに端ならスナップする。
+        if (AppWindow.Presenter is OverlappedPresenter presenter)
+            KeepMinimum(presenter);
         if (_dragHook != 0 || (GetAsyncKeyState(1) & 0x8000) == 0)
             return;
         var hwnd = WindowNative.GetWindowHandle(this);
@@ -169,11 +172,11 @@ public sealed partial class MainWindow : Window
             return;
         if (message == WmLButtonUp || (GetAsyncKeyState(1) & 0x8000) == 0)
         {
-            GetCursorPos(out var point);
+            var point = Marshal.PtrToStructure<MouseHookPoint>(lParam);
             EndDrag();
             var x = point.X;
             var y = point.Y;
-            DispatcherQueue.TryEnqueue(() => SnapReleased(x, y));
+            _ui.TryEnqueue(() => SnapReleased(x, y));
             return;
         }
         if (message != WmMouseMove)
@@ -221,7 +224,7 @@ public sealed partial class MainWindow : Window
         var cursor = new CursorPoint { X = x, Y = y };
         var monitor = MonitorFromPoint(cursor, MonitorDefaultNearest);
         var info = new MonitorInfo { Size = Marshal.SizeOf<MonitorInfo>() };
-        if (monitor == 0 || !GetMonitorInfo(monitor, ref info))
+        if (monitor == 0 || !GetMonitorInfo(monitor, ref info) || !GetWindowRect(WindowNative.GetWindowHandle(this), out var frame))
             return;
         var work = info.Work;
         var target = WindowSnap.At(
@@ -234,7 +237,11 @@ public sealed partial class MainWindow : Window
             OtherMonitor(monitor, work.Left - 1, y),
             OtherMonitor(monitor, work.Right, y),
             OtherMonitor(monitor, x, work.Top - 1),
-            OtherMonitor(monitor, x, work.Bottom));
+            OtherMonitor(monitor, x, work.Bottom),
+            frame.Left,
+            frame.Top,
+            frame.Right,
+            frame.Bottom);
         if (target is not { } snap || AppWindow.Presenter is not OverlappedPresenter presenter)
             return;
         if (snap.Maximize)
@@ -244,7 +251,17 @@ public sealed partial class MainWindow : Window
         }
         if (presenter.State == OverlappedPresenterState.Maximized)
             presenter.Restore();
-        SetWindowPos(WindowNative.GetWindowHandle(this), 0, snap.X, snap.Y, snap.Width, snap.Height, SwpPlace);
+        if (snap.Width < presenter.PreferredMinimumWidth)
+            presenter.PreferredMinimumWidth = snap.Width;
+        if (snap.Height < presenter.PreferredMinimumHeight)
+            presenter.PreferredMinimumHeight = snap.Height;
+        AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(snap.X, snap.Y, snap.Width, snap.Height));
+    }
+
+    static void KeepMinimum(OverlappedPresenter presenter)
+    {
+        presenter.PreferredMinimumWidth = MinWidth;
+        presenter.PreferredMinimumHeight = MinHeight;
     }
 
     static bool OtherMonitor(nint monitor, int x, int y)
@@ -311,9 +328,6 @@ public sealed partial class MainWindow : Window
 
     [DllImport("user32.dll")]
     static extern short GetAsyncKeyState(int vKey);
-
-    [DllImport("user32.dll")]
-    static extern bool GetCursorPos(out CursorPoint point);
 
     [DllImport("user32.dll")]
     static extern nint MonitorFromPoint(CursorPoint point, int flags);

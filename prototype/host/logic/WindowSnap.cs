@@ -4,7 +4,7 @@ readonly record struct WindowSnapTarget(int X, int Y, int Width, int Height, boo
 
 static class WindowSnap
 {
-    public const int Margin = 8;
+    public const int Margin = 24;
 
     public static WindowSnapTarget? At(
         int x,
@@ -16,16 +16,22 @@ static class WindowSnap
         bool blockedLeft,
         bool blockedRight,
         bool blockedTop,
-        bool blockedBottom)
+        bool blockedBottom,
+        int winLeft = int.MaxValue,
+        int winTop = int.MaxValue,
+        int winRight = int.MinValue,
+        int winBottom = int.MinValue)
     {
         var width = right - left;
         var height = bottom - top;
         if (width < 2 || height < 2)
             return null;
-        var onLeft = !blockedLeft && x <= left + Margin;
-        var onRight = !blockedRight && x >= right - 1 - Margin;
-        var onTop = !blockedTop && y <= top + Margin;
-        var onBottom = !blockedBottom && y >= bottom - 1 - Margin;
+        var midX = left + width / 2;
+        var midY = top + height / 2;
+        var onLeft = !blockedLeft && (x <= left + Margin || (winLeft <= left + Margin && x <= midX));
+        var onRight = !blockedRight && (x >= right - 1 - Margin || (winRight >= right - Margin && x >= midX));
+        var onTop = !blockedTop && (y <= top + Margin || (winTop <= top + Margin && y <= midY));
+        var onBottom = !blockedBottom && (y >= bottom - 1 - Margin || (winBottom >= bottom - Margin && y >= midY));
         var halfW = width / 2;
         var halfH = height / 2;
         if (onLeft && onTop)

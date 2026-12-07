@@ -22,6 +22,13 @@ public class WindowSnapTests
     }
 
     [Fact]
+    public void SnapsWhenTheWindowEdgeMeetsTheScreen()
+    {
+        Assert.Equal(new WindowSnapTarget(0, 0, 500, 800, false), WindowSnap.At(400, 400, 0, 0, 1000, 800, false, false, false, false, 0, 100, 640, 500));
+        Assert.Null(WindowSnap.At(400, 400, 0, 0, 1000, 800, false, false, false, false, 80, 100, 720, 500));
+    }
+
+    [Fact]
     public void SkipsAnEdgeThatMeetsAnotherMonitor()
     {
         Assert.Null(WindowSnap.At(0, 400, 0, 0, 1000, 800, true, false, false, false));
