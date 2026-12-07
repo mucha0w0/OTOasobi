@@ -111,7 +111,6 @@ export function App() {
 
   const [connected, setConnected] = useState(false)
   const [theme, setTheme] = useState<ThemeChoice>("system")
-  const [maximized, setMaximized] = useState(false)
   const [scale, setScale] = useState(() => uiScale(Number.parseFloat(document.documentElement.style.zoom)))
   const [lockPanels, setLockPanels] = useState(() => document.documentElement.dataset.panelsLocked === "1")
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches)
@@ -1166,7 +1165,6 @@ export function App() {
     setPresetLists,
     setKeptFiles,
     setTheme,
-    setMaximized,
     setScale,
     applyPageScale,
     setLockPanels,
@@ -1262,7 +1260,6 @@ export function App() {
       applyTemplate={applyTemplate}
       saveTemplate={saveTemplate}
       plugins={plugins}
-      maximized={maximized}
       voice={voice}
       tree={tree}
       pick={pick}

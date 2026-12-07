@@ -97,7 +97,6 @@ export type HostApply = {
   setPresetLists: Dispatch<SetStateAction<PresetLists>>
   setKeptFiles: Dispatch<SetStateAction<{ lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }>>
   setTheme: Dispatch<SetStateAction<ThemeChoice>>
-  setMaximized: Dispatch<SetStateAction<boolean>>
   setScale: Dispatch<SetStateAction<number>>
   applyPageScale: (scale: number) => void
   setLockPanels: Dispatch<SetStateAction<boolean>>
@@ -412,9 +411,6 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
           ctx.accentCustom.current = false
           ctx.setAccent(null)
         }
-        break
-      case "window":
-        ctx.setMaximized(event.maximized)
         break
       case "update":
         ctx.setUpdatePrompt({ phase: event.phase, title: event.title, body: event.body })

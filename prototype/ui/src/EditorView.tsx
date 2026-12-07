@@ -73,7 +73,6 @@ export type EditorProps = {
   applyTemplate: (name: string) => void
   saveTemplate: () => void
   plugins: PluginItem[]
-  maximized: boolean
   voice: string
   tree: VoiceTree[]
   pick: FilePick
@@ -259,7 +258,6 @@ export function EditorView(props: EditorProps) {
     applyTemplate,
     saveTemplate,
     plugins,
-    maximized,
     voice,
     tree,
     pick,
@@ -478,8 +476,6 @@ export function EditorView(props: EditorProps) {
         onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
         onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}
         plugins={plugins}
-        maximized={maximized}
-        onWindow={(op) => sendRef.current({ type: "window", op })}
       />
       {folder ? (
         <div className="min-h-0 min-w-0 flex-1 overflow-hidden">

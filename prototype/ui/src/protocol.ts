@@ -43,7 +43,6 @@ export type PageCommand =
   | { type: "watchMic"; on: boolean }
   | { type: "watchPanels"; frq: boolean; oto: boolean }
   | { type: "close" }
-  | { type: "window"; op: "minimize" | "maximize" | "drag" }
   | { type: "caption"; theme: "light" | "dark" }
   | { type: "layout"; root: LayoutNode | null; keepRatios?: boolean }
   | { type: "guideFile"; manual?: boolean; path?: string; pick?: boolean }
@@ -164,7 +163,6 @@ export type HostEvent =
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
-  | { type: "window"; maximized: boolean }
   | { type: "update"; phase: "prompt" | "current" | "unavailable" | "progress" | "done" | "failed"; title: string; body: string }
   | SavedEvent
   | { type: "failed"; message: string }
@@ -722,8 +720,6 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         scale: uiScale(value.scale),
         lockPanels: value.lockPanels === true,
       }
-    case "window":
-      return { type: "window", maximized: value.maximized === true }
     case "update":
       return {
         type: "update",

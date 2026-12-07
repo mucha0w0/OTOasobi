@@ -17,7 +17,6 @@ sealed partial class HostSession
         if (_disposed)
             return;
         _ready = true;
-        Post(new { type = "window", maximized = _window.IsMaximized });
         PostPlugins();
         PostLayout();
         try

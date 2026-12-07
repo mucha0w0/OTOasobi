@@ -762,38 +762,3 @@ tr.is-analyzing {
 :root[data-theme="dark"] tr.is-analyzing {
   background: color-mix(in srgb, #fff 10%, transparent);
 }
-
-.caption-button {
-  display: grid;
-  width: 46px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-}
-
-.caption-button:hover {
-  background: color-mix(in oklab, var(--panel), var(--text) 8%);
-}
-
-.caption-button:active {
-  background: color-mix(in oklab, var(--panel), var(--text) 14%);
-}
-
-.caption-close:hover {
-  background: #c42b1c;
-  color: #fff;
-}
-
-.caption-close:active {
-  background: #a11f14;
-  color: #fff;
-}
-
-.caption-icon path,
-.caption-icon rect {
-  stroke: currentColor;
-  stroke-width: 1;
-}

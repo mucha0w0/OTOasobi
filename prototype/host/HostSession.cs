@@ -111,7 +111,6 @@ sealed partial class HostSession : IDisposable
         _window = window;
         _view = view;
         _showMissing = showMissing;
-        _window.MaximizedChanged += () => Post(new { type = "window", maximized = _window.IsMaximized });
         _queue = DispatcherQueue.GetForCurrentThread();
         _player = new PreviewPlayer(_queue);
         _player.Failed += (_, message) => Post(new { type = "failed", message });
@@ -384,9 +383,6 @@ sealed partial class HostSession : IDisposable
                     break;
                 case "close":
                     _window.Close();
-                    break;
-                case "window":
-                    _window.WindowCommand(Text(root, "op"));
                     break;
                 case "caption":
                     _window.PaintCaption(Text(root, "theme") == "dark");
