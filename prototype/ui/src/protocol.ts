@@ -43,7 +43,7 @@ export type PageCommand =
   | { type: "watchMic"; on: boolean }
   | { type: "watchPanels"; frq: boolean; oto: boolean }
   | { type: "close" }
-  | { type: "window"; op: "minimize" | "maximize" | "drag" }
+  | { type: "window"; op: "minimize" | "maximize" }
   | { type: "caption"; theme: "light" | "dark" }
   | { type: "layout"; root: LayoutNode | null; keepRatios?: boolean }
   | { type: "guideFile"; manual?: boolean; path?: string; pick?: boolean }

@@ -763,12 +763,14 @@ tr.is-analyzing {
   background: color-mix(in srgb, #fff 10%, transparent);
 }
 
-.menu-bar {
+.menu-bar,
+.caption-drag {
   app-region: drag;
   -webkit-app-region: drag;
 }
 
 .menu-bar.menu-open,
+.menu-bar.menu-open .caption-drag,
 .caption-no-drag {
   app-region: no-drag;
   -webkit-app-region: no-drag;

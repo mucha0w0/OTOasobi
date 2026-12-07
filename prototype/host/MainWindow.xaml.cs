@@ -1,16 +1,12 @@
-using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
-using WinRT.Interop;
 
 namespace Otoasobi.Host;
 
 public sealed partial class MainWindow : Window
 {
-    const int WmNcLButtonDown = 0x00A1;
-    const nint HtCaption = 2;
     const int MinWidth = 960;
     const int MinHeight = 640;
 
@@ -57,9 +53,6 @@ public sealed partial class MainWindow : Window
                 else
                     presenter.Maximize();
                 break;
-            case "drag":
-                DragByCaption();
-                break;
         }
     }
 
@@ -84,33 +77,9 @@ public sealed partial class MainWindow : Window
 
     void CloseClicked(object sender, RoutedEventArgs args) => Close();
 
-    // 画面からの移動要求は、ボタンを押したまま Windows の移動へ渡す。配置は OS が行う。
-    void DragByCaption()
-    {
-        if ((GetAsyncKeyState(1) & 0x8000) == 0)
-            return;
-        var hwnd = WindowNative.GetWindowHandle(this);
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            if ((GetAsyncKeyState(1) & 0x8000) == 0)
-                return;
-            ReleaseCapture();
-            SendMessage(hwnd, WmNcLButtonDown, HtCaption, 0);
-        });
-    }
-
     static void KeepMinimum(OverlappedPresenter presenter)
     {
         presenter.PreferredMinimumWidth = MinWidth;
         presenter.PreferredMinimumHeight = MinHeight;
     }
-
-    [DllImport("user32.dll")]
-    static extern nint SendMessage(nint hWnd, int msg, nint wParam, nint lParam);
-
-    [DllImport("user32.dll")]
-    static extern bool ReleaseCapture();
-
-    [DllImport("user32.dll")]
-    static extern short GetAsyncKeyState(int vKey);
 }

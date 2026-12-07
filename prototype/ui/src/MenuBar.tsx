@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
+import { useEffect, useRef, useState, type ReactNode } from "react"
 import { contains, paneTitles, viewFolders, type LayoutNode } from "./layout"
 import type { LayoutTemplateItem } from "./protocol"
 
@@ -26,7 +26,7 @@ type Props = {
   onLoadEngine: () => void
   plugins: { id: string; title: string }[]
   maximized: boolean
-  onWindow: (op: "minimize" | "maximize" | "drag") => void
+  onWindow: (op: "minimize" | "maximize") => void
 }
 
 export function MenuBar({
@@ -73,24 +73,6 @@ export function MenuBar({
       setFolder(null)
   }, [open])
 
-  function beginDrag(event: ReactPointerEvent) {
-    const startX = event.screenX
-    const startY = event.screenY
-    const move = (next: PointerEvent) => {
-      if (Math.abs(next.screenX - startX) + Math.abs(next.screenY - startY) < 4)
-        return
-      window.removeEventListener("pointermove", move)
-      window.removeEventListener("pointerup", up)
-      onWindow("drag")
-    }
-    const up = () => {
-      window.removeEventListener("pointermove", move)
-      window.removeEventListener("pointerup", up)
-    }
-    window.addEventListener("pointermove", move)
-    window.addEventListener("pointerup", up)
-  }
-
   return (
     <nav
       ref={barRef}
@@ -99,7 +81,6 @@ export function MenuBar({
         if (event.button !== 0 || isCaptionControl(event.target))
           return
         setOpen(null)
-        beginDrag(event)
       }}
       onDoubleClick={(event) => {
         if (isCaptionControl(event.target))
@@ -166,7 +147,7 @@ export function MenuBar({
         </div>
       </Menu>}
       </div>
-      <div className="min-w-4 flex-1" />
+      <div className="caption-drag min-w-4 flex-1" />
       <div className="caption-no-drag flex shrink-0">
         <CaptionButton label="最小化" onClick={() => { setOpen(null); onWindow("minimize") }}>
           <CaptionIcon>
