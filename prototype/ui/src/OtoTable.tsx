@@ -1,12 +1,15 @@
-import { memo, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent, type SetStateAction } from "react"
+import { memo, useEffect, useLayoutEffect, useRef, useState, type Dispatch, type KeyboardEvent, type MouseEvent, type SetStateAction } from "react"
+import { createPortal } from "react-dom"
 import { listScrollTop, listWindow } from "./listWindow"
 import {
   cellStar,
   cellText,
   clampPos,
+  clearCommands,
   commitCommands,
   copyText,
   edgeCell,
+  freshAlias,
   isBlock,
   moveCell,
   normalizeRect,
@@ -18,9 +21,12 @@ import {
   sheetRowHeight,
   tabCell,
   type CellPos,
+  type CellRect,
 } from "./otoSheet"
 import { sameName } from "./filePick"
 import type { OtoMark, PageCommand } from "./protocol"
+
+type SheetMenu = { x: number; y: number; row: number }
 
 export const OtoTable = memo(function OtoTable({
   rows,
@@ -38,6 +44,7 @@ export const OtoTable = memo(function OtoTable({
   const [viewHeight, setViewHeight] = useState(0)
   const [headerHeight, setHeaderHeight] = useState(0)
   const [rowHeight, setRowHeight] = useState(sheetRowHeight)
+  const [menu, setMenu] = useState<SheetMenu | null>(null)
   const rowsRef = useRef(rows)
   const activeRef = useRef(active)
   const extentRef = useRef(extent)
@@ -51,12 +58,15 @@ export const OtoTable = memo(function OtoTable({
   const skipCommit = useRef(false)
   const caretRef = useRef(false)
   const lockedRef = useRef(lockedFile)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const menuOpen = useRef(menu)
   const metrics = useRef({ rowHeight, header: headerHeight, viewHeight, count: rows.length })
   rowsRef.current = rows
   lockedRef.current = lockedFile
   activeRef.current = active
   extentRef.current = extent
   editRef.current = editAt
+  menuOpen.current = menu
   metrics.current = { rowHeight, header: headerHeight, viewHeight, count: rows.length }
 
   const bodyHeight = Math.max(0, viewHeight - headerHeight)
@@ -83,6 +93,41 @@ export const OtoTable = memo(function OtoTable({
     if (cell)
       revealCellX(scroll, cell)
   }, [active, scrollTop, rows.length])
+
+  useEffect(() => {
+    if (!menu)
+      return
+    const close = (event: PointerEvent) => {
+      if (menuRef.current?.contains(event.target as Node))
+        return
+      setMenu(null)
+    }
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === "Escape")
+        setMenu(null)
+    }
+    const scroll = scrollEl.current
+    const onScroll = () => setMenu(null)
+    window.addEventListener("pointerdown", close)
+    window.addEventListener("keydown", onKey)
+    scroll?.addEventListener("scroll", onScroll)
+    return () => {
+      window.removeEventListener("pointerdown", close)
+      window.removeEventListener("keydown", onKey)
+      scroll?.removeEventListener("scroll", onScroll)
+    }
+  }, [menu])
+
+  useLayoutEffect(() => {
+    const node = menuRef.current
+    if (!node || !menu)
+      return
+    const box = node.getBoundingClientRect()
+    const left = Math.max(4, Math.min(menu.x, window.innerWidth - box.width - 4))
+    const top = Math.max(4, Math.min(menu.y, window.innerHeight - box.height - 4))
+    node.style.left = `${left}px`
+    node.style.top = `${top}px`
+  }, [menu])
 
   useEffect(() => {
     const editor = editorRef.current
@@ -166,6 +211,14 @@ export const OtoTable = memo(function OtoTable({
     return Boolean(lockedRef.current && mark && sameName(mark.file, lockedRef.current))
   }
 
+  function selectionLocked(area: CellRect) {
+    for (let row = area.r0; row <= area.r1; row++) {
+      if (rowLocked(row))
+        return true
+    }
+    return false
+  }
+
   function sendKept(commands: PageCommand[]) {
     for (const command of commands) {
       if (command.type === "oto" && "file" in command && lockedRef.current && sameName(command.file, lockedRef.current))
@@ -176,6 +229,96 @@ export const OtoTable = memo(function OtoTable({
 
   function sendText(text: string, origin = activeRef.current, selection = normalizeRect(activeRef.current, extentRef.current)) {
     sendKept(pasteCommands(rowsRef.current, origin, selection, text))
+  }
+
+  function selectionRect(): CellRect {
+    return normalizeRect(activeRef.current, extentRef.current)
+  }
+
+  function copySelection() {
+    void writeClipboard(copyText(rowsRef.current, selectionRect()))
+    setMenu(null)
+    focusGrid()
+  }
+
+  function cutSelection() {
+    const rect = selectionRect()
+    const commands = clearCommands(rowsRef.current, rect)
+    void writeClipboard(copyText(rowsRef.current, rect)).then((ok) => {
+      if (ok)
+        sendKept(commands)
+    })
+    setMenu(null)
+    focusGrid()
+  }
+
+  function pasteSelection() {
+    void readClipboard().then((text) => {
+      if (text != null)
+        sendText(text)
+    })
+    setMenu(null)
+    focusGrid()
+  }
+
+  function insertRow(after: boolean) {
+    const row = menuOpen.current?.row ?? activeRef.current.row
+    const mark = rowsRef.current[row]
+    if (!mark || rowLocked(row))
+      return
+    send({
+      type: "oto",
+      op: "insertRow",
+      file: mark.file,
+      index: mark.index,
+      anchor: mark.autoAlias,
+      after,
+      alias: freshAlias(mark.file),
+      offset: 0,
+      overlap: 0,
+      preutter: 0,
+      consonant: 0,
+      blank: 0,
+      comment: "",
+    })
+    setMenu(null)
+    focusGrid()
+  }
+
+  function deleteRows() {
+    const rect = selectionRect()
+    const picked: { file: string; index: number; alias: string }[] = []
+    for (let row = rect.r0; row <= rect.r1; row++) {
+      if (rowLocked(row))
+        return
+      const mark = rowsRef.current[row]
+      if (!mark)
+        continue
+      picked.push({ file: mark.file, index: mark.index, alias: mark.autoAlias })
+    }
+    if (picked.length === 0)
+      return
+    send({ type: "oto", op: "deleteRows", rows: picked })
+    setMenu(null)
+    focusGrid()
+  }
+
+  function openMenu(event: MouseEvent) {
+    if (event.target instanceof HTMLInputElement)
+      return
+    event.preventDefault()
+    let row = activeRef.current.row
+    const cell = event.target instanceof Element ? event.target.closest("td") : null
+    if (cell instanceof HTMLElement) {
+      const hitRow = Number(cell.dataset.row)
+      const col = Number(cell.dataset.col)
+      if (Number.isInteger(hitRow) && Number.isInteger(col)) {
+        row = hitRow
+        if (!rectContains(selectionRect(), hitRow, col))
+          selectCell({ row: hitRow, col }, false)
+      }
+    }
+    setMenu({ x: event.clientX, y: event.clientY, row })
   }
 
   function commitEdit() {
@@ -248,6 +391,7 @@ export const OtoTable = memo(function OtoTable({
       tabIndex={0}
       aria-label="oto数値表"
       className="sheet-wrap"
+      onContextMenu={openMenu}
       onCopy={(event) => {
         if (editRef.current)
           return
@@ -258,7 +402,9 @@ export const OtoTable = memo(function OtoTable({
         if (editRef.current)
           return
         event.preventDefault()
+        const commands = clearCommands(rowsRef.current, rect)
         event.clipboardData.setData("text/plain", copyText(rows, rect))
+        sendKept(commands)
       }}
       onPaste={(event) => {
         if (editRef.current)
@@ -284,6 +430,10 @@ export const OtoTable = memo(function OtoTable({
           return
         }
         if (event.key === "Escape") {
+          if (menuOpen.current) {
+            setMenu(null)
+            return
+          }
           setExtent(active)
           return
         }
@@ -449,6 +599,24 @@ export const OtoTable = memo(function OtoTable({
           </tbody>
         </table>
       </div>
+      {menu && createPortal(
+        <div
+          ref={menuRef}
+          role="menu"
+          className="fixed z-50 min-w-44 rounded border border-[var(--line)] bg-[var(--panel)] py-1 text-sm shadow"
+          style={{ left: menu.x, top: menu.y }}
+          onPointerDown={(event) => event.stopPropagation()}
+        >
+          <SheetMenuItem onClick={copySelection}>コピー</SheetMenuItem>
+          <SheetMenuItem onClick={cutSelection}>切り取り</SheetMenuItem>
+          <SheetMenuItem onClick={pasteSelection}>貼り付け</SheetMenuItem>
+          <div className="my-1 border-t border-[var(--line)]" />
+          <SheetMenuItem disabled={rowLocked(menu.row)} onClick={() => insertRow(false)}>上に行を挿入</SheetMenuItem>
+          <SheetMenuItem disabled={rowLocked(menu.row)} onClick={() => insertRow(true)}>下に行を挿入</SheetMenuItem>
+          <SheetMenuItem disabled={selectionLocked(rect)} onClick={deleteRows}>行を削除</SheetMenuItem>
+        </div>,
+        document.body,
+      )}
     </div>
   )
 }, (prev, next) => prev.rows === next.rows && prev.lockedFile === next.lockedFile)
@@ -527,5 +695,57 @@ function onEditorKey(
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "enter") {
     event.preventDefault()
     commit()
+  }
+}
+
+function SheetMenuItem({
+  children,
+  disabled,
+  onClick,
+}: {
+  children: string
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
+      className="flex w-full cursor-pointer items-center px-3 py-1 text-left enabled:hover:bg-[var(--line)] disabled:cursor-default disabled:text-[var(--muted)]"
+      onClick={onClick}
+    >
+      {children}
+    </button>
+  )
+}
+
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    try {
+      const area = document.createElement("textarea")
+      area.value = text
+      area.setAttribute("readonly", "")
+      area.style.position = "fixed"
+      area.style.left = "-9999px"
+      document.body.appendChild(area)
+      area.select()
+      const ok = document.execCommand("copy")
+      area.remove()
+      return ok
+    } catch {
+      return false
+    }
+  }
+}
+
+async function readClipboard(): Promise<string | null> {
+  try {
+    return await navigator.clipboard.readText()
+  } catch {
+    return null
   }
 }

@@ -38,6 +38,27 @@ public class OtoIniFileTests
             File.AppendAllText(path, "c.wav=う,0,0,0,0,0\r\n", new System.Text.UTF8Encoding(false));
             var after = OtoIniFile.Probe(folder);
             Assert.True(after.Length > before.Length);
+            var blank = OtoIni.FromFields(new OtoMark("新規", 0, 0, 0, 0, 0), 0, 0, 0, 0, 0);
+            Assert.False(OtoIniFile.TryInsertLine(folder, "a.wav", 0, false, "違う", "新規", blank));
+            Assert.True(OtoIniFile.TryInsertLine(folder, "a.wav", 0, true, "あ2", "新規", blank));
+            var lines = File.ReadAllLines(path).Select(line => line.Trim()).Where(line => line.Length > 0).ToArray();
+            Assert.Equal(
+            [
+                "a.wav=あ2,0.000,0.000,0.000,0.000,0.000",
+                "a.wav=新規,0.000,0.000,0.000,0.000,0.000",
+                "b.wav=い,1,1,1,1,1",
+                "c.wav=う,0,0,0,0,0",
+            ],
+            lines);
+            Assert.True(OtoIniFile.TryDeleteLines(folder,
+            [
+                new OtoIniFile.LineRef("a.wav", 0, "あ2"),
+                new OtoIniFile.LineRef("a.wav", 1, "新規"),
+            ]));
+            Assert.Empty(OtoIniFile.MarksForFile(folder, "a.wav"));
+            Assert.Equal("い", OtoIniFile.MarksForFile(folder, "b.wav")[0].Alias);
+            Assert.True(OtoIniFile.TryInsertLine(folder, "a.wav", 0, false, null, "あ", blank));
+            Assert.Equal("あ", OtoIniFile.MarksForFile(folder, "a.wav")[0].Alias);
         }
         finally
         {

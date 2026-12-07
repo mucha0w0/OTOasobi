@@ -1,3 +1,4 @@
+import { sameName } from "./filePick"
 import { otoField, round3 } from "./otoFields"
 import type { OtoMark, PageCommand } from "./protocol"
 
@@ -204,6 +205,94 @@ export function pasteCommands(rows: OtoMark[], active: CellPos, selection: CellR
 
 export function commitCommands(rows: OtoMark[], pos: CellPos, text: string): PageCommand[] {
   return pasteCommands(rows, pos, normalizeRect(pos, pos), text)
+}
+
+// 切り取りは、選んだ数値を 0 にし、メモを空にする。ファイル名とエイリアスは残す。
+export function clearCommands(rows: OtoMark[], rect: CellRect): PageCommand[] {
+  const drafts = new Map<number, RowDraft>()
+  for (let row = rect.r0; row <= rect.r1; row++) {
+    for (let col = rect.c0; col <= rect.c1; col++) {
+      const kind = sheetColumns[col]?.kind
+      if (kind === "number")
+        writeCell(drafts, rows, row, col, "0")
+      else if (kind === "comment")
+        writeCell(drafts, rows, row, col, "")
+    }
+  }
+  return commandsOf(drafts)
+}
+
+export function freshAlias(file: string): string {
+  const slash = Math.max(file.lastIndexOf("/"), file.lastIndexOf("\\"))
+  const name = slash >= 0 ? file.slice(slash + 1) : file
+  const dot = name.lastIndexOf(".")
+  const stem = (dot > 0 ? name.slice(0, dot) : name).replaceAll("*", "").trim()
+  if (stem.length === 0 || stem.length > 80 || /[\r\n\t=,]/u.test(stem))
+    return "新規"
+  return stem
+}
+
+export function withInsertedRow(rows: OtoMark[], row: {
+  file: string
+  index: number
+  after: boolean
+  alias: string
+  comment: string
+  offset: number
+  overlap: number
+  preutter: number
+  consonant: number
+  blank: number
+}): OtoMark[] {
+  const own: { at: number }[] = []
+  rows.forEach((mark, at) => {
+    if (sameName(mark.file, row.file))
+      own.push({ at })
+  })
+  let spot = rows.length
+  if (own.length === 0)
+    spot = rows.length
+  else if (row.index >= own.length)
+    spot = own[own.length - 1]!.at + 1
+  else
+    spot = row.after ? own[row.index]!.at + 1 : own[row.index]!.at
+  const next = rows.slice()
+  next.splice(spot, 0, {
+    file: row.file,
+    alias: row.alias,
+    autoAlias: row.alias,
+    name: "",
+    comment: row.comment,
+    mode: "ini",
+    index: 0,
+    tuned: [false, false, false, false, false],
+    offset: row.offset / 1000,
+    overlap: (row.offset + row.overlap) / 1000,
+    preutter: (row.offset + row.preutter) / 1000,
+    consonant: (row.offset + row.consonant) / 1000,
+    blank: (row.offset - row.blank) / 1000,
+  })
+  return reindex(next)
+}
+
+export function withoutRows(rows: OtoMark[], targets: { file: string; index: number }[]): OtoMark[] {
+  const next = rows.filter((mark) => !targets.some((target) => target.index === mark.index && sameName(target.file, mark.file)))
+  if (next.length === rows.length)
+    return rows
+  return reindex(next)
+}
+
+function reindex(rows: OtoMark[]): OtoMark[] {
+  const counts: { file: string; next: number }[] = []
+  return rows.map((mark) => {
+    const hit = counts.find((item) => sameName(item.file, mark.file))
+    const index = hit ? hit.next : 0
+    if (hit)
+      hit.next += 1
+    else
+      counts.push({ file: mark.file, next: 1 })
+    return mark.index === index ? mark : { ...mark, index }
+  })
 }
 
 type RowDraft = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { OtoMark } from "./protocol"
-import { cellText, commitCommands, copyText, normalizeRect, pasteCommands, sheetColAt, sheetRowAt, tabCell } from "./otoSheet"
+import { cellText, clearCommands, commitCommands, copyText, freshAlias, normalizeRect, pasteCommands, sheetColAt, sheetRowAt, tabCell, withInsertedRow, withoutRows } from "./otoSheet"
 
 const mark = (partial: Partial<OtoMark>): OtoMark => ({
   alias: "あ",
@@ -124,6 +124,71 @@ describe("oto数値表", () => {
     expect(commitCommands([left], { row: 0, col: 2 }, "200")).toEqual([])
     expect(commitCommands([left], { row: 0, col: 1 }, "あ *")).toEqual([])
     expect(commitCommands([mark({ name: "い" })], { row: 0, col: 1 }, "あ,い")).toEqual([])
+  })
+
+  it("切り取りは数値を 0 にし、メモを空にする", () => {
+    const commands = clearCommands(
+      [left, right],
+      normalizeRect({ row: 0, col: 1 }, { row: 1, col: 7 }),
+    )
+    expect(commands).toEqual([
+      {
+        type: "oto",
+        op: "fields",
+        file: "あ.wav",
+        index: 0,
+        alias: "あ",
+        mode: "",
+        offset: 0,
+        overlap: 0,
+        preutter: 0,
+        consonant: 0,
+        blank: 0,
+      },
+      {
+        type: "oto",
+        op: "fields",
+        file: "い.wav",
+        index: 1,
+        alias: "い",
+        mode: "",
+        offset: 0,
+        overlap: 0,
+        preutter: 0,
+        consonant: 0,
+        blank: 0,
+      },
+      { type: "oto", op: "comment", file: "い.wav", index: 1, alias: "い", mode: "", comment: "" },
+    ])
+  })
+
+  it("行の挿入は、そのファイルの行の直前か直後に足し、削除は番号を詰め直す", () => {
+    expect(freshAlias("C4.wav")).toBe("C4")
+    expect(freshAlias("a=b.wav")).toBe("新規")
+    const third = mark({ file: "あ.wav", index: 1, alias: "う", autoAlias: "う" })
+    const inserted = withInsertedRow([left, right, third], {
+      file: "あ.wav",
+      index: 0,
+      after: true,
+      alias: "あ",
+      comment: "",
+      offset: 0,
+      overlap: 0,
+      preutter: 0,
+      consonant: 0,
+      blank: 0,
+    })
+    expect(inserted.map((row) => `${row.file}:${row.index}:${row.alias}`)).toEqual([
+      "あ.wav:0:あ",
+      "あ.wav:1:あ",
+      "い.wav:0:い",
+      "あ.wav:2:う",
+    ])
+    const removed = withoutRows(inserted, [{ file: "あ.wav", index: 0 }, { file: "あ.wav", index: 2 }])
+    expect(removed.map((row) => `${row.file}:${row.index}:${row.alias}`)).toEqual([
+      "あ.wav:0:あ",
+      "い.wav:0:い",
+    ])
   })
 
   it("Tab は行末で次の行へ進む", () => {

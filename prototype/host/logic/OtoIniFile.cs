@@ -69,11 +69,7 @@ static class OtoIniFile
         var at = fileLines[index];
         if (!TryParseLine(lines[at], out var filename, out var alias, out _))
             return false;
-        var left = CleanAlias(alias);
-        var right = CleanAlias(expectedAlias);
-        if (left.Length == 0)
-            left = alias.Trim();
-        if (!left.Equals(right, StringComparison.Ordinal))
+        if (!SameAlias(alias, expectedAlias))
             return false;
         var written = string.IsNullOrEmpty(nextAlias) ? alias.TrimEnd('*').Trim() : nextAlias;
         lines[at] = RenderLine(filename, written, placed);
@@ -182,6 +178,136 @@ static class OtoIniFile
         var basis = new OtoMark(alias, 0, 0, 0, 0, 0);
         mark = OtoIni.FromFields(basis, offsetMs, overlapMs, preutterMs, consonantMs, blankMs);
         return true;
+    }
+
+    public readonly record struct LineRef(string File, int Index, string Alias);
+
+    // index は、その WAV の行番号。after のときはその行の直後。index がそのファイルの行数と同じときは末尾。
+    public static bool TryInsertLine(string? folder, string fileName, int index, bool after, string? expectedAlias, string alias, OtoMark placed)
+    {
+        if (string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(fileName) || index < 0)
+            return false;
+        var path = Path.Combine(folder, "oto.ini");
+        if (!File.Exists(path))
+            return false;
+        var lines = ReadLines(folder);
+        var seen = 0;
+        var at = -1;
+        string? writtenName = null;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (!TryParseLine(lines[i], out var wav, out var found, out _) || !wav.Equals(fileName, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (seen == index)
+            {
+                if (expectedAlias != null && !SameAlias(found, expectedAlias))
+                    return false;
+                writtenName = wav;
+                at = after ? i + 1 : i;
+                break;
+            }
+
+            seen++;
+        }
+
+        if (at < 0)
+        {
+            if (after || seen != index)
+                return false;
+            if (seen == 0)
+            {
+                writtenName = fileName;
+                at = lines.Count;
+            }
+            else
+            {
+                for (var i = lines.Count - 1; i >= 0; i--)
+                {
+                    if (!TryParseLine(lines[i], out var wav, out _, out _) || !wav.Equals(fileName, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    writtenName = wav;
+                    at = i + 1;
+                    break;
+                }
+            }
+        }
+
+        if (at < 0 || writtenName == null)
+            return false;
+        lines.Insert(at, RenderLine(writtenName, alias, placed));
+        try
+        {
+            WriteLines(path, lines);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    public static bool TryDeleteLines(string? folder, IReadOnlyList<LineRef> rows)
+    {
+        if (string.IsNullOrEmpty(folder) || rows.Count == 0)
+            return false;
+        var path = Path.Combine(folder, "oto.ini");
+        if (!File.Exists(path))
+            return false;
+        var lines = ReadLines(folder);
+        var targets = new List<int>();
+        foreach (var row in rows)
+        {
+            if (!TryFindLine(lines, row.File, row.Index, row.Alias, out var at))
+                return false;
+            targets.Add(at);
+        }
+
+        if (targets.Distinct().Count() != targets.Count)
+            return false;
+        foreach (var at in targets.OrderByDescending(item => item))
+            lines.RemoveAt(at);
+        try
+        {
+            WriteLines(path, lines);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    static bool TryFindLine(List<string> lines, string file, int index, string alias, out int at)
+    {
+        at = -1;
+        if (index < 0)
+            return false;
+        var seen = 0;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (!TryParseLine(lines[i], out var wav, out var found, out _) || !wav.Equals(file, StringComparison.OrdinalIgnoreCase))
+                continue;
+            if (seen == index)
+            {
+                if (!SameAlias(found, alias))
+                    return false;
+                at = i;
+                return true;
+            }
+
+            seen++;
+        }
+
+        return false;
+    }
+
+    static bool SameAlias(string stored, string expected)
+    {
+        var left = CleanAlias(stored);
+        var right = CleanAlias(expected);
+        if (left.Length == 0)
+            left = stored.Trim();
+        return left.Equals(right, StringComparison.Ordinal);
     }
 
     public static string RenderLine(string filename, string alias, OtoMark mark)

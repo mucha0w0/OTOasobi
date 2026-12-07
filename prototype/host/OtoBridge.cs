@@ -614,6 +614,68 @@ sealed class OtoBridge
         }
     }
 
+    public bool InsertIniRow(string? fileName, int index, string? anchor, bool after, string? alias, double offset, double overlap, double preutter, double consonant, double blank, string? comment)
+    {
+        lock (_gate)
+        {
+            if (string.IsNullOrEmpty(_folder) || string.IsNullOrEmpty(fileName) || !HasIni || index < 0)
+                return false;
+            var cleaned = OtoIni.CleanAlias(alias);
+            if (cleaned == null)
+                return false;
+            var expect = string.IsNullOrEmpty(anchor) ? null : anchor;
+            OtoMark basis;
+            if (expect != null)
+            {
+                if (!LineBasis(fileName, index, expect, out basis, out _))
+                    return false;
+            }
+            else
+            {
+                var marks = OtoIniFile.MarksForFile(_folder, fileName);
+                if (index < marks.Count)
+                    basis = marks[index];
+                else if (index == marks.Count)
+                    basis = marks.Count == 0 ? new OtoMark(cleaned, 0, 0, 0, 0, 0) : marks[^1];
+                else
+                    return false;
+            }
+
+            var placed = OtoIni.FromFields(basis, offset, overlap, preutter, consonant, blank);
+            if (!OtoIniFile.TryInsertLine(_folder, fileName, index, after, expect, cleaned, placed))
+                return false;
+            var at = after ? index + 1 : index;
+            _adjust.NudgeTableComments(fileName, at, 1);
+            var note = OtoIni.CleanComment(comment);
+            if (note != null)
+                _adjust.RememberComment("ini", fileName, at, cleaned, note);
+            ForgetSent();
+            return true;
+        }
+    }
+
+    public bool DeleteIniRows(IReadOnlyList<OtoIniFile.LineRef> rows)
+    {
+        lock (_gate)
+        {
+            if (string.IsNullOrEmpty(_folder) || rows.Count == 0 || !HasIni)
+                return false;
+            if (!OtoIniFile.TryDeleteLines(_folder, rows))
+                return false;
+            foreach (var row in rows.OrderByDescending(row => row.Index))
+                _adjust.NudgeTableComments(row.File, row.Index, -1);
+            ForgetSent();
+            return true;
+        }
+    }
+
+    void ForgetSent()
+    {
+        _sentRows = null;
+        _sentStamp = null;
+        _dirtyRow = -1;
+    }
+
     void StoreSent(int at, IniRow row)
     {
         if (_sentRows == null || at < 0 || at >= _sentRows.Length)

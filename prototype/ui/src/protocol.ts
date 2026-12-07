@@ -76,6 +76,8 @@ export type PageCommand =
   | { type: "oto"; op: "fields"; file: string; index: number; alias: string; mode?: string; offset: number; overlap: number; preutter: number; consonant: number; blank: number }
   | { type: "oto"; op: "aliasName"; file: string; index: number; alias: string; mode?: string; name: string }
   | { type: "oto"; op: "comment"; file: string; index: number; alias: string; mode?: string; comment: string }
+  | { type: "oto"; op: "insertRow"; file: string; index: number; anchor: string; after: boolean; alias: string; offset: number; overlap: number; preutter: number; consonant: number; blank: number; comment: string }
+  | { type: "oto"; op: "deleteRows"; rows: { file: string; index: number; alias: string }[] }
   | { type: "saveSettings"; name: string; replace: boolean }
   | { type: "loadSettings"; name: string }
   | { type: "plugin"; id: string; request: string; op: "list" | "read" | "write" | "run"; path?: string; text?: string; encoding?: "utf-8" | "cp932"; body?: unknown }

@@ -218,6 +218,32 @@ describe("同じ手へのまとめ", () => {
     expect(restored.oto?.rows?.[1]?.comment).toBe("")
   })
 
+  it("行の削除は、若い番号から戻して元の並びとメモに戻す", () => {
+    const first = mark({ comment: "先" })
+    const second = mark({ index: 1, alias: "い", autoAlias: "い", name: "い" })
+    const third = mark({ index: 2, alias: "う", autoAlias: "う", name: "う", comment: "後" })
+    const snapshot = snap({ oto: oto({ rows: [first, second, third] }), marks: [first, second, third] })
+    const edit = describeEdit({
+      type: "oto",
+      op: "deleteRows",
+      rows: [
+        { file: "あ.wav", index: 2, alias: "う" },
+        { file: "あ.wav", index: 0, alias: "あ" },
+      ],
+    }, snapshot)
+    expect(edit?.undo.map((command) => command.type === "oto" && command.op === "insertRow" ? command.index : -1)).toEqual([0, 2])
+    expect(edit?.undo[0]).toMatchObject({ alias: "あ", comment: "先", anchor: "" })
+    const removed = applySnapshot(snapshot, edit!.redo[0]!)
+    expect(removed.oto?.rows?.map((row) => row.alias)).toEqual(["い"])
+    expect(removed.marks.map((row) => row.alias)).toEqual(["い"])
+    const restored = applyCommands(removed, edit!.undo)
+    expect(restored.oto?.rows?.map((row) => `${row.index}:${row.alias}:${row.comment}`)).toEqual([
+      "0:あ:先",
+      "1:い:",
+      "2:う:後",
+    ])
+  })
+
   it("数値表の行は mode が ini でも空の操作と照合する", () => {
     const row = mark({ mode: "ini" })
     const snapshot = snap({ oto: oto({ rows: [row] }) })

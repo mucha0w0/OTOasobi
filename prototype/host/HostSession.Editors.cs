@@ -126,7 +126,52 @@ sealed partial class HostSession
                 EnqueueRowEdit(() => _oto.TuneComment(commentFile, commentIndex, alias, comment, mode), commentFile, commentIndex);
                 break;
             }
+            case "insertRow":
+            {
+                var file = Text(root, "file");
+                if (FileIsAnalyzing(file))
+                    break;
+                var index = (int)Math.Round(Number(root, "index"));
+                var after = root.TryGetProperty("after", out var afterValue) && afterValue.ValueKind == JsonValueKind.True;
+                EnqueueStructure(() => _oto.InsertIniRow(
+                    file,
+                    index,
+                    Text(root, "anchor"),
+                    after,
+                    Text(root, "alias"),
+                    Number(root, "offset"),
+                    Number(root, "overlap"),
+                    Number(root, "preutter"),
+                    Number(root, "consonant"),
+                    Number(root, "blank"),
+                    Text(root, "comment")));
+                break;
+            }
+            case "deleteRows":
+            {
+                var rows = ReadIniRows(root);
+                if (rows.Count == 0 || rows.Any(row => FileIsAnalyzing(row.File)))
+                    break;
+                EnqueueStructure(() => _oto.DeleteIniRows(rows));
+                break;
+            }
         }
+    }
+
+    static List<OtoIniFile.LineRef> ReadIniRows(JsonElement root)
+    {
+        var list = new List<OtoIniFile.LineRef>();
+        if (!root.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array)
+            return list;
+        foreach (var row in rows.EnumerateArray())
+        {
+            var file = Text(row, "file");
+            if (string.IsNullOrEmpty(file))
+                continue;
+            list.Add(new OtoIniFile.LineRef(file, (int)Math.Round(Number(row, "index")), Text(row, "alias") ?? ""));
+        }
+
+        return list;
     }
 
     void RememberOto(bool rowsNow, bool syncIni = false)
@@ -1033,6 +1078,31 @@ sealed partial class HostSession
                     DeliverOtoView(Interlocked.Increment(ref _otoGen), CurrentWavName());
                     if (_otoTable && !string.IsNullOrEmpty(file) && index >= 0)
                         DeliverOtoRows(file, index);
+                }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
+            {
+            }
+        }, CancellationToken.None, TaskContinuationOptions.RunContinuationsAsynchronously, TaskScheduler.Default);
+        }
+    }
+
+    void EnqueueStructure(Func<bool> edit)
+    {
+        lock (_rowEditGate)
+        {
+            _rowEdits = _rowEdits.ContinueWith(done =>
+            {
+                _ = done.Exception;
+                if (_disposed)
+                    return;
+                try
+                {
+                    if (!edit())
+                        return;
+                    _queue.TryEnqueue(ArmOtoSave);
+                    DeliverOtoView(Interlocked.Increment(ref _otoGen), CurrentWavName());
+                    if (_otoTable)
+                        DeliverOtoRows(null, -1);
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
                 {

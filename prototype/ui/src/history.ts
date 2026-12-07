@@ -1,5 +1,6 @@
 import { sameName } from "./filePick"
 import { otoField } from "./otoFields"
+import { withInsertedRow, withoutRows } from "./otoSheet"
 import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand, PrefixColor, PrefixEvent } from "./protocol"
 import type { PhoneSpan } from "./spans"
 import type { ThemeChoice } from "./theme"
@@ -658,6 +659,41 @@ function describeOto(command: Extract<PageCommand, { type: "oto" }>, snapshot: E
         comment: mark.comment,
       }], [command])
     }
+    case "insertRow": {
+      if (command.anchor.length > 0 && !findPlaced(snapshot, command.file, command.index, command.anchor))
+        return null
+      const inserted = command.after ? command.index + 1 : command.index
+      return edit(`oto.insertRow.${command.file}.${inserted}`, false, [{
+        type: "oto",
+        op: "deleteRows",
+        rows: [{ file: command.file, index: inserted, alias: command.alias }],
+      }], [command])
+    }
+    case "deleteRows": {
+      const ordered = [...command.rows].sort((left, right) => left.index - right.index)
+      const undo: PageCommand[] = []
+      for (const target of ordered) {
+        const mark = findPlaced(snapshot, target.file, target.index, target.alias)
+        if (!mark)
+          return null
+        undo.push({
+          type: "oto",
+          op: "insertRow",
+          file: target.file,
+          index: target.index,
+          anchor: "",
+          after: false,
+          alias: aliasShown(mark),
+          offset: otoField(mark, 0),
+          overlap: otoField(mark, 1),
+          preutter: otoField(mark, 2),
+          consonant: otoField(mark, 3),
+          blank: otoField(mark, 4),
+          comment: mark.comment,
+        })
+      }
+      return edit("oto.deleteRows", false, undo, [command])
+    }
     default:
       return null
   }
@@ -776,9 +812,24 @@ function applyOto(snapshot: EditSnapshot, command: Extract<PageCommand, { type: 
       }))
     case "comment":
       return withPlaced(snapshot, command.file, command.index, command.alias, command.mode, (mark) => ({ ...mark, comment: command.comment }))
+    case "insertRow":
+      return applyStructure(snapshot, withInsertedRow(oto.rows ?? [], command), [command.file])
+    case "deleteRows":
+      return applyStructure(snapshot, withoutRows(oto.rows ?? [], command.rows), command.rows.map((row) => row.file))
     default:
       return snapshot
   }
+}
+
+function applyStructure(snapshot: EditSnapshot, rows: OtoMark[], files: string[]): EditSnapshot {
+  const oto = snapshot.oto
+  if (!oto)
+    return snapshot
+  const open = snapshot.marks.find((mark) => files.some((file) => sameName(mark.file, file)))
+  const marks = open
+    ? rows.filter((mark) => sameName(mark.file, open.file)).map((mark) => ({ ...mark }))
+    : snapshot.marks
+  return withOto(snapshot, { ...oto, rows, marks }, marks)
 }
 
 function withPlaced(

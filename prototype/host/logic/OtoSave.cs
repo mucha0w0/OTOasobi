@@ -298,6 +298,47 @@ sealed class OtoAdjustBook
         });
         Touch();
     }
+
+    // 表のメモだけ番号をずらす。音素の手直し（値か名前がある行）は、区間の番号のまま残す。
+    public void NudgeTableComments(string file, int index, int delta)
+    {
+        if (delta == 0 || string.IsNullOrEmpty(file))
+            return;
+        var list = For("ini");
+        if (delta < 0)
+        {
+            for (var i = list.Count - 1; i >= 0; i--)
+            {
+                var item = list[i];
+                if (!item.File.Equals(file, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                if (item.Index == index)
+                {
+                    if (TableCommentOnly(item))
+                        list.RemoveAt(i);
+                    else
+                        item.Comment = null;
+                    continue;
+                }
+
+                if (item.Index > index && TableCommentOnly(item))
+                    item.Index += delta;
+            }
+        }
+        else
+        {
+            foreach (var item in list)
+            {
+                if (item.File.Equals(file, StringComparison.OrdinalIgnoreCase) && item.Index >= index && TableCommentOnly(item))
+                    item.Index += delta;
+            }
+        }
+
+        Touch();
+    }
+
+    static bool TableCommentOnly(OtoAdjustedEntry item) =>
+        !item.Any && string.IsNullOrEmpty(item.Name) && !string.IsNullOrEmpty(item.Comment);
 }
 
 sealed class OtoSaveSummary
