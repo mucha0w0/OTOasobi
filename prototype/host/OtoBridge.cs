@@ -459,7 +459,7 @@ sealed class OtoBridge
         return (file.Exists, file.Ticks, file.Length, _adjust.Revision);
     }
 
-    object View(string? fileName, object[]? rows, bool rowPatch, int generation, int rowGeneration, bool includeViewFields) => new
+    object View(string? fileName, object[]? rows, bool rowPatch, int generation, int rowGeneration, bool includeViewFields, string? splice = null, int spliceAt = -1) => new
     {
             type = "oto",
             generation,
@@ -504,8 +504,29 @@ sealed class OtoBridge
             spans = includeViewFields ? SpansOf(fileName) : null,
             marks = includeViewFields ? FileMarks(fileName) : null,
             rowPatch,
+            splice,
+            spliceAt,
             rows,
     };
+
+    public object PackRows(string? fileName, SheetPatch patch, int generation, int rowGeneration) =>
+        View(fileName, patch.Rows, patch.RowPatch, generation, rowGeneration, false, patch.Splice, patch.SpliceAt);
+
+    public readonly record struct CellEdit(
+        string File,
+        int Index,
+        string Alias,
+        bool HasFields,
+        double Offset,
+        double Overlap,
+        double Preutter,
+        double Consonant,
+        double Blank,
+        string? Rename,
+        bool HasComment,
+        string? Comment);
+
+    public readonly record struct SheetPatch(object[] Rows, bool RowPatch, string? Splice, int SpliceAt, bool RefreshOpen);
 
     public List<OtoAdjustedEntry> Adjustments(string mode) =>
         _adjust.For(mode).Select(entry => entry.Copy()).ToList();
@@ -614,59 +635,173 @@ sealed class OtoBridge
         }
     }
 
-    public bool InsertIniRow(string? fileName, int index, string? anchor, bool after, string? alias, double offset, double overlap, double preutter, double consonant, double blank, string? comment)
+    public SheetPatch? InsertIniRow(string? fileName, int index, string? anchor, bool after, string? alias, double offset, double overlap, double preutter, double consonant, double blank, string? comment, string? openFile)
     {
         lock (_gate)
         {
             if (string.IsNullOrEmpty(_folder) || string.IsNullOrEmpty(fileName) || !HasIni || index < 0)
-                return false;
+                return null;
             var cleaned = OtoIni.CleanAlias(alias);
             if (cleaned == null)
-                return false;
-            var expect = string.IsNullOrEmpty(anchor) ? null : anchor;
-            OtoMark basis;
-            if (expect != null)
-            {
-                if (!LineBasis(fileName, index, expect, out basis, out _))
-                    return false;
-            }
-            else
-            {
-                var marks = OtoIniFile.MarksForFile(_folder, fileName);
-                if (index < marks.Count)
-                    basis = marks[index];
-                else if (index == marks.Count)
-                    basis = marks.Count == 0 ? new OtoMark(cleaned, 0, 0, 0, 0, 0) : marks[^1];
-                else
-                    return false;
-            }
-
-            var placed = OtoIni.FromFields(basis, offset, overlap, preutter, consonant, blank);
-            if (!OtoIniFile.TryInsertLine(_folder, fileName, index, after, expect, cleaned, placed))
-                return false;
-            var at = after ? index + 1 : index;
-            _adjust.NudgeTableComments(fileName, at, 1);
+                return null;
+            var marks = OtoIniFile.MarksForFile(_folder, fileName);
+            if (index >= marks.Count)
+                return null;
+            _ = anchor;
+            var placed = OtoIni.FromFields(marks[index], offset, overlap, preutter, consonant, blank);
+            if (!OtoIniFile.TryInsertLine(_folder, fileName, index, after, null, cleaned, placed))
+                return null;
+            var newIndex = after ? index + 1 : index;
+            _adjust.NudgeTableComments(fileName, newIndex, 1);
             var note = OtoIni.CleanComment(comment);
             if (note != null)
-                _adjust.RememberComment("ini", fileName, at, cleaned, note);
-            ForgetSent();
-            return true;
+                _adjust.RememberComment("ini", fileName, newIndex, cleaned, note);
+            var row = new IniRow(fileName, newIndex, cleaned, note ?? "", placed.Offset, placed.Overlap, placed.Preutter, placed.Consonant, placed.Blank);
+            var visual = SpliceInserted(fileName, index, after, row);
+            _sentStamp = RowStamp();
+            _dirtyRow = -1;
+            return new SheetPatch([row.View()], false, "insert", visual, SameOpen(fileName, openFile));
         }
     }
 
-    public bool DeleteIniRows(IReadOnlyList<OtoIniFile.LineRef> rows)
+    public SheetPatch? DeleteIniRows(IReadOnlyList<OtoIniFile.LineRef> rows, string? openFile)
     {
         lock (_gate)
         {
             if (string.IsNullOrEmpty(_folder) || rows.Count == 0 || !HasIni)
-                return false;
+                return null;
             if (!OtoIniFile.TryDeleteLines(_folder, rows))
-                return false;
+                return null;
             foreach (var row in rows.OrderByDescending(row => row.Index))
                 _adjust.NudgeTableComments(row.File, row.Index, -1);
-            ForgetSent();
-            return true;
+            var views = new object[rows.Count];
+            for (var i = 0; i < rows.Count; i++)
+                views[i] = new IniRow(rows[i].File, rows[i].Index, rows[i].Alias, "", 0, 0, 0, 0, 0).View();
+            _sentRows = _sentRows == null ? BuildRows() : DropSent(_sentRows, rows);
+            _sentStamp = RowStamp();
+            _dirtyRow = -1;
+            var refresh = false;
+            foreach (var row in rows)
+                refresh |= SameOpen(row.File, openFile);
+            return new SheetPatch(views, false, "delete", -1, refresh);
         }
+    }
+
+    public SheetPatch? ApplyCells(IReadOnlyList<CellEdit> edits, string? openFile)
+    {
+        lock (_gate)
+        {
+            if (string.IsNullOrEmpty(_folder) || edits.Count == 0 || !HasIni)
+                return null;
+            var patches = new List<OtoIniFile.LinePatch>();
+            var comments = new List<(string File, int Index, string Alias, string? Comment)>();
+            var changed = new List<IniRow>();
+            var refresh = false;
+            var sent = _sentRows != null && _sentStamp == RowStamp() ? _sentRows : null;
+            var place = new Dictionary<string, int>(sent?.Length ?? 0);
+            if (sent != null)
+            {
+                for (var i = 0; i < sent.Length; i++)
+                    place[IndexKey(sent[i].File, sent[i].Index)] = i;
+            }
+
+            var fileMarks = new Dictionary<string, List<OtoMark>>(StringComparer.OrdinalIgnoreCase);
+            foreach (var edit in edits)
+            {
+                OtoMark mark;
+                var kept = "";
+                if (sent != null && place.TryGetValue(IndexKey(edit.File, edit.Index), out var at))
+                {
+                    var row = sent[at];
+                    if (!AliasMatches(row.Alias, edit.Alias))
+                        continue;
+                    mark = row.ToMark();
+                    kept = row.Comment;
+                }
+                else
+                {
+                    if (!fileMarks.TryGetValue(edit.File, out var marks))
+                    {
+                        marks = OtoIniFile.MarksForFile(_folder!, edit.File);
+                        fileMarks[edit.File] = marks;
+                    }
+
+                    if (edit.Index < 0 || edit.Index >= marks.Count || !AliasMatches(marks[edit.Index].Alias, edit.Alias))
+                        continue;
+                    mark = marks[edit.Index];
+                }
+                var placed = edit.HasFields
+                    ? OtoIni.FromFields(mark, edit.Offset, edit.Overlap, edit.Preutter, edit.Consonant, edit.Blank)
+                    : mark;
+                string? rename = null;
+                if (edit.Rename != null)
+                {
+                    rename = OtoIni.CleanAlias(edit.Rename);
+                    if (rename == null || string.Equals(rename, mark.Alias, StringComparison.Ordinal))
+                        rename = null;
+                }
+
+                if (edit.HasFields || rename != null)
+                    patches.Add(new OtoIniFile.LinePatch(edit.File, edit.Index, mark.Alias, placed, rename));
+                var finalAlias = rename ?? mark.Alias;
+                var keptComment = edit.HasComment ? edit.Comment : string.IsNullOrEmpty(kept) ? null : kept;
+                if (edit.HasComment || rename != null)
+                    comments.Add((edit.File, edit.Index, finalAlias, keptComment));
+                var comment = edit.HasComment ? OtoIni.CleanComment(edit.Comment) ?? "" : keptComment ?? "";
+                changed.Add(new IniRow(edit.File, edit.Index, finalAlias, comment, placed.Offset, placed.Overlap, placed.Preutter, placed.Consonant, placed.Blank));
+                refresh |= SameOpen(edit.File, openFile);
+            }
+
+            if (changed.Count == 0)
+                return null;
+            if (patches.Count > 0 && !OtoIniFile.TryPatchLines(_folder, patches))
+                return null;
+            if (comments.Count > 0)
+                _adjust.SetComments(comments);
+            StoreChanged(changed);
+            var views = new object[changed.Count];
+            for (var i = 0; i < changed.Count; i++)
+                views[i] = changed[i].View();
+            return new SheetPatch(views, true, null, -1, refresh);
+        }
+    }
+
+    void StoreChanged(List<IniRow> changed)
+    {
+        if (_sentRows == null)
+        {
+            _sentRows = BuildRows();
+            _sentStamp = RowStamp();
+            _dirtyRow = -1;
+            return;
+        }
+
+        var copy = (IniRow[])_sentRows.Clone();
+        var at = new Dictionary<string, int>(copy.Length);
+        for (var i = 0; i < copy.Length; i++)
+            at[NoteKey(copy[i].File, copy[i].Index, copy[i].Alias)] = i;
+        foreach (var row in changed)
+        {
+            if (!at.TryGetValue(NoteKey(row.File, row.Index, row.Alias), out var index))
+            {
+                index = -1;
+                for (var i = 0; i < copy.Length; i++)
+                {
+                    if (copy[i].Index == row.Index && copy[i].File.Equals(row.File, StringComparison.OrdinalIgnoreCase))
+                    {
+                        index = i;
+                        break;
+                    }
+                }
+            }
+
+            if (index >= 0 && index < copy.Length)
+                copy[index] = row;
+        }
+
+        _sentRows = copy;
+        _sentStamp = RowStamp();
+        _dirtyRow = -1;
     }
 
     void ForgetSent()
@@ -806,12 +941,85 @@ sealed class OtoBridge
         return -1;
     }
 
+    static string NoteKey(string file, int index, string alias) =>
+        file.ToUpperInvariant() + "\n" + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + "\n" + alias;
+
+    static string IndexKey(string file, int index) =>
+        file.ToUpperInvariant() + "\n" + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    static bool SameOpen(string file, string? open) =>
+        !string.IsNullOrEmpty(open) && file.Equals(open, StringComparison.OrdinalIgnoreCase);
+
+    int SpliceInserted(string file, int index, bool after, IniRow row)
+    {
+        if (_sentRows == null)
+        {
+            _sentRows = BuildRows();
+            return FindRow(_sentRows, file, row.Index);
+        }
+
+        var list = _sentRows.ToList();
+        var visual = list.Count;
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (!list[i].File.Equals(file, StringComparison.OrdinalIgnoreCase) || list[i].Index != index)
+                continue;
+            visual = after ? i + 1 : i;
+            break;
+        }
+
+        for (var i = 0; i < list.Count; i++)
+        {
+            if (list[i].File.Equals(file, StringComparison.OrdinalIgnoreCase) && list[i].Index >= row.Index)
+                list[i] = list[i] with { Index = list[i].Index + 1 };
+        }
+
+        if (visual > list.Count)
+            visual = list.Count;
+        list.Insert(visual, row);
+        _sentRows = list.ToArray();
+        return visual;
+    }
+
+    static IniRow[] DropSent(IniRow[] rows, IReadOnlyList<OtoIniFile.LineRef> removed)
+    {
+        var drop = new HashSet<string>(removed.Count);
+        foreach (var item in removed)
+            drop.Add(item.File.ToUpperInvariant() + "\n" + item.Index.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        var list = new List<IniRow>(rows.Length);
+        foreach (var row in rows)
+        {
+            var key = row.File.ToUpperInvariant() + "\n" + row.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!drop.Contains(key))
+                list.Add(row);
+        }
+
+        var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < list.Count; i++)
+        {
+            var index = counts.GetValueOrDefault(list[i].File);
+            counts[list[i].File] = index + 1;
+            if (list[i].Index != index)
+                list[i] = list[i] with { Index = index };
+        }
+
+        return list.ToArray();
+    }
+
     IniRow[] BuildRows()
     {
         if (string.IsNullOrEmpty(_folder) || !HasIni)
             return [];
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var notes = _adjust.For("ini");
+        var lookup = new Dictionary<string, OtoAdjustedEntry>(notes.Count);
+        foreach (var entry in notes)
+        {
+            var key = NoteKey(entry.File, entry.Index, entry.Alias);
+            if (!lookup.ContainsKey(key))
+                lookup[key] = entry;
+        }
+
         var rows = new List<IniRow>();
         foreach (var line in OtoIniFile.ReadLines(_folder))
         {
@@ -819,7 +1027,7 @@ sealed class OtoBridge
                 continue;
             var index = counts.GetValueOrDefault(wav);
             counts[wav] = index + 1;
-            var note = Match(notes, wav, index, alias);
+            lookup.TryGetValue(NoteKey(wav, index, alias), out var note);
             rows.Add(new IniRow(wav, index, alias, note?.Comment ?? "", mark.Offset, mark.Overlap, mark.Preutter, mark.Consonant, mark.Blank));
         }
 

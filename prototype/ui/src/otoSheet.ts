@@ -171,6 +171,18 @@ export function isBlock(text: string): boolean {
   return trimmed.includes("\t") || trimmed.includes("\n")
 }
 
+// 選択が2マス以上のとき、コピーの列数と違えば貼らない。1マスへの貼り付けは、そこから右と下へ広がる。
+export function pasteColumnIssue(selection: CellRect, text: string): string | null {
+  const width = selection.c1 - selection.c0 + 1
+  const height = selection.r1 - selection.r0 + 1
+  if (width === 1 && height === 1)
+    return null
+  const grid = parseGrid(text)
+  if (grid.some((line) => line.length !== width))
+    return "列の数が違います。"
+  return null
+}
+
 export function pasteCommands(rows: OtoMark[], active: CellPos, selection: CellRect, text: string): PageCommand[] {
   const grid = parseGrid(text)
   const one = grid.length === 1 && (grid[0]?.length ?? 0) === 1
@@ -220,6 +232,96 @@ export function clearCommands(rows: OtoMark[], rect: CellRect): PageCommand[] {
     }
   }
   return commandsOf(drafts)
+}
+
+export function packSheet(commands: PageCommand[]): PageCommand[] {
+  if (commands.length < 2)
+    return commands
+  const edits = new Map<string, {
+    file: string
+    index: number
+    alias: string
+    offset?: number
+    overlap?: number
+    preutter?: number
+    consonant?: number
+    blank?: number
+    name?: string
+    comment?: string
+  }>()
+  for (const command of commands) {
+    if (command.type !== "oto" || (command.op !== "fields" && command.op !== "aliasName" && command.op !== "comment"))
+      return commands
+    const key = `${command.file}\n${command.index}\n${command.alias}`
+    const edit = edits.get(key) ?? { file: command.file, index: command.index, alias: command.alias }
+    if (command.op === "fields") {
+      edit.offset = command.offset
+      edit.overlap = command.overlap
+      edit.preutter = command.preutter
+      edit.consonant = command.consonant
+      edit.blank = command.blank
+    } else if (command.op === "aliasName")
+      edit.name = command.name
+    else
+      edit.comment = command.comment
+    edits.set(key, edit)
+  }
+  return [{ type: "oto", op: "cells", rows: [...edits.values()] }]
+}
+
+export function applyCellEdits(rows: OtoMark[], edits: readonly {
+  file: string
+  index: number
+  alias: string
+  offset?: number
+  overlap?: number
+  preutter?: number
+  consonant?: number
+  blank?: number
+  name?: string
+  comment?: string
+}[]): OtoMark[] {
+  if (edits.length === 0)
+    return rows
+  const map = new Map(edits.map((edit) => [`${edit.file}\n${edit.index}\n${edit.alias}`, edit]))
+  let changed = false
+  const next = rows.map((mark) => {
+    const edit = map.get(`${mark.file}\n${mark.index}\n${mark.alias}`) ?? map.get(`${mark.file}\n${mark.index}\n${mark.autoAlias}`)
+    if (!edit)
+      return mark
+    changed = true
+    const times = edit.offset == null ? null : {
+      offset: edit.offset / 1000,
+      overlap: (edit.offset + (edit.overlap ?? 0)) / 1000,
+      preutter: (edit.offset + (edit.preutter ?? 0)) / 1000,
+      consonant: (edit.offset + (edit.consonant ?? 0)) / 1000,
+      blank: (edit.offset - (edit.blank ?? 0)) / 1000,
+    }
+    const alias = edit.name ?? mark.alias
+    return {
+      ...mark,
+      ...times,
+      alias,
+      autoAlias: alias,
+      comment: edit.comment ?? mark.comment,
+    }
+  })
+  return changed ? next : rows
+}
+
+export function insertSheetRow(rows: OtoMark[], at: number, row: OtoMark): OtoMark[] {
+  const next = rows.slice()
+  const spot = Math.min(Math.max(at, 0), next.length)
+  next.splice(spot, 0, row)
+  for (let i = 0; i < next.length; i++) {
+    if (i === spot)
+      continue
+    const mark = next[i]
+    if (!mark || !sameName(mark.file, row.file) || mark.index < row.index)
+      continue
+    next[i] = { ...mark, index: mark.index + 1 }
+  }
+  return next
 }
 
 export function freshAlias(file: string): string {

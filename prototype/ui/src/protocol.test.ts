@@ -300,6 +300,8 @@ describe("ホストのメッセージ", () => {
       viewStart: 0.2,
       viewLength: 1,
     })
+    expect(parseHostEvent({ type: "window", maximized: true })).toEqual({ type: "window", maximized: true })
+    expect(parseHostEvent({ type: "window" })).toEqual({ type: "window", maximized: false })
     expect(parseHostEvent({ type: "appearance", theme: "dark", accent: "#112233", scale: 1.25, lockPanels: true })).toEqual({
       type: "appearance",
       theme: "dark",

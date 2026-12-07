@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { OtoMark } from "./protocol"
-import { cellText, clearCommands, commitCommands, copyText, freshAlias, normalizeRect, pasteCommands, sheetColAt, sheetRowAt, tabCell, withInsertedRow, withoutRows } from "./otoSheet"
+import { cellText, clearCommands, commitCommands, copyText, freshAlias, normalizeRect, packSheet, pasteColumnIssue, pasteCommands, sheetColAt, sheetRowAt, tabCell, withInsertedRow, withoutRows } from "./otoSheet"
 
 const mark = (partial: Partial<OtoMark>): OtoMark => ({
   alias: "あ",
@@ -124,6 +124,29 @@ describe("oto数値表", () => {
     expect(commitCommands([left], { row: 0, col: 2 }, "200")).toEqual([])
     expect(commitCommands([left], { row: 0, col: 1 }, "あ *")).toEqual([])
     expect(commitCommands([mark({ name: "い" })], { row: 0, col: 1 }, "あ,い")).toEqual([])
+  })
+
+  it("列数が違う範囲には貼らない", () => {
+    expect(pasteColumnIssue(normalizeRect({ row: 0, col: 2 }, { row: 3, col: 2 }), "10\n20")).toBeNull()
+    expect(pasteColumnIssue(normalizeRect({ row: 0, col: 2 }, { row: 0, col: 4 }), "10\t20")).toBe("列の数が違います。")
+    expect(pasteColumnIssue(normalizeRect({ row: 0, col: 2 }, { row: 0, col: 2 }), "10\t20\t30")).toBeNull()
+  })
+
+  it("複数行の貼り付けは1件にまとめる", () => {
+    const commands = packSheet(pasteCommands(
+      [left, right],
+      { row: 0, col: 2 },
+      normalizeRect({ row: 0, col: 2 }, { row: 1, col: 2 }),
+      "10",
+    ))
+    expect(commands).toEqual([{
+      type: "oto",
+      op: "cells",
+      rows: [
+        { file: "あ.wav", index: 0, alias: "あ", offset: 10, overlap: 50, preutter: 100, consonant: 200, blank: -600 },
+        { file: "い.wav", index: 1, alias: "い", offset: 10, overlap: 20, preutter: 100, consonant: 200, blank: -400 },
+      ],
+    }])
   })
 
   it("切り取りは数値を 0 にし、メモを空にする", () => {

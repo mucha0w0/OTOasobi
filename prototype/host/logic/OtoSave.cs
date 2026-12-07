@@ -337,6 +337,42 @@ sealed class OtoAdjustBook
         Touch();
     }
 
+    public void SetComments(IReadOnlyList<(string File, int Index, string Alias, string? Comment)> notes)
+    {
+        if (notes.Count == 0)
+            return;
+        var list = For("ini");
+        var map = new Dictionary<string, int>(list.Count);
+        for (var i = 0; i < list.Count; i++)
+            map[list[i].File.ToUpperInvariant() + "\n" + list[i].Index.ToString(System.Globalization.CultureInfo.InvariantCulture)] = i;
+        foreach (var note in notes)
+        {
+            var key = note.File.ToUpperInvariant() + "\n" + note.Index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            var cleaned = string.IsNullOrEmpty(note.Comment) ? null : note.Comment;
+            if (map.TryGetValue(key, out var at))
+            {
+                var item = list[at];
+                item.Comment = cleaned;
+                if (!string.IsNullOrEmpty(note.Alias))
+                    item.Alias = note.Alias;
+            }
+            else if (cleaned != null)
+            {
+                list.Add(new OtoAdjustedEntry
+                {
+                    File = note.File,
+                    Index = note.Index,
+                    Alias = note.Alias,
+                    Comment = cleaned,
+                });
+                map[key] = list.Count - 1;
+            }
+        }
+
+        list.RemoveAll(item => !item.Any && string.IsNullOrEmpty(item.Name) && string.IsNullOrEmpty(item.Comment));
+        Touch();
+    }
+
     static bool TableCommentOnly(OtoAdjustedEntry item) =>
         !item.Any && string.IsNullOrEmpty(item.Name) && !string.IsNullOrEmpty(item.Comment);
 }

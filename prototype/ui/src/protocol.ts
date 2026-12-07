@@ -43,6 +43,7 @@ export type PageCommand =
   | { type: "watchMic"; on: boolean }
   | { type: "watchPanels"; frq: boolean; oto: boolean }
   | { type: "close" }
+  | { type: "window"; op: "minimize" | "maximize" | "drag" }
   | { type: "caption"; theme: "light" | "dark" }
   | { type: "layout"; root: LayoutNode | null; keepRatios?: boolean }
   | { type: "guideFile"; manual?: boolean; path?: string; pick?: boolean }
@@ -76,6 +77,7 @@ export type PageCommand =
   | { type: "oto"; op: "fields"; file: string; index: number; alias: string; mode?: string; offset: number; overlap: number; preutter: number; consonant: number; blank: number }
   | { type: "oto"; op: "aliasName"; file: string; index: number; alias: string; mode?: string; name: string }
   | { type: "oto"; op: "comment"; file: string; index: number; alias: string; mode?: string; comment: string }
+  | { type: "oto"; op: "cells"; rows: { file: string; index: number; alias: string; offset?: number; overlap?: number; preutter?: number; consonant?: number; blank?: number; name?: string; comment?: string }[] }
   | { type: "oto"; op: "insertRow"; file: string; index: number; anchor: string; after: boolean; alias: string; offset: number; overlap: number; preutter: number; consonant: number; blank: number; comment: string }
   | { type: "oto"; op: "deleteRows"; rows: { file: string; index: number; alias: string }[] }
   | { type: "saveSettings"; name: string; replace: boolean }
@@ -162,9 +164,11 @@ export type HostEvent =
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
+  | { type: "window"; maximized: boolean }
   | { type: "update"; phase: "prompt" | "current" | "unavailable" | "progress" | "done" | "failed"; title: string; body: string }
   | SavedEvent
   | { type: "failed"; message: string }
+  | { type: "sheet" }
   | { type: "notice"; message: string }
   | { type: "otoExists"; name: string }
   | { type: "layout"; root: LayoutNode | null; keepRatios: boolean }
@@ -380,6 +384,8 @@ export type OtoState = {
   marks?: OtoMark[]
   /** 1 行だけ届いたとき true。rows はその行。 */
   rowPatch?: boolean
+  splice?: "insert" | "delete"
+  spliceAt?: number
   rows: OtoMark[] | null
   /** 音素区間。行更新だけのイベントでは省略される。 */
   spans?: PhoneSpan[]
@@ -583,6 +589,8 @@ export function parseHostEvent(value: unknown): HostEvent | null {
       }
     case "failed":
       return typeof value.message === "string" ? { type: "failed", message: value.message } : null
+    case "sheet":
+      return { type: "sheet" }
     case "notice":
       return typeof value.message === "string" ? { type: "notice", message: value.message } : null
     case "otoExists":
@@ -714,6 +722,8 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         scale: uiScale(value.scale),
         lockPanels: value.lockPanels === true,
       }
+    case "window":
+      return { type: "window", maximized: value.maximized === true }
     case "update":
       return {
         type: "update",
@@ -794,6 +804,8 @@ function parseOto(value: Record<string, unknown>): OtoState | null {
       : [],
     marks: value.marks == null ? undefined : parseMarks(value.marks),
     rowPatch: value.rowPatch === true,
+    splice: value.splice === "insert" || value.splice === "delete" ? value.splice : undefined,
+    spliceAt: typeof value.spliceAt === "number" ? value.spliceAt : undefined,
     rows: Array.isArray(value.rows) ? parseMarks(value.rows) : null,
     spans: value.spans == null ? undefined : parseSpans(value.spans),
   }

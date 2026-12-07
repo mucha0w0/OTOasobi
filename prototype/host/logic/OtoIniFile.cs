@@ -246,6 +246,60 @@ static class OtoIniFile
         }
     }
 
+    public readonly record struct LinePatch(string File, int Index, string ExpectedAlias, OtoMark Placed, string? NextAlias);
+
+    public static bool TryPatchLines(string? folder, IReadOnlyList<LinePatch> patches)
+    {
+        if (patches.Count == 0)
+            return true;
+        if (string.IsNullOrEmpty(folder))
+            return false;
+        var path = Path.Combine(folder, "oto.ini");
+        if (!File.Exists(path))
+            return false;
+        var lines = ReadLines(folder);
+        var located = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < lines.Count; i++)
+        {
+            if (!TryParseLine(lines[i], out var wav, out _, out _))
+                continue;
+            if (!located.TryGetValue(wav, out var bucket))
+            {
+                bucket = [];
+                located[wav] = bucket;
+            }
+
+            bucket.Add(i);
+        }
+
+        var slots = new List<(int At, string Filename, string Alias, LinePatch Patch)>();
+        foreach (var patch in patches)
+        {
+            if (!located.TryGetValue(patch.File, out var bucket) || patch.Index < 0 || patch.Index >= bucket.Count)
+                return false;
+            var at = bucket[patch.Index];
+            if (!TryParseLine(lines[at], out var filename, out var alias, out _) || !SameAlias(alias, patch.ExpectedAlias))
+                return false;
+            slots.Add((at, filename, alias, patch));
+        }
+
+        foreach (var slot in slots)
+        {
+            var written = string.IsNullOrEmpty(slot.Patch.NextAlias) ? slot.Alias.TrimEnd('*').Trim() : slot.Patch.NextAlias;
+            lines[slot.At] = RenderLine(slot.Filename, written, slot.Patch.Placed);
+        }
+
+        try
+        {
+            WriteLines(path, lines);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     public static bool TryDeleteLines(string? folder, IReadOnlyList<LineRef> rows)
     {
         if (string.IsNullOrEmpty(folder) || rows.Count == 0)

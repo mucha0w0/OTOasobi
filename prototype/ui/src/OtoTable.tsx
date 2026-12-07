@@ -13,6 +13,8 @@ import {
   isBlock,
   moveCell,
   normalizeRect,
+  packSheet,
+  pasteColumnIssue,
   pasteCommands,
   rectContains,
   sheetColAt,
@@ -31,10 +33,14 @@ type SheetMenu = { x: number; y: number; row: number }
 export const OtoTable = memo(function OtoTable({
   rows,
   lockedFile,
+  pulse,
+  warn,
   send,
 }: {
   rows: OtoMark[]
   lockedFile: string
+  pulse: number
+  warn: (message: string) => void
   send: (command: PageCommand) => void
 }) {
   const [active, setActive] = useState<CellPos>({ row: 0, col: 0 })
@@ -45,6 +51,7 @@ export const OtoTable = memo(function OtoTable({
   const [headerHeight, setHeaderHeight] = useState(0)
   const [rowHeight, setRowHeight] = useState(sheetRowHeight)
   const [menu, setMenu] = useState<SheetMenu | null>(null)
+  const [busy, setBusy] = useState(false)
   const rowsRef = useRef(rows)
   const activeRef = useRef(active)
   const extentRef = useRef(extent)
@@ -62,6 +69,12 @@ export const OtoTable = memo(function OtoTable({
   const menuOpen = useRef(menu)
   const metrics = useRef({ rowHeight, header: headerHeight, viewHeight, count: rows.length })
   rowsRef.current = rows
+  const seenPulse = useRef(pulse)
+  if (seenPulse.current !== pulse) {
+    seenPulse.current = pulse
+    if (busy)
+      setBusy(false)
+  }
   lockedRef.current = lockedFile
   activeRef.current = active
   extentRef.current = extent
@@ -220,14 +233,32 @@ export const OtoTable = memo(function OtoTable({
   }
 
   function sendKept(commands: PageCommand[]) {
+    const kept: PageCommand[] = []
     for (const command of commands) {
       if (command.type === "oto" && "file" in command && lockedRef.current && sameName(command.file, lockedRef.current))
         continue
-      send(command)
+      kept.push(command)
+    }
+    const packed = packSheet(kept)
+    for (const command of packed) {
+      if (command.type === "oto" && command.op === "cells" && command.rows.length > 1)
+        sendSheet(command)
+      else
+        send(command)
     }
   }
 
+  function sendSheet(command: PageCommand) {
+    setBusy(true)
+    requestAnimationFrame(() => send(command))
+  }
+
   function sendText(text: string, origin = activeRef.current, selection = normalizeRect(activeRef.current, extentRef.current)) {
+    const issue = pasteColumnIssue(selection, text)
+    if (issue) {
+      warn(issue)
+      return
+    }
     sendKept(pasteCommands(rowsRef.current, origin, selection, text))
   }
 
@@ -266,7 +297,7 @@ export const OtoTable = memo(function OtoTable({
     const mark = rowsRef.current[row]
     if (!mark || rowLocked(row))
       return
-    send({
+    sendSheet({
       type: "oto",
       op: "insertRow",
       file: mark.file,
@@ -298,13 +329,13 @@ export const OtoTable = memo(function OtoTable({
     }
     if (picked.length === 0)
       return
-    send({ type: "oto", op: "deleteRows", rows: picked })
+    sendSheet({ type: "oto", op: "deleteRows", rows: picked })
     setMenu(null)
     focusGrid()
   }
 
   function openMenu(event: MouseEvent) {
-    if (event.target instanceof HTMLInputElement)
+    if (busy || event.target instanceof HTMLInputElement)
       return
     event.preventDefault()
     let row = activeRef.current.row
@@ -413,6 +444,10 @@ export const OtoTable = memo(function OtoTable({
         sendText(event.clipboardData.getData("text/plain"))
       }}
       onKeyDown={(event) => {
+        if (busy) {
+          event.preventDefault()
+          return
+        }
         if (event.target instanceof HTMLInputElement)
           return
         const meta = event.ctrlKey || event.metaKey
@@ -599,7 +634,7 @@ export const OtoTable = memo(function OtoTable({
           </tbody>
         </table>
       </div>
-      {menu && createPortal(
+      {menu && !busy && createPortal(
         <div
           ref={menuRef}
           role="menu"
@@ -617,9 +652,10 @@ export const OtoTable = memo(function OtoTable({
         </div>,
         document.body,
       )}
+      {busy && <div className="sheet-veil">処理中</div>}
     </div>
   )
-}, (prev, next) => prev.rows === next.rows && prev.lockedFile === next.lockedFile)
+}, (prev, next) => prev.rows === next.rows && prev.lockedFile === next.lockedFile && prev.pulse === next.pulse)
 
 function measureSheet(
   scroll: HTMLDivElement | null,
@@ -713,7 +749,12 @@ function SheetMenuItem({
       role="menuitem"
       disabled={disabled}
       className="flex w-full cursor-pointer items-center px-3 py-1 text-left enabled:hover:bg-[var(--line)] disabled:cursor-default disabled:text-[var(--muted)]"
-      onClick={onClick}
+      onPointerDown={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        if (!disabled)
+          onClick()
+      }}
     >
       {children}
     </button>

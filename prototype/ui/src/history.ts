@@ -1,6 +1,6 @@
 import { sameName } from "./filePick"
 import { otoField } from "./otoFields"
-import { withInsertedRow, withoutRows } from "./otoSheet"
+import { applyCellEdits, withInsertedRow, withoutRows } from "./otoSheet"
 import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand, PrefixColor, PrefixEvent } from "./protocol"
 import type { PhoneSpan } from "./spans"
 import type { ThemeChoice } from "./theme"
@@ -694,6 +694,37 @@ function describeOto(command: Extract<PageCommand, { type: "oto" }>, snapshot: E
       }
       return edit("oto.deleteRows", false, undo, [command])
     }
+    case "cells": {
+      const undo: Extract<PageCommand, { type: "oto"; op: "cells" }>["rows"] = []
+      const redo: Extract<PageCommand, { type: "oto"; op: "cells" }>["rows"] = []
+      for (const row of command.rows) {
+        const mark = findPlaced(snapshot, row.file, row.index, row.alias)
+        if (!mark)
+          continue
+        const prev = {
+          file: row.file,
+          index: row.index,
+          alias: row.name ?? row.alias,
+          offset: row.offset == null ? undefined : otoField(mark, 0),
+          overlap: row.offset == null ? undefined : otoField(mark, 1),
+          preutter: row.offset == null ? undefined : otoField(mark, 2),
+          consonant: row.offset == null ? undefined : otoField(mark, 3),
+          blank: row.offset == null ? undefined : otoField(mark, 4),
+          name: row.name == null ? undefined : aliasShown(mark),
+          comment: row.comment == null ? undefined : mark.comment,
+        }
+        const same = (row.offset == null || (prev.offset === row.offset && prev.overlap === row.overlap && prev.preutter === row.preutter && prev.consonant === row.consonant && prev.blank === row.blank))
+          && (row.name == null || row.name === aliasShown(mark))
+          && (row.comment == null || row.comment === mark.comment)
+        if (same)
+          continue
+        undo.push(prev)
+        redo.push(row)
+      }
+      if (redo.length === 0)
+        return null
+      return edit("oto.cells", false, [{ type: "oto", op: "cells", rows: undo }], [{ type: "oto", op: "cells", rows: redo }])
+    }
     default:
       return null
   }
@@ -816,6 +847,8 @@ function applyOto(snapshot: EditSnapshot, command: Extract<PageCommand, { type: 
       return applyStructure(snapshot, withInsertedRow(oto.rows ?? [], command), [command.file])
     case "deleteRows":
       return applyStructure(snapshot, withoutRows(oto.rows ?? [], command.rows), command.rows.map((row) => row.file))
+    case "cells":
+      return applyStructure(snapshot, applyCellEdits(oto.rows ?? [], command.rows), command.rows.map((row) => row.file))
     default:
       return snapshot
   }

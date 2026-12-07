@@ -224,6 +224,7 @@ html[data-panels-locked="1"] .split-y.is-hot > .split-line {
 }
 
 .sheet-wrap {
+  position: relative;
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -257,6 +258,22 @@ html[data-panels-locked="1"] .split-y.is-hot > .split-line {
 
 .sheet-wrap:focus {
   outline: none;
+}
+
+.sheet-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, #000 32%, transparent);
+  color: #fff;
+  font-size: 14px;
+}
+
+:root[data-theme="dark"] .sheet-veil {
+  background: color-mix(in srgb, #fff 16%, transparent);
+  color: var(--text);
 }
 
 .sheet-scroll {
@@ -744,4 +761,39 @@ tr.is-analyzing {
 
 :root[data-theme="dark"] tr.is-analyzing {
   background: color-mix(in srgb, #fff 10%, transparent);
+}
+
+.caption-button {
+  display: grid;
+  width: 46px;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+}
+
+.caption-button:hover {
+  background: color-mix(in oklab, var(--panel), var(--text) 8%);
+}
+
+.caption-button:active {
+  background: color-mix(in oklab, var(--panel), var(--text) 14%);
+}
+
+.caption-close:hover {
+  background: #c42b1c;
+  color: #fff;
+}
+
+.caption-close:active {
+  background: #a11f14;
+  color: #fff;
+}
+
+.caption-icon path,
+.caption-icon rect {
+  stroke: currentColor;
+  stroke-width: 1;
 }

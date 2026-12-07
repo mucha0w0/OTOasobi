@@ -1,9 +1,10 @@
 import type { Dispatch, SetStateAction } from "react"
-import { aliasId, applyRowPatch, markIndexForAlias, pendingAliasReady } from "./aliasList"
+import { aliasId, applyRowPatches, markIndexForAlias, pendingAliasReady } from "./aliasList"
 import { emptyFilePick, pruneFilePick, sameName, type FilePick } from "./filePick"
 import type { FileListHandle } from "./FileList"
 import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
 import { absorbBank, absorbEffects, absorbOto, absorbPrefix, emptyHistory, emptySnapshot, pushStep, type EditSnapshot, type History, type PendingEdit } from "./history"
+import { insertSheetRow, withoutRows } from "./otoSheet"
 import { createDefault, parseLayout, pluginPaneId, registerPlugins, type LayoutNode } from "./layout"
 import { firstRecRow, type ListPane } from "./listSelect"
 import type { LiveBus } from "./live"
@@ -96,6 +97,7 @@ export type HostApply = {
   setPresetLists: Dispatch<SetStateAction<PresetLists>>
   setKeptFiles: Dispatch<SetStateAction<{ lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }>>
   setTheme: Dispatch<SetStateAction<ThemeChoice>>
+  setMaximized: Dispatch<SetStateAction<boolean>>
   setScale: Dispatch<SetStateAction<number>>
   applyPageScale: (scale: number) => void
   setLockPanels: Dispatch<SetStateAction<boolean>>
@@ -106,6 +108,7 @@ export type HostApply = {
   advanceAfterSave: () => void
   createOpenRef: { current: boolean }
   setNotice: Dispatch<SetStateAction<{ message: string; tone: NoticeTone } | null>>
+  bumpSheet: () => void
   setStatus: Dispatch<SetStateAction<string>>
   analyzingRef: { current: string }
   setAnalyzingFile: Dispatch<SetStateAction<string>>
@@ -410,6 +413,9 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
           ctx.setAccent(null)
         }
         break
+      case "window":
+        ctx.setMaximized(event.maximized)
+        break
       case "update":
         ctx.setUpdatePrompt({ phase: event.phase, title: event.title, body: event.body })
         break
@@ -424,6 +430,10 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
           break
         }
         ctx.setNotice({ message: event.message, tone: "error" })
+        ctx.bumpSheet()
+        break
+      case "sheet":
+        ctx.bumpSheet()
         break
       case "notice":
         ctx.setNotice({ message: event.message, tone: noticeTone(event.message) })
@@ -473,9 +483,13 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
         const kept = ctx.snapRef.current?.oto?.rows ?? previous?.rows ?? []
         const rows = incoming == null
           ? kept
-          : event.rowPatch
-            ? applyRowPatch(kept, incoming[0])
-            : incoming
+          : event.splice === "insert" && event.spliceAt != null && event.spliceAt >= 0 && incoming[0]
+            ? insertSheetRow(kept, event.spliceAt, incoming[0])
+            : event.splice === "delete"
+              ? withoutRows(kept, incoming)
+              : event.rowPatch
+                ? applyRowPatches(kept, incoming)
+                : incoming
         const iniMarks = viewFresh && event.fromIni
           ? iniMarksForFile(event.marks, ctx.fileNameRef.current)
           : ctx.marksRef.current

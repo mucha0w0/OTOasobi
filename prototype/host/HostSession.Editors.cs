@@ -130,29 +130,38 @@ sealed partial class HostSession
             {
                 var file = Text(root, "file");
                 if (FileIsAnalyzing(file))
+                {
+                    Post(new { type = "failed", message = "行を挿入できませんでした。" });
+                    Post(new { type = "sheet" });
                     break;
+                }
                 var index = (int)Math.Round(Number(root, "index"));
                 var after = root.TryGetProperty("after", out var afterValue) && afterValue.ValueKind == JsonValueKind.True;
-                EnqueueStructure(() => _oto.InsertIniRow(
-                    file,
-                    index,
-                    Text(root, "anchor"),
-                    after,
-                    Text(root, "alias"),
-                    Number(root, "offset"),
-                    Number(root, "overlap"),
-                    Number(root, "preutter"),
-                    Number(root, "consonant"),
-                    Number(root, "blank"),
-                    Text(root, "comment")));
+                RunSheet(
+                    () => _oto.InsertIniRow(file, index, Text(root, "anchor"), after, Text(root, "alias"), Number(root, "offset"), Number(root, "overlap"), Number(root, "preutter"), Number(root, "consonant"), Number(root, "blank"), Text(root, "comment"), CurrentWavName()),
+                    "行を挿入できませんでした。");
                 break;
             }
             case "deleteRows":
             {
                 var rows = ReadIniRows(root);
                 if (rows.Count == 0 || rows.Any(row => FileIsAnalyzing(row.File)))
+                {
+                    Post(new { type = "sheet" });
                     break;
-                EnqueueStructure(() => _oto.DeleteIniRows(rows));
+                }
+                RunSheet(() => _oto.DeleteIniRows(rows, CurrentWavName()), "行を削除できませんでした。");
+                break;
+            }
+            case "cells":
+            {
+                var edits = ReadCells(root);
+                if (edits.Count == 0 || edits.Any(edit => FileIsAnalyzing(edit.File)))
+                {
+                    Post(new { type = "sheet" });
+                    break;
+                }
+                RunSheet(() => _oto.ApplyCells(edits, CurrentWavName()), "貼り付けできませんでした。");
                 break;
             }
         }
@@ -169,6 +178,46 @@ sealed partial class HostSession
             if (string.IsNullOrEmpty(file))
                 continue;
             list.Add(new OtoIniFile.LineRef(file, (int)Math.Round(Number(row, "index")), Text(row, "alias") ?? ""));
+        }
+
+        return list;
+    }
+
+    static List<OtoBridge.CellEdit> ReadCells(JsonElement root)
+    {
+        var list = new List<OtoBridge.CellEdit>();
+        if (!root.TryGetProperty("rows", out var rows) || rows.ValueKind != JsonValueKind.Array)
+            return list;
+        foreach (var row in rows.EnumerateArray())
+        {
+            var file = Text(row, "file");
+            if (string.IsNullOrEmpty(file))
+                continue;
+            var hasFields = row.TryGetProperty("offset", out _);
+            string? rename = null;
+            if (row.TryGetProperty("name", out var nameNode) && nameNode.ValueKind == JsonValueKind.String)
+                rename = nameNode.GetString();
+            var hasComment = false;
+            string? comment = null;
+            if (row.TryGetProperty("comment", out var commentNode) && commentNode.ValueKind == JsonValueKind.String)
+            {
+                hasComment = true;
+                comment = commentNode.GetString();
+            }
+
+            list.Add(new OtoBridge.CellEdit(
+                file,
+                (int)Math.Round(Number(row, "index")),
+                Text(row, "alias") ?? "",
+                hasFields,
+                Number(row, "offset"),
+                Number(row, "overlap"),
+                Number(row, "preutter"),
+                Number(row, "consonant"),
+                Number(row, "blank"),
+                rename,
+                hasComment,
+                comment));
         }
 
         return list;
@@ -1086,7 +1135,7 @@ sealed partial class HostSession
         }
     }
 
-    void EnqueueStructure(Func<bool> edit)
+    void RunSheet(Func<OtoBridge.SheetPatch?> work, string fail)
     {
         lock (_rowEditGate)
         {
@@ -1097,16 +1146,24 @@ sealed partial class HostSession
                     return;
                 try
                 {
-                    if (!edit())
-                        return;
-                    _queue.TryEnqueue(ArmOtoSave);
-                    DeliverOtoView(Interlocked.Increment(ref _otoGen), CurrentWavName());
-                    if (_otoTable)
-                        DeliverOtoRows(null, -1);
+                    var patch = work();
+                    if (patch == null)
+                        Post(new { type = "failed", message = fail });
+                    else
+                    {
+                        var rowGen = Interlocked.Increment(ref _otoRowGen);
+                        Post(_oto.PackRows(CurrentWavName(), patch.Value, Volatile.Read(ref _otoGen), rowGen), otoRowGen: rowGen);
+                        if (patch.Value.RefreshOpen)
+                            DeliverOtoView(Interlocked.Increment(ref _otoGen), CurrentWavName());
+                        _queue.TryEnqueue(ArmOtoSave);
+                    }
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ObjectDisposedException)
                 {
+                    Post(new { type = "failed", message = fail });
                 }
+
+                Post(new { type = "sheet" });
             }, CancellationToken.None, TaskContinuationOptions.RunContinuationsAsynchronously, TaskScheduler.Default);
         }
     }

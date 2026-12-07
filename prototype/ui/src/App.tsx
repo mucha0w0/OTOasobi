@@ -111,6 +111,7 @@ export function App() {
 
   const [connected, setConnected] = useState(false)
   const [theme, setTheme] = useState<ThemeChoice>("system")
+  const [maximized, setMaximized] = useState(false)
   const [scale, setScale] = useState(() => uiScale(Number.parseFloat(document.documentElement.style.zoom)))
   const [lockPanels, setLockPanels] = useState(() => document.documentElement.dataset.panelsLocked === "1")
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches)
@@ -153,6 +154,7 @@ export function App() {
   const pinnedAliasRef = useRef("")
   const [picture, setPicture] = useState<PreviewEvent | null>(null)
   const [notice, setNotice] = useState<{ message: string; tone: NoticeTone } | null>(null)
+  const [sheetPulse, setSheetPulse] = useState(0)
   const [settings, setSettings] = useState(false)
   const [layout, setLayout] = useState<LayoutNode | null>(() => createDefault())
   const layoutRef = useRef(layout)
@@ -1164,6 +1166,7 @@ export function App() {
     setPresetLists,
     setKeptFiles,
     setTheme,
+    setMaximized,
     setScale,
     applyPageScale,
     setLockPanels,
@@ -1174,6 +1177,7 @@ export function App() {
     advanceAfterSave,
     createOpenRef,
     setNotice,
+    bumpSheet: () => setSheetPulse((value) => value + 1),
     setStatus,
     analyzingRef,
     setAnalyzingFile,
@@ -1258,6 +1262,7 @@ export function App() {
       applyTemplate={applyTemplate}
       saveTemplate={saveTemplate}
       plugins={plugins}
+      maximized={maximized}
       voice={voice}
       tree={tree}
       pick={pick}
@@ -1374,6 +1379,8 @@ export function App() {
       setCreateOpen={setCreateOpen}
       recentFolders={recentFolders}
       notice={notice}
+      sheetPulse={sheetPulse}
+      onWarn={(message) => setNotice({ message, tone: "error" })}
       status={status}
       analyzingFile={analyzingFile}
       createOpen={createOpen}

@@ -73,6 +73,7 @@ export type EditorProps = {
   applyTemplate: (name: string) => void
   saveTemplate: () => void
   plugins: PluginItem[]
+  maximized: boolean
   voice: string
   tree: VoiceTree[]
   pick: FilePick
@@ -189,6 +190,8 @@ export type EditorProps = {
   setCreateOpen: Dispatch<SetStateAction<boolean>>
   recentFolders: { path: string; name: string }[]
   notice: { message: string; tone: NoticeTone } | null
+  sheetPulse: number
+  onWarn: (message: string) => void
   status: string
   analyzingFile: string
   createOpen: boolean
@@ -256,6 +259,7 @@ export function EditorView(props: EditorProps) {
     applyTemplate,
     saveTemplate,
     plugins,
+    maximized,
     voice,
     tree,
     pick,
@@ -372,6 +376,8 @@ export function EditorView(props: EditorProps) {
     setCreateOpen,
     recentFolders,
     notice,
+    sheetPulse,
+    onWarn,
     status,
     analyzingFile,
     createOpen,
@@ -472,6 +478,8 @@ export function EditorView(props: EditorProps) {
         onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
         onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}
         plugins={plugins}
+        maximized={maximized}
+        onWindow={(op) => sendRef.current({ type: "window", op })}
       />
       {folder ? (
         <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -651,7 +659,7 @@ export function EditorView(props: EditorProps) {
               if (id === "frqEdit")
                 return <FrqEditor view={frqView} spec={frqSpec} fileName={fileName} folder={folder} appearance={appearance} send={(command) => sendRef.current(command)} />
               if (id === "otoParams")
-                return <OtoTable rows={oto?.rows ?? []} lockedFile={analyzingFile} send={(command) => sendRef.current(command)} />
+                return <OtoTable rows={oto?.rows ?? []} lockedFile={analyzingFile} pulse={sheetPulse} warn={onWarn} send={(command) => sendRef.current(command)} />
               if (id === "level")
                 return <LevelPanel bus={bus} />
               if (id === "monitor")

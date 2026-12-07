@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react"
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react"
 import { contains, paneTitles, viewFolders, type LayoutNode } from "./layout"
 import type { LayoutTemplateItem } from "./protocol"
 
@@ -25,6 +25,8 @@ type Props = {
   onCheckUpdate: () => void
   onLoadEngine: () => void
   plugins: { id: string; title: string }[]
+  maximized: boolean
+  onWindow: (op: "minimize" | "maximize" | "drag") => void
 }
 
 export function MenuBar({
@@ -50,6 +52,8 @@ export function MenuBar({
   onCheckUpdate,
   onLoadEngine,
   plugins,
+  maximized,
+  onWindow,
 }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
@@ -69,8 +73,41 @@ export function MenuBar({
       setFolder(null)
   }, [open])
 
+  function beginDrag(event: ReactPointerEvent) {
+    const startX = event.screenX
+    const startY = event.screenY
+    const move = (next: PointerEvent) => {
+      if (Math.abs(next.screenX - startX) + Math.abs(next.screenY - startY) < 4)
+        return
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      onWindow("drag")
+    }
+    const up = () => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+    }
+    window.addEventListener("pointermove", move)
+    window.addEventListener("pointerup", up)
+  }
+
   return (
-    <nav ref={barRef} className="relative z-30 flex h-8 shrink-0 items-center gap-1 border-b border-[var(--line)] bg-[var(--panel)] px-2 text-sm">
+    <nav
+      ref={barRef}
+      className="relative z-30 flex h-8 shrink-0 items-stretch border-b border-[var(--line)] bg-[var(--panel)] pl-2 text-sm select-none"
+      onPointerDown={(event) => {
+        if (event.button !== 0 || isCaptionControl(event.target))
+          return
+        setOpen(null)
+        beginDrag(event)
+      }}
+      onDoubleClick={(event) => {
+        if (isCaptionControl(event.target))
+          return
+        onWindow("maximize")
+      }}
+    >
+      <div className="caption-no-drag flex items-center gap-1">
       <Menu title="ファイル" open={open} setOpen={setOpen}>
         <Item onClick={onOpenFolder}>プロジェクトを開く</Item>
         {canEdit && <Item onClick={onRevealFolder}>フォルダの場所を開く</Item>}
@@ -128,7 +165,73 @@ export function MenuBar({
           <Item onClick={onSaveTemplate}>この配置をテンプレートとして保存</Item>
         </div>
       </Menu>}
+      </div>
+      <div className="min-w-4 flex-1" />
+      <div className="caption-no-drag flex shrink-0">
+        <CaptionButton label="最小化" onClick={() => { setOpen(null); onWindow("minimize") }}>
+          <CaptionIcon>
+            <path d="M1 7.5 H9" />
+          </CaptionIcon>
+        </CaptionButton>
+        <CaptionButton label={maximized ? "元のサイズに戻す" : "最大化"} onClick={() => { setOpen(null); onWindow("maximize") }}>
+          {maximized ? (
+            <CaptionIcon>
+              <path d="M3.2 1.5 H8.5 V6.8" />
+              <rect x="1.5" y="3.2" width="5.3" height="5.3" />
+            </CaptionIcon>
+          ) : (
+            <CaptionIcon>
+              <rect x="1.5" y="1.5" width="7" height="7" />
+            </CaptionIcon>
+          )}
+        </CaptionButton>
+        <CaptionButton label="閉じる" close onClick={() => { setOpen(null); onClose() }}>
+          <CaptionIcon>
+            <path d="M2 2 L8 8 M8 2 L2 8" />
+          </CaptionIcon>
+        </CaptionButton>
+      </div>
     </nav>
+  )
+}
+
+function isCaptionControl(target: EventTarget | null) {
+  return target instanceof Element && target.closest(".caption-no-drag") != null
+}
+
+function CaptionButton({
+  label,
+  onClick,
+  close,
+  children,
+}: {
+  label: string
+  onClick: () => void
+  close?: boolean
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      className={close ? "caption-button caption-close" : "caption-button"}
+      aria-label={label}
+      title={label}
+      onClick={(event) => {
+        if (event.detail > 1)
+          return
+        onClick()
+      }}
+    >
+      {children}
+    </button>
+  )
+}
+
+function CaptionIcon({ children }: { children: ReactNode }) {
+  return (
+    <svg className="caption-icon" width="10" height="10" viewBox="0 0 10 10" fill="none" aria-hidden="true">
+      {children}
+    </svg>
   )
 }
 
