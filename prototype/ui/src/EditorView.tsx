@@ -435,11 +435,9 @@ export function EditorView(props: EditorProps) {
       <MenuBar
         layout={layout}
         canEdit={folder.length > 0}
-        canWrite={Boolean(oto?.analyzed && !oto.busy)}
         onOpenFolder={() => sendRef.current({ type: "openFolder" })}
         onLeaveFolder={() => sendRef.current({ type: "leaveFolder" })}
         onRevealFolder={() => sendRef.current({ type: "revealFolder" })}
-        onWrite={() => sendRef.current({ type: "oto", op: "write" })}
         canUndo={canUndo}
         canRedo={canRedo}
         onUndo={() => replay("undo")}

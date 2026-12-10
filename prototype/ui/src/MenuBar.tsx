@@ -5,11 +5,9 @@ import type { LayoutTemplateItem } from "./protocol"
 type Props = {
   layout: LayoutNode | null
   canEdit: boolean
-  canWrite: boolean
   onOpenFolder: () => void
   onLeaveFolder: () => void
   onRevealFolder: () => void
-  onWrite: () => void
   canUndo: boolean
   canRedo: boolean
   onUndo: () => void
@@ -25,7 +23,7 @@ type Props = {
   plugins: { id: string; title: string }[]
 }
 
-export function MenuBar({ layout, canEdit, canWrite, onOpenFolder, onLeaveFolder, onRevealFolder, onWrite, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onCheckUpdate, onLoadEngine, plugins }: Props) {
+export function MenuBar({ layout, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onCheckUpdate, onLoadEngine, plugins }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
   const barRef = useRef<HTMLElement>(null)
@@ -57,9 +55,6 @@ export function MenuBar({ layout, canEdit, canWrite, onOpenFolder, onLeaveFolder
           <Item onClick={onOpenFolder}>プロジェクトを開く</Item>
           {canEdit && <Item onClick={onRevealFolder}>フォルダの場所を開く</Item>}
           {canEdit && <Item onClick={onLeaveFolder}>トップ画面へ戻る</Item>}
-          <Item disabled={!canWrite} onClick={onWrite}>
-            oto.iniを生成
-          </Item>
           <Item onClick={onCheckUpdate}>更新を確認</Item>
           <Item onClick={onLoadEngine}>エンジンを読み込む</Item>
           <Item onClick={onClose}>終了</Item>
