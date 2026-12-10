@@ -13,6 +13,9 @@ public class UpdateTests
         Assert.False(Otoasobi.ReleaseTrack.IncludesPrerelease("0.1.0"));
         Assert.False(Otoasobi.ReleaseTrack.IncludesPrerelease("0.1.0+abcdef"));
         Assert.False(Otoasobi.ReleaseTrack.IncludesPrerelease(null));
+        Assert.Equal("0.1.0-beta.1", Otoasobi.ReleaseTrack.ProductVersion("0.1.0-beta.1+abcdef"));
+        Assert.Equal("0.1.0", Otoasobi.ReleaseTrack.ProductVersion("0.1.0"));
+        Assert.Equal("", Otoasobi.ReleaseTrack.ProductVersion(null));
     }
 
     [Fact]

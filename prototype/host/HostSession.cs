@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Microsoft.UI.Dispatching;
@@ -409,6 +410,9 @@ sealed partial class HostSession : IDisposable
                 case "update":
                     _ = HandleUpdateAsync(Text(root, "op"));
                     break;
+                case "about":
+                    PostAbout();
+                    break;
                 case "oto":
                     HandleOto(root);
                     break;
@@ -478,6 +482,17 @@ sealed partial class HostSession : IDisposable
 
 
     void PostStatus(string message) => Post(new { type = "status", message });
+
+    void PostAbout()
+    {
+        var informational = Assembly.GetExecutingAssembly().GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+        Post(new
+        {
+            type = "about",
+            version = ReleaseTrack.ProductVersion(informational),
+            engine = File.Exists(AppPaths.EnginePython) ? "高精度" : "音響",
+        });
+    }
 
     static JsonElement Property(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) ? value : default;

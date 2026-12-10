@@ -229,6 +229,8 @@ export type EditorProps = {
   sendCatalog: (group: string, command: { op: "rename"; name: string; to: string } | { op: "delete"; name: string } | { op: "move"; name: string; to: "up" | "down" }) => void
   updatePrompt: { phase: string; title: string; body: string } | null
   setUpdatePrompt: Dispatch<SetStateAction<{ phase: string; title: string; body: string } | null>>
+  about: { version: string; engine: string } | null
+  setAbout: Dispatch<SetStateAction<{ version: string; engine: string } | null>>
 }
 
 export function EditorView(props: EditorProps) {
@@ -409,6 +411,8 @@ export function EditorView(props: EditorProps) {
     sendCatalog,
     updatePrompt,
     setUpdatePrompt,
+    about,
+    setAbout,
   } = props
   const sharpenRef = useRef(0)
   useEffect(() => () => window.cancelAnimationFrame(sharpenRef.current), [])
@@ -449,6 +453,7 @@ export function EditorView(props: EditorProps) {
         onTemplate={applyTemplate}
         onSaveTemplate={saveTemplate}
         onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
+        onAbout={() => sendRef.current({ type: "about" })}
         onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}
         plugins={plugins}
       />
@@ -989,6 +994,39 @@ export function EditorView(props: EditorProps) {
           )}
           onClose={() => setSettings(false)}
         />
+      )}
+      {about && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="バージョン情報"
+            className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4"
+            onKeyDown={(event) => {
+              if (event.key === "Escape") {
+                event.preventDefault()
+                setAbout(null)
+              }
+            }}
+          >
+            <h2 className="text-base font-semibold">バージョン情報</h2>
+            <dl className="mt-3 text-sm">
+              <div className="flex gap-4 py-1">
+                <dt className="w-24 shrink-0 text-[var(--muted)]">バージョン</dt>
+                <dd>{about.version}</dd>
+              </div>
+              <div className="flex gap-4 py-1">
+                <dt className="w-24 shrink-0 text-[var(--muted)]">エンジン</dt>
+                <dd>{about.engine}</dd>
+              </div>
+            </dl>
+            <div className="mt-4 flex justify-end">
+              <button type="button" className="accent-button" autoFocus onClick={() => setAbout(null)}>
+                閉じる
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {updatePrompt && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">

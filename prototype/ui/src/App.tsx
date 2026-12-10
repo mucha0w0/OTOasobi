@@ -209,6 +209,7 @@ export function App() {
     else pluginPorts.current.delete(id)
   }, [])
   const [updatePrompt, setUpdatePrompt] = useState<{ phase: string; title: string; body: string } | null>(null)
+  const [about, setAbout] = useState<{ version: string; engine: string } | null>(null)
   const [frqMode, setFrqMode] = useState<FrqRadios["mode"]>("all")
   const [frqPreutter, setFrqPreutter] = useState<FrqRadios["preutter"]>("keep")
   const [frqCalibrate, setFrqCalibrate] = useState(true)
@@ -1100,6 +1101,7 @@ export function App() {
       accentCustom,
       setAccent,
       setUpdatePrompt,
+      setAbout,
       advanceAfterSave,
       createOpenRef,
       setNotice,
@@ -1346,6 +1348,8 @@ export function App() {
       sendCatalog={sendCatalog}
       updatePrompt={updatePrompt}
       setUpdatePrompt={setUpdatePrompt}
+      about={about}
+      setAbout={setAbout}
     />
   )
 }

@@ -64,6 +64,13 @@ static class ReleaseTrack
         var core = informationalVersion.Split('+')[0];
         return core.Contains('-');
     }
+
+    public static string ProductVersion(string? informationalVersion)
+    {
+        if (string.IsNullOrWhiteSpace(informationalVersion))
+            return "";
+        return informationalVersion.Split('+')[0].Trim();
+    }
 }
 
 static class ByteSize

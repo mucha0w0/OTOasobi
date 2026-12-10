@@ -126,6 +126,7 @@ export type HostApply = {
   accentCustom: { current: boolean }
   setAccent: Dispatch<SetStateAction<string | null>>
   setUpdatePrompt: Dispatch<SetStateAction<{ phase: string; title: string; body: string } | null>>
+  setAbout: Dispatch<SetStateAction<{ version: string; engine: string } | null>>
   advanceAfterSave: () => void
   createOpenRef: { current: boolean }
   setNotice: Dispatch<SetStateAction<{ message: string; tone: NoticeTone } | null>>
@@ -416,6 +417,9 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       break
     case "update":
       ctx.setUpdatePrompt({ phase: event.phase, title: event.title, body: event.body })
+      break
+    case "about":
+      ctx.setAbout({ version: event.version, engine: event.engine })
       break
     case "saved":
       ctx.setNotice({ message: `${event.path} を書きました。`, tone: "success" })
