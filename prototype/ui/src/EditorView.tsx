@@ -457,6 +457,9 @@ export function EditorView(props: EditorProps) {
         templates={layoutTemplates}
         onTemplate={applyTemplate}
         onSaveTemplate={saveTemplate}
+        onClosePanes={() => {
+          if (layout) commitLayout(null)
+        }}
         onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
         onAbout={() => sendRef.current({ type: "about" })}
         onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}

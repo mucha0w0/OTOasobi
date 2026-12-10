@@ -18,13 +18,14 @@ type Props = {
   templates: LayoutTemplateItem[]
   onTemplate: (name: string) => void
   onSaveTemplate: () => void
+  onClosePanes: () => void
   onCheckUpdate: () => void
   onAbout: () => void
   onLoadEngine: () => void
   plugins: { id: string; title: string }[]
 }
 
-export function MenuBar({ layout, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onCheckUpdate, onAbout, onLoadEngine, plugins }: Props) {
+export function MenuBar({ layout, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onClosePanes, onCheckUpdate, onAbout, onLoadEngine, plugins }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
   const barRef = useRef<HTMLElement>(null)
@@ -101,6 +102,10 @@ export function MenuBar({ layout, canEdit, onOpenFolder, onLeaveFolder, onReveal
                 </Item>
               ))}
               <Item onClick={onSaveTemplate}>この配置をテンプレートとして保存</Item>
+              <div className="my-1 border-t border-[var(--line)]" />
+              <Item disabled={!layout} onClick={onClosePanes}>
+                すべてのパネルを閉じる
+              </Item>
             </div>
           </Menu>
         )}
