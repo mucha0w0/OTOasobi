@@ -35,6 +35,7 @@ import {
   type PreviewEvent,
   type RecListEvent,
   type StartupPanels,
+  type WavConvert,
 } from "./protocol"
 import type { NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
@@ -126,6 +127,7 @@ export function App() {
   const [outputs, setOutputs] = useState<DeviceInfo[]>([])
   const [inputId, setInputId] = useState("")
   const [outputId, setOutputId] = useState("")
+  const [wavConvert, setWavConvert] = useState<WavConvert>({ mono: true, rate: true, bits: true, dc: false })
   const [monitor, setMonitor] = useState(false)
   const [note, setNote] = useState("C4")
   const [semitones, setSemitones] = useState(0)
@@ -949,6 +951,7 @@ export function App() {
       setInputId(snap.devices.inputId)
       setOutputId(snap.devices.outputId)
     }
+    if (commands.some((command) => command.type === "wavConvert")) setWavConvert(snap.wav)
     if (commands.some((command) => command.type === "monitor")) setMonitor(snap.monitor)
     if (commands.some((command) => command.type === "recSettings")) {
       const rec = snap.rec
@@ -1031,6 +1034,7 @@ export function App() {
     applyHost(event, {
       setInputs,
       setOutputs,
+      setWavConvert,
       fileNameRef,
       missingRef,
       setCreateOpen,
@@ -1363,6 +1367,8 @@ export function App() {
       outputId={outputId}
       setInputId={setInputId}
       setOutputId={setOutputId}
+      wavConvert={wavConvert}
+      setWavConvert={setWavConvert}
       presetLists={presetLists}
       keptFiles={keptFiles}
       sendCatalog={sendCatalog}

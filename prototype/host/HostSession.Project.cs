@@ -37,6 +37,7 @@ sealed partial class HostSession
 
         PostCapture();
         PostRecSettings();
+        PostWavConvert();
         PostEffects(wave: true);
         PostRecent();
         PostTemplates();
@@ -616,7 +617,9 @@ sealed partial class HostSession
         string? error = null;
         try
         {
-            await Task.Run(() => OriginalLibrary.Prepare(folder, (label, index, count) =>
+            var stored = RecAppSettings.Load();
+            var options = new WavConvertOptions(stored.WavMono, stored.WavRate, stored.WavBits, stored.WavDc);
+            await Task.Run(() => OriginalLibrary.Prepare(folder, options, (label, index, count) =>
             {
                 _queue.TryEnqueue(() =>
                 {

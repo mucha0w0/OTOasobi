@@ -1,7 +1,7 @@
 namespace OTOcetera;
 
 // 選んだフォルダの original に、直下の WAV の控えを置く。すでにあるファイルは上書きしない。
-// フォルダ読込み時は、直下と original の WAV を 44100Hz・16bit・モノラルへ揃える。
+// フォルダ読込み時は、直下と original の WAV を、オンの変換だけ揃える。
 static class OriginalLibrary
 {
     public const string FolderName = EffectSource.FolderName;
@@ -20,7 +20,7 @@ static class OriginalLibrary
         }
     }
 
-    public static void Prepare(string folder, Action<string, int, int>? progress)
+    public static void Prepare(string folder, WavConvertOptions options, Action<string, int, int>? progress)
     {
         Ensure(folder);
         var jobs = new List<(string Path, string Label)>();
@@ -39,7 +39,7 @@ static class OriginalLibrary
             progress?.Invoke(label, i, jobs.Count);
             try
             {
-                WavStandard.Convert(path);
+                WavStandard.Convert(path, options);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
             {

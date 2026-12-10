@@ -1,7 +1,12 @@
 namespace OTOcetera;
 
-// フォルダ読込み時に、WAV を 44100Hz・16bit・モノラルへ書き換える。
-// すでにその形式の PCM は開くだけで、書き戻さない。
+// フォルダ読込み時に、オンの項目だけ WAV を書き換える。
+// すでにその形式で、DC を除く必要が無い PCM は開くだけで、書き戻さない。
+readonly record struct WavConvertOptions(bool Mono, bool Rate, bool Bits, bool Dc)
+{
+    public static WavConvertOptions Default { get; } = new(true, true, true, false);
+}
+
 static class WavStandard
 {
     public const int SampleRate = 44100;
@@ -12,29 +17,45 @@ static class WavStandard
     const int KernelSteps = 8192;
     static readonly double[] Kernel = BuildKernel();
 
-    public static void Convert(string path)
+    public static void Convert(string path, WavConvertOptions options)
     {
+        if (!options.Mono && !options.Rate && !options.Bits && !options.Dc)
+            return;
+
         var name = Path.GetFileName(path);
         try
         {
-            if (IsCanonical(path))
+            var matched = Matches(path, options);
+            if (matched && !options.Dc)
                 return;
 
             var audio = WavAudio.Read(path);
             if (audio.Channels < 1 || audio.Samples.Length < audio.Channels)
                 throw new InvalidDataException($"{name} に波形がありません。");
 
-            var mono = audio.Channels == 1 ? audio.Samples : Downmix(audio.Samples, audio.Channels);
-            var samples = audio.SampleRate == SampleRate ? mono : Resample(mono, audio.SampleRate, SampleRate);
-            if (samples.Length == 0)
+            var channels = options.Mono ? Channels : audio.Channels;
+            var samples = channels == audio.Channels ? audio.Samples : Downmix(audio.Samples, audio.Channels);
+            var rate = options.Rate ? SampleRate : audio.SampleRate;
+            if (rate != audio.SampleRate)
+                samples = ResampleInterleaved(samples, channels, audio.SampleRate, rate);
+            if (samples.Length < channels)
                 throw new InvalidDataException($"{name} に波形がありません。");
+
+            var bits = options.Bits ? BitsPerSample : audio.BitsPerSample;
+            var isFloat = !options.Bits && audio.Float;
+            if (options.Dc)
+            {
+                if (matched && !OffsetMatters(samples, channels, bits, isFloat))
+                    return;
+                RemoveDc(samples, channels);
+            }
 
             var standard = new WavAudio
             {
-                SampleRate = SampleRate,
-                Channels = Channels,
-                BitsPerSample = BitsPerSample,
-                Float = false,
+                SampleRate = rate,
+                Channels = channels,
+                BitsPerSample = bits,
+                Float = isFloat,
                 Samples = samples,
             };
             var temp = path + ".converting";
@@ -56,7 +77,7 @@ static class WavStandard
         }
     }
 
-    public static bool IsCanonical(string path)
+    static bool Matches(string path, WavConvertOptions options)
     {
         var name = Path.GetFileName(path);
         using var reader = new BinaryReader(File.OpenRead(path));
@@ -109,13 +130,88 @@ static class WavStandard
                 stream.Position++;
         }
 
-        return sawFmt
-            && format == 1
-            && channels == Channels
-            && sampleRate == SampleRate
+        if (!sawFmt || dataBytes < blockAlign || blockAlign <= 0)
+            return false;
+        if (options.Mono && channels != Channels)
+            return false;
+        if (options.Rate && sampleRate != SampleRate)
+            return false;
+        if (!options.Bits)
+            return true;
+        return format == 1
             && bits == BitsPerSample
-            && blockAlign == Channels * (BitsPerSample / 8)
-            && dataBytes >= blockAlign;
+            && blockAlign == channels * (BitsPerSample / 8);
+    }
+
+    static bool OffsetMatters(float[] interleaved, int channels, int bits, bool isFloat)
+    {
+        var frames = interleaved.Length / channels;
+        if (frames < 1)
+            return false;
+        var limit = isFloat || bits >= 32 ? 1e-5 : 0.5 / Math.Pow(2, bits - 1);
+        var mean = new double[channels];
+        for (var i = 0; i < frames; i++)
+        {
+            var offset = i * channels;
+            for (var channel = 0; channel < channels; channel++)
+                mean[channel] += interleaved[offset + channel];
+        }
+
+        for (var channel = 0; channel < channels; channel++)
+        {
+            if (Math.Abs(mean[channel] / frames) > limit)
+                return true;
+        }
+
+        return false;
+    }
+
+    static void RemoveDc(float[] interleaved, int channels)
+    {
+        var frames = interleaved.Length / channels;
+        if (frames < 1)
+            return;
+        var mean = new double[channels];
+        for (var i = 0; i < frames; i++)
+        {
+            var offset = i * channels;
+            for (var channel = 0; channel < channels; channel++)
+                mean[channel] += interleaved[offset + channel];
+        }
+
+        for (var channel = 0; channel < channels; channel++)
+            mean[channel] /= frames;
+        for (var i = 0; i < frames; i++)
+        {
+            var offset = i * channels;
+            for (var channel = 0; channel < channels; channel++)
+                interleaved[offset + channel] = Math.Clamp((float)(interleaved[offset + channel] - mean[channel]), -1f, 1f);
+        }
+    }
+
+    static float[] ResampleInterleaved(float[] source, int channels, int sourceRate, int targetRate)
+    {
+        if (channels == 1)
+            return Resample(source, sourceRate, targetRate);
+        var frames = source.Length / channels;
+        var split = new float[channels][];
+        for (var channel = 0; channel < channels; channel++)
+        {
+            var column = new float[frames];
+            for (var i = 0; i < frames; i++)
+                column[i] = source[i * channels + channel];
+            split[channel] = Resample(column, sourceRate, targetRate);
+        }
+
+        var length = split[0].Length;
+        var dest = new float[length * channels];
+        for (var i = 0; i < length; i++)
+        {
+            for (var channel = 0; channel < channels; channel++)
+                dest[i * channels + channel] = split[channel][i];
+        }
+
+        return dest;
     }
 
     static float[] Downmix(float[] interleaved, int channels)

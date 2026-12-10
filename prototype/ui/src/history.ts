@@ -1,7 +1,7 @@
 import { sameName } from "./filePick"
 import { otoField } from "./otoFields"
 import { applyCellEdits, withInsertedRow, withoutRows } from "./otoSheet"
-import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand, PrefixColor, PrefixEvent, StartupPanels } from "./protocol"
+import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand, PrefixColor, PrefixEvent, StartupPanels, WavConvert } from "./protocol"
 import type { PhoneSpan } from "./spans"
 import type { ThemeChoice } from "./theme"
 
@@ -72,6 +72,7 @@ export type EditSnapshot = {
   prefix: PrefixColor[]
   appearance: AppearanceSnapshot
   devices: { inputId: string; outputId: string }
+  wav: WavConvert
   monitor: boolean
   rec: RecSnapshot
   guide: { manual: boolean; path: string }
@@ -111,6 +112,7 @@ export function emptySnapshot(): EditSnapshot {
     prefix: [],
     appearance: { theme: "system", accent: null, scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "" },
     devices: { inputId: "", outputId: "" },
+    wav: { mono: true, rate: true, bits: true, dc: false },
     monitor: false,
     rec: {
       note: "C4",
@@ -261,6 +263,8 @@ export function describeEdit(command: PageCommand, snapshot: EditSnapshot): Pend
       return describeAppearance(command, snapshot)
     case "setDevices":
       return describeDevices(command, snapshot)
+    case "wavConvert":
+      return describeWav(command, snapshot)
     case "monitor":
       return command.on === snapshot.monitor ? null : edit("monitor", false, [{ type: "monitor", on: snapshot.monitor }], [command])
     case "recSettings":
@@ -335,6 +339,8 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
       }
     case "setDevices":
       return { ...snapshot, devices: { inputId: command.inputId, outputId: command.outputId } }
+    case "wavConvert":
+      return { ...snapshot, wav: { mono: command.mono, rate: command.rate, bits: command.bits, dc: command.dc } }
     case "monitor":
       return { ...snapshot, monitor: command.on }
     case "recSettings":
@@ -1039,6 +1045,14 @@ function describeAppearance(command: Extract<PageCommand, { type: "appearance" }
     ],
     [command],
   )
+}
+
+function describeWav(command: Extract<PageCommand, { type: "wavConvert" }>, snapshot: EditSnapshot): PendingEdit | null {
+  const current = snapshot.wav
+  const changed = [command.mono !== current.mono ? "mono" : "", command.rate !== current.rate ? "rate" : "", command.bits !== current.bits ? "bits" : "", command.dc !== current.dc ? "dc" : ""].filter((item) => item.length > 0)
+  if (changed.length === 0) return null
+  const key = changed.length === 1 ? `wav.${changed[0]}` : `wav.${changed.join("+")}`
+  return edit(key, false, [{ type: "wavConvert", ...current }], [command])
 }
 
 function describeDevices(command: Extract<PageCommand, { type: "setDevices" }>, snapshot: EditSnapshot): PendingEdit | null {

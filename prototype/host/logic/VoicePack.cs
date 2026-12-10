@@ -2,7 +2,7 @@ using System.IO.Compression;
 
 namespace OTOcetera;
 
-readonly record struct PackOmit(bool Ocp, bool Read, bool Uspec, bool SetParam, bool Lbp, bool Mac);
+readonly record struct PackOmit(bool Ocp = false, bool Read = false, bool Uspec = false, bool SetParam = false, bool Lbp = false, bool Mac = false, bool Frq = false, bool Pmk = false, bool Frc = false, bool Vs4u = false, bool W4u = false, bool Llsm = false, bool Mrq = false);
 
 // 開いている音源フォルダ全体を、フォルダ名を先頭にした zip にする。
 // PackOmit がオンの項目は zip に入れず、音源フォルダのファイルは消さない。
@@ -84,6 +84,23 @@ static class VoicePack
             return true;
         if (omit.Mac && name.Equals(".DS_Store", StringComparison.OrdinalIgnoreCase))
             return true;
+        if (omit.Frq && Extension(name, ".frq"))
+            return true;
+        if (omit.Pmk && Extension(name, ".pmk"))
+            return true;
+        if (omit.Frc && Extension(name, ".frc"))
+            return true;
+        if (omit.Vs4u && Extension(name, ".vs4ufrq"))
+            return true;
+        if (omit.W4u && (Extension(name, ".dio") || Extension(name, ".stac") || Extension(name, ".platinum")))
+            return true;
+        if (omit.Llsm && Extension(name, ".llsm"))
+            return true;
+        if (omit.Mrq && Extension(name, ".mrq"))
+            return true;
         return false;
     }
+
+    static bool Extension(string name, string extension) =>
+        Path.GetExtension(name).Equals(extension, StringComparison.OrdinalIgnoreCase);
 }

@@ -340,6 +340,14 @@ describe("ホストのメッセージ", () => {
       viewStart: 0.2,
       viewLength: 1,
     })
+    expect(parseHostEvent({ type: "wavConvert", mono: false, rate: true, bits: false, dc: true })).toEqual({
+      type: "wavConvert",
+      mono: false,
+      rate: true,
+      bits: false,
+      dc: true,
+    })
+    expect(parseHostEvent({ type: "wavConvert" })).toEqual({ type: "wavConvert", mono: true, rate: true, bits: true, dc: false })
     expect(parseHostEvent({ type: "appearance", theme: "dark", accent: "#112233", scale: 1.25, lockPanels: true })).toEqual({
       type: "appearance",
       theme: "dark",

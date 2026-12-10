@@ -99,6 +99,69 @@ public class VoicePackTests
     }
 
     [Fact]
+    public void OmitsFrequencyTablesWithoutTakingFrqForVs4u()
+    {
+        var root = TempRoot();
+        var source = Path.Combine(root, "bank");
+        Directory.CreateDirectory(Path.Combine(source, "sub"));
+        File.WriteAllText(Path.Combine(source, "あ.frq"), "frq", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "sub", "い.vs4ufrq"), "vs", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "a.pmk"), "pmk", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "a.frc"), "frc", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "a.dio"), "dio", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "a.stac"), "stac", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "a.platinum"), "platinum", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "a.llsm"), "llsm", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "a.mrq"), "mrq", Encoding.UTF8);
+        var destination = Path.Combine(root, "out.zip");
+        var omit = new PackOmit(Pmk: true, Frc: true, Vs4u: true, W4u: true, Llsm: true, Mrq: true);
+        try
+        {
+            VoicePack.WriteZip(source, destination, omit);
+            using var zip = ZipFile.OpenRead(destination);
+            Assert.Equal("frq", ReadText(zip, "bank/あ.frq"));
+            Assert.Null(zip.GetEntry("bank/sub/い.vs4ufrq"));
+            Assert.Null(zip.GetEntry("bank/a.pmk"));
+            Assert.Null(zip.GetEntry("bank/a.frc"));
+            Assert.Null(zip.GetEntry("bank/a.dio"));
+            Assert.Null(zip.GetEntry("bank/a.stac"));
+            Assert.Null(zip.GetEntry("bank/a.platinum"));
+            Assert.Null(zip.GetEntry("bank/a.llsm"));
+            Assert.Null(zip.GetEntry("bank/a.mrq"));
+            Assert.True(File.Exists(Path.Combine(source, "sub", "い.vs4ufrq")));
+            Assert.True(File.Exists(Path.Combine(source, "a.dio")));
+            Assert.True(File.Exists(Path.Combine(source, "a.llsm")));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void FrqCheckLeavesVs4uFiles()
+    {
+        var root = TempRoot();
+        var source = Path.Combine(root, "bank");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, "あ.frq"), "frq", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "い.vs4ufrq"), "vs", Encoding.UTF8);
+        var destination = Path.Combine(root, "out.zip");
+        try
+        {
+            VoicePack.WriteZip(source, destination, new PackOmit(Frq: true));
+            using var zip = ZipFile.OpenRead(destination);
+            Assert.Null(zip.GetEntry("bank/あ.frq"));
+            Assert.Equal("vs", ReadText(zip, "bank/い.vs4ufrq"));
+            Assert.True(File.Exists(Path.Combine(source, "あ.frq")));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void KeepsJunkWhenTheChecksAreOff()
     {
         var root = TempRoot();

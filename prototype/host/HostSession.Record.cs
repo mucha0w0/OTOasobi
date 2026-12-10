@@ -839,6 +839,34 @@ sealed partial class HostSession
         _analyzeAfterRecord = settings.AnalyzeAfter;
     }
 
+    void SaveWavConvert(JsonElement root)
+    {
+        var settings = RecAppSettings.Load();
+        if (root.TryGetProperty("mono", out var mono))
+            settings.WavMono = mono.ValueKind == JsonValueKind.True;
+        if (root.TryGetProperty("rate", out var rate))
+            settings.WavRate = rate.ValueKind == JsonValueKind.True;
+        if (root.TryGetProperty("bits", out var bits))
+            settings.WavBits = bits.ValueKind == JsonValueKind.True;
+        if (root.TryGetProperty("dc", out var dc))
+            settings.WavDc = dc.ValueKind == JsonValueKind.True;
+        settings.Save();
+        PostWavConvert();
+    }
+
+    void PostWavConvert()
+    {
+        var settings = RecAppSettings.Load();
+        Post(new
+        {
+            type = "wavConvert",
+            mono = settings.WavMono,
+            rate = settings.WavRate,
+            bits = settings.WavBits,
+            dc = settings.WavDc,
+        });
+    }
+
     void PostRecSettings()
     {
         var settings = RecAppSettings.Load();

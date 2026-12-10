@@ -228,6 +228,8 @@ export type EditorProps = {
   outputId: string
   setInputId: Dispatch<SetStateAction<string>>
   setOutputId: Dispatch<SetStateAction<string>>
+  wavConvert: import("./protocol").WavConvert
+  setWavConvert: Dispatch<SetStateAction<import("./protocol").WavConvert>>
   presetLists: PresetLists
   keptFiles: { lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
   sendCatalog: (group: string, command: { op: "rename"; name: string; to: string } | { op: "delete"; name: string } | { op: "move"; name: string; to: "up" | "down" }) => void
@@ -413,6 +415,8 @@ export function EditorView(props: EditorProps) {
     outputId,
     setInputId,
     setOutputId,
+    wavConvert,
+    setWavConvert,
     presetLists,
     keptFiles,
     sendCatalog,
@@ -1023,6 +1027,11 @@ export function EditorView(props: EditorProps) {
               onOutput: (id) => {
                 setOutputId(id)
                 sendRef.current({ type: "setDevices", inputId, outputId: id })
+              },
+              wav: wavConvert,
+              onWav: (next) => {
+                setWavConvert(next)
+                sendRef.current({ type: "wavConvert", ...next })
               },
             },
             {

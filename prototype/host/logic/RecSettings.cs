@@ -47,6 +47,15 @@ sealed class RecAppSettings
     // ガイド BGM の終了の何秒前にマイクをオフにする。
     public double RecEndBefore { get; set; }
 
+    // フォルダを開いたときの WAV 変換。既定はモノラル、44100 Hz、16 bit。DC はオフ。
+    public bool WavMono { get; set; } = true;
+
+    public bool WavRate { get; set; } = true;
+
+    public bool WavBits { get; set; } = true;
+
+    public bool WavDc { get; set; }
+
     public string? DeviceId { get; set; }
 
     public string? OutputDeviceId { get; set; }

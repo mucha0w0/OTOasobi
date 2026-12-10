@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { IconButton, IconDown, IconPen, IconTrash, IconUp } from "./IconButton"
 import { paneTitles } from "./layout"
-import type { DeviceInfo, StartupPanels } from "./protocol"
+import type { DeviceInfo, StartupPanels, WavConvert } from "./protocol"
 import type { ThemeChoice } from "./theme"
 
 export type SettingsTab = {
@@ -37,9 +37,18 @@ type IoModel = {
   outputs: DeviceInfo[]
   inputId: string
   outputId: string
+  wav: WavConvert
   onInput: (id: string) => void
   onOutput: (id: string) => void
+  onWav: (next: WavConvert) => void
 }
+
+const wavChoices: { key: keyof WavConvert; label: string }[] = [
+  { key: "mono", label: "ステレオ音源をモノラルに変換する" },
+  { key: "rate", label: "サンプリング周波数を44,100にする" },
+  { key: "bits", label: "bit深度を16bitにする" },
+  { key: "dc", label: "DCオフセットを除去する" },
+]
 
 export type TemplateGroup = {
   id: string
@@ -195,7 +204,7 @@ function LookSettings({ theme, accent, scale, lockPanels, startupPanels, startup
   )
 }
 
-function IoSettings({ inputs, outputs, inputId, outputId, onInput, onOutput }: IoModel) {
+function IoSettings({ inputs, outputs, inputId, outputId, wav, onInput, onOutput, onWav }: IoModel) {
   return (
     <div className="flex flex-col gap-4 text-sm">
       <Setting label="入力">
@@ -203,6 +212,16 @@ function IoSettings({ inputs, outputs, inputId, outputId, onInput, onOutput }: I
       </Setting>
       <Setting label="出力">
         <DeviceSelect label="出力" devices={outputs} value={outputId} onChange={onOutput} />
+      </Setting>
+      <Setting label="音声ファイルの変換">
+        <fieldset className="grid gap-2">
+          {wavChoices.map((choice) => (
+            <label key={choice.key} className="flex items-center gap-1">
+              <input type="checkbox" checked={wav[choice.key]} onChange={(event) => onWav({ ...wav, [choice.key]: event.target.checked })} />
+              {choice.label}
+            </label>
+          ))}
+        </fieldset>
       </Setting>
     </div>
   )

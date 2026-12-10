@@ -15,6 +15,7 @@ export type PageCommand =
   | { type: "selectFile"; name: string; file?: number }
   | { type: "preview"; t0: number; t1: number; columns: number; rows: number }
   | { type: "setDevices"; inputId: string; outputId: string }
+  | { type: "wavConvert"; mono: boolean; rate: boolean; bits: boolean; dc: boolean }
   | { type: "monitor"; on: boolean }
   | { type: "guide"; note: string; semitones: number; speed: number; volume?: number; bpm?: number; moras?: number; moraBeats?: number; countBeats?: number; countBeatsAfter?: number }
   | { type: "guideStop" }
@@ -51,7 +52,7 @@ export type PageCommand =
   | { type: "prefixColor"; op: "add"; name: string; rows?: PrefixRow[] }
   | { type: "prefixColor"; op: "delete"; name: string }
   | { type: "bankPick"; which: "icon" | "portrait" }
-  | { type: "pack"; op: "zip"; ocp: boolean; read: boolean; uspec: boolean; setParam: boolean; lbp: boolean; mac: boolean }
+  | { type: "pack"; op: "zip"; ocp: boolean; read: boolean; uspec: boolean; setParam: boolean; lbp: boolean; mac: boolean; frq: boolean; pmk: boolean; frc: boolean; vs4u: boolean; w4u: boolean; llsm: boolean; mrq: boolean }
   | {
       type: "effects"
       op: "set"
@@ -165,8 +166,11 @@ export type SavedEvent = {
   elapsed: number
 }
 
+export type WavConvert = { mono: boolean; rate: boolean; bits: boolean; dc: boolean }
+
 export type HostEvent =
   | { type: "devices"; inputs: DeviceInfo[]; outputs: DeviceInfo[] }
+  | ({ type: "wavConvert" } & WavConvert)
   | { type: "files"; folder: string; voice: string; voices: string[]; names: string[]; tree: { name: string; files: string[] }[]; file: number }
   | { type: "opened"; name: string; missing?: boolean; file: number }
   | { type: "status"; message: string }
@@ -468,6 +472,14 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         type: "devices",
         inputs: value.inputs.filter(isDevice),
         outputs: value.outputs.filter(isDevice),
+      }
+    case "wavConvert":
+      return {
+        type: "wavConvert",
+        mono: value.mono !== false,
+        rate: value.rate !== false,
+        bits: value.bits !== false,
+        dc: value.dc === true,
       }
     case "files":
       if (typeof value.folder !== "string" || !Array.isArray(value.names)) return null

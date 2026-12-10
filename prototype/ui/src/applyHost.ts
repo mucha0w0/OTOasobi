@@ -30,6 +30,7 @@ import {
   type PrefixEvent,
   type PreviewEvent,
   type RecListEvent,
+  type WavConvert,
 } from "./protocol"
 import type { GuideFileState } from "./SidePanels"
 import type { PhoneSpan } from "./spans"
@@ -41,6 +42,7 @@ import type { VoiceTree } from "./Explorer"
 export type HostApply = {
   setInputs: Dispatch<SetStateAction<DeviceInfo[]>>
   setOutputs: Dispatch<SetStateAction<DeviceInfo[]>>
+  setWavConvert: Dispatch<SetStateAction<WavConvert>>
   fileNameRef: { current: string }
   missingRef: { current: boolean }
   setCreateOpen: Dispatch<SetStateAction<boolean>>
@@ -180,6 +182,13 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
     case "devices":
       ctx.setInputs(event.inputs)
       ctx.setOutputs(event.outputs)
+      break
+    case "wavConvert":
+      ctx.snapRef.current = {
+        ...(ctx.snapRef.current ?? emptySnapshot()),
+        wav: { mono: event.mono, rate: event.rate, bits: event.bits, dc: event.dc },
+      }
+      ctx.setWavConvert({ mono: event.mono, rate: event.rate, bits: event.bits, dc: event.dc })
       break
     case "files": {
       if (event.names.some((name) => sameName(name, ctx.fileNameRef.current))) ctx.missingRef.current = false
