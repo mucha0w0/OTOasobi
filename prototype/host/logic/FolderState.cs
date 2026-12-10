@@ -8,8 +8,10 @@ namespace OTOcetera;
 // 中身は JSON。拡張子だけ独自。
 static class FolderState
 {
-    public const string FileName = "OTOcetera.otocetera";
-    public const string Extension = ".otocetera";
+    public const string FileName = "OTOcetera.ocp";
+    public const string Extension = ".ocp";
+    public const string LegacyFileName = "OTOcetera.otocetera";
+    public const string LegacyExtension = ".otocetera";
     public const int Version = 1;
 
     static string? Bound;
@@ -37,7 +39,39 @@ static class FolderState
     }
 
     public static bool IsProjectFile(string? path) =>
-        !string.IsNullOrWhiteSpace(path) && path.EndsWith(Extension, StringComparison.OrdinalIgnoreCase);
+        EndsWith(path, Extension) || EndsWith(path, LegacyExtension);
+
+    // 以前の .otocetera を .ocp に変える。新しい名前が既にあるときは、開いたファイルのまま返す。
+    public static string UseCurrent(string path)
+    {
+        if (!EndsWith(path, LegacyExtension))
+            return path;
+        string full;
+        try
+        {
+            full = Path.GetFullPath(path);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return path;
+        }
+
+        var next = Path.ChangeExtension(full, Extension);
+        if (!File.Exists(full) || File.Exists(next))
+            return path;
+        try
+        {
+            File.Move(full, next);
+            return next;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return path;
+        }
+    }
+
+    static bool EndsWith(string? path, string extension) =>
+        !string.IsNullOrWhiteSpace(path) && path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
 
     public static bool HasSession(string folder)
     {

@@ -1,4 +1,4 @@
-"""フォルダの作業ファイル OTOcetera.otocetera に区間を残す。
+"""フォルダの作業ファイル OTOcetera.ocp に区間を残す。
 
 作業中の原音設定と録音の選択も同じファイル。中身は JSON。
 次回同じフォルダを開いたときは、この区間を読み、WAV は再解析しない。
@@ -15,11 +15,11 @@ from pathlib import Path
 from otocetera.segment import Span
 from otocetera.wavs import AnalyzedFile, list_wavs
 
-PROJECT_NAME = "OTOcetera.otocetera"
+PROJECT_NAME = "OTOcetera.ocp"
 PROJECT_VERSION = 1
 CACHE_VERSION = 1
 LEGACY_CACHE_NAMES = ("OTOasobi_cache.json", "OTOasibi_cache.json")
-_FILE_LABEL = "OTOcetera.otocetera"
+_FILE_LABEL = "OTOcetera.ocp"
 
 
 @dataclass

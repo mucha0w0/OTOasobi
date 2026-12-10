@@ -43,7 +43,7 @@ class CacheMergeTest(unittest.TestCase):
             root = Path(tmp)
             child = root / "G3"
             child.mkdir()
-            project = root / "v.otocetera"
+            project = root / "v.ocp"
             save_cache(root, [_file("あ.wav", 0.0, 1.0)], str(project))
             save_cache(child, [_file("あ.wav", 0.2, 0.8)], str(project))
             raw = json.loads(project.read_text(encoding="utf-8"))

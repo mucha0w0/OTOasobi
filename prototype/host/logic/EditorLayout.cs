@@ -454,7 +454,7 @@ static class LayoutTemplateStore
         JsonFiles.Write(FilePath, templates.Where(template => !template.BuiltIn));
 }
 
-// プロジェクトファイルごとの最終パネル配置。パスは .otocetera のフルパス。
+// プロジェクトファイルごとの最終パネル配置。パスは .ocp のフルパス。
 static class ProjectLayoutStore
 {
     const int MaxProjects = 100;
@@ -497,6 +497,30 @@ static class ProjectLayoutStore
         });
         if (file.Items.Count > MaxProjects)
             file.Items.RemoveRange(0, file.Items.Count - MaxProjects);
+        try
+        {
+            JsonFiles.Write(filePath, file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    public static void Retarget(string filePath, string from, string to)
+    {
+        if (!TryKey(from, out var oldKey) || !TryKey(to, out var newKey))
+            return;
+        if (string.Equals(oldKey, newKey, StringComparison.OrdinalIgnoreCase))
+            return;
+        var file = JsonFiles.Read<ProjectLayoutFile>(filePath);
+        if (file?.Items == null)
+            return;
+        var source = file.Items.FirstOrDefault(entry => SamePath(entry.Path, oldKey));
+        if (source == null)
+            return;
+        file.Items.RemoveAll(entry => SamePath(entry.Path, newKey) || SamePath(entry.Path, oldKey));
+        source.Path = newKey;
+        file.Items.Add(source);
         try
         {
             JsonFiles.Write(filePath, file);

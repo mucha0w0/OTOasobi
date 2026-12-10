@@ -10,7 +10,7 @@ ready は、1 ファイルの解析が終わったとき。応答の files よ�
 応答: {"id": 1, "ok": true, "files": [...], "notice": "..."}
       {"id": 1, "ok": false, "error": "..."}
 
-analyze は oto.ini を書かない。区間はホストの save で OTOcetera.otocetera に残す。
+analyze は oto.ini を書かない。区間はホストの save で OTOcetera.ocp に残す。
 要求: {"id": 6, "cmd": "otoSpans", "path": "C:/音声フォルダ", "only": null}
 otoSpans は、そのフォルダの oto.ini から区間を作る。音響の解析はしない。oto.ini は書かない。
 only がファイル名、またはその配列のときは、その WAV だけ。行が無い WAV は files に入らない。

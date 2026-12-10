@@ -56,7 +56,7 @@ public class VoiceFolderTests : IDisposable
     [Fact]
     public void Keeps_pitch_session_apart_and_shares_the_recording_list()
     {
-        var project = Path.Combine(_root, "音.otocetera");
+        var project = Path.Combine(_root, "音.ocp");
         File.WriteAllText(project, "");
         var pitch = Path.Combine(_root, "G3");
         Directory.CreateDirectory(pitch);

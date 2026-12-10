@@ -97,7 +97,8 @@ static class ProjectFolder
 
     public static bool HasProject(string folder)
     {
-        return Directory.GetFiles(folder, "*" + FolderState.Extension).Length > 0;
+        return Directory.GetFiles(folder, "*" + FolderState.Extension).Length > 0
+            || Directory.GetFiles(folder, "*" + FolderState.LegacyExtension).Length > 0;
     }
 
     public static string? ProjectFile(string folder)

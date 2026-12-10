@@ -108,6 +108,7 @@ sealed partial class HostSession
         var picker = new FileOpenPicker();
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(_window));
         picker.FileTypeFilter.Add(FolderState.Extension);
+        picker.FileTypeFilter.Add(FolderState.LegacyExtension);
         Windows.Storage.StorageFile? file;
         try
         {
@@ -354,6 +355,14 @@ sealed partial class HostSession
 
     void AdoptProject(string projectFile)
     {
+        var opened = FolderState.UseCurrent(projectFile);
+        if (!string.Equals(opened, projectFile, StringComparison.OrdinalIgnoreCase))
+        {
+            RecentFolders.Forget(projectFile);
+            ProjectLayoutStore.Retarget(ProjectLayoutStore.FilePath, projectFile, opened);
+            projectFile = opened;
+        }
+
         var folder = Path.GetDirectoryName(projectFile);
         if (string.IsNullOrEmpty(folder) || !FolderState.IsProjectFile(projectFile))
             throw new IOException("プロジェクトを開けませんでした。");
@@ -518,10 +527,15 @@ sealed partial class HostSession
         var standard = Path.Combine(path, FolderState.FileName);
         if (File.Exists(standard))
             return standard;
+        var legacy = Path.Combine(path, FolderState.LegacyFileName);
+        if (File.Exists(legacy))
+            return legacy;
         string[] found;
         try
         {
             found = Directory.GetFiles(path, "*" + FolderState.Extension);
+            if (found.Length == 0)
+                found = Directory.GetFiles(path, "*" + FolderState.LegacyExtension);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {

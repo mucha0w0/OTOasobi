@@ -96,10 +96,36 @@ public class ProjectFolderTests
             Assert.Equal("作者", character.Author);
             Assert.Equal("新名", yaml.Name);
             Assert.False(ProjectFolder.HasProject(root.FullName));
-            File.WriteAllBytes(Path.Combine(root.FullName, "音源.otocetera"), []);
+            File.WriteAllBytes(Path.Combine(root.FullName, "音源.ocp"), []);
             Assert.True(ProjectFolder.HasProject(root.FullName));
             var stem = Path.GetFileName(root.FullName);
-            Assert.Equal(Path.Combine(root.FullName, stem + ".otocetera"), ProjectFolder.ProjectFile(root.FullName));
+            Assert.Equal(Path.Combine(root.FullName, stem + ".ocp"), ProjectFolder.ProjectFile(root.FullName));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void PreviousExtensionCountsAsAProjectAndRenamesWhenOpened()
+    {
+        var root = Directory.CreateTempSubdirectory("oto-project-legacy");
+        try
+        {
+            var previous = Path.Combine(root.FullName, "音源.otocetera");
+            File.WriteAllText(previous, "{\"version\":1}");
+            Assert.True(ProjectFolder.HasProject(root.FullName));
+            var opened = FolderState.UseCurrent(previous);
+            Assert.Equal(Path.Combine(root.FullName, "音源.ocp"), opened);
+            Assert.False(File.Exists(previous));
+            Assert.Equal("{\"version\":1}", File.ReadAllText(opened));
+
+            File.WriteAllText(previous, "older");
+            File.WriteAllText(opened, "current");
+            Assert.Equal(previous, FolderState.UseCurrent(previous));
+            Assert.Equal("current", File.ReadAllText(opened));
+            Assert.Equal("older", File.ReadAllText(previous));
         }
         finally
         {
