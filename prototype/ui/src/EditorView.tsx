@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { BankPanel } from "./BankPanel"
 import { MapPanel } from "./MapPanel"
+import { PackPanel } from "./PackPanel"
 import { Dock } from "./Dock"
 import { EffectsPanel } from "./EffectsPanel"
 import { Explorer, type VoiceTree } from "./Explorer"
@@ -155,6 +156,7 @@ export type EditorProps = {
   noiseWave: NoiseWaveEvent | null
   bank: BankEvent | null
   prefixMap: PrefixEvent | null
+  packBusy: boolean
   setReanalyzeOpen: Dispatch<SetStateAction<boolean>>
   setOneOpen: Dispatch<SetStateAction<boolean>>
   setOtoAllOpen: Dispatch<SetStateAction<boolean>>
@@ -339,6 +341,7 @@ export function EditorView(props: EditorProps) {
     noiseWave,
     bank,
     prefixMap,
+    packBusy,
     setReanalyzeOpen,
     setOneOpen,
     setOtoAllOpen,
@@ -626,6 +629,7 @@ export function EditorView(props: EditorProps) {
               if (id === "source") return <EffectsPanel effects={effects} folder={folder} voice={voice} files={names} audition={effectAudition} wave={noiseWave} appearance={appearance} busy={Boolean(oto?.busy)} send={(command) => sendRef.current(command)} />
               if (id === "bank") return <BankPanel bank={bank} send={(command) => sendRef.current(command)} />
               if (id === "map") return <MapPanel map={prefixMap} send={(command) => sendRef.current(command)} />
+              if (id === "pack") return <PackPanel folder={folder} busy={packBusy} send={(command) => sendRef.current(command)} />
               if (id === "analyze") return <AnalyzePanel busy={Boolean(oto?.busy)} hasSelection={selectedNames.length > 0} onAll={() => setReanalyzeOpen(true)} onSelected={() => setOneOpen(true)} onOtoAll={() => setOtoAllOpen(true)} onOtoSelected={() => setOtoOneOpen(true)} />
               if (id === "oto") return <OtoSettings oto={oto} send={(command) => sendRef.current(command)} />
               if (id === "otoIni") return <OtoIni oto={oto} send={(command) => sendRef.current(command)} />

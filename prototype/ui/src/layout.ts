@@ -29,6 +29,7 @@ export const paneTitles: Record<string, string> = {
   guide: "ガイドBGM設定",
   level: "レベルメーター",
   monitor: "波形モニター",
+  pack: "パッケージ化して出力",
 }
 
 // 表示メニューのフォルダ。同じ id は複数に置いてよく、開閉は id で揃う。
@@ -37,7 +38,7 @@ export const viewFolders: { title: string; ids: string[] }[] = [
   { title: "原音設定の推定", ids: ["explorer", "file", "aliasList", "analyze", "source", "wave", "spec", "loud", "oto"] },
   { title: "原音設定", ids: ["explorer", "file", "aliasList", "wave", "spec", "loud", "otoBand", "otoParams", "otoIni", "map"] },
   { title: "frq", ids: ["explorer", "file", "frq", "frqEdit"] },
-  { title: "パッケージ化", ids: ["bank", "map"] },
+  { title: "パッケージ化", ids: ["bank", "map", "pack"] },
 ]
 
 const pluginPrefix = "plugin."

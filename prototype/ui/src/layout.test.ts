@@ -35,6 +35,9 @@ describe("初期配置", () => {
     expect(paneTitles.aliasList).toBe("エイリアスリスト")
     expect(paneTitles.map).toBe("mapエディター")
     expect(contains(root, "map")).toBe(false)
+    expect(paneTitles.pack).toBe("パッケージ化して出力")
+    expect(contains(root, "pack")).toBe(false)
+    expect(viewFolders.find((folder) => folder.title === "パッケージ化")?.ids).toContain("pack")
   })
 
   it("隠すと残り、足すと既存の葉を割る", () => {

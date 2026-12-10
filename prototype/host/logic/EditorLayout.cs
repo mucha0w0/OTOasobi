@@ -33,7 +33,7 @@ static class EditorLayout
     // 既定の下限。パネルごとの値は prototype/ui/src/paneMin.ts。
     public const double MinPane = 160;
 
-    public static readonly string[] PaneIds = ["explorer", "file", "aliasList", "wave", "spec", "loud", "otoBand", "source", "oto", "otoParams", "otoIni", "frq", "frqEdit", "bank", "map", "analyze", "recList", "recScript", "rec", "guide", "level", "monitor"];
+    public static readonly string[] PaneIds = ["explorer", "file", "aliasList", "wave", "spec", "loud", "otoBand", "source", "oto", "otoParams", "otoIni", "frq", "frqEdit", "bank", "map", "pack", "analyze", "recList", "recScript", "rec", "guide", "level", "monitor"];
 
     // 1540px 幅でファイル約 280、oto推定設定約 320。グラフの高さ比は、以前の 1 枚キャンバスの帯に合わせる。
     public static LayoutNode CreateDefault() =>

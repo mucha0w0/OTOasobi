@@ -23,7 +23,7 @@
 編集画面のパネルは `EditorLayout` の葉です。配置の分割は `layout.ts` と `splitter.ts` が行うので、パネル側で画面を割りません。C# の `EditorLayout` は `CreateDefault`、`CreateRecording`、`IsValid`、`PaneIds` です。
 
 1. `EditorLayout.PaneIds` に短い id を足す。ここに無い id は開く操作が無視します。保存済みの `editor-layout.json` に新しい id が無くても、そのファイルは無効になりません。単にそのパネルが出ないだけです。
-2. 初期画面に出すかは `CreateDefault()` だけが決めます。頼まれない限りここへは入れません。初期で閉じているのは、エフェクター `source`、oto数値表 `otoParams`、エイリアスリスト `aliasList`、`.frq生成` `frq`、frqエディター `frqEdit`、音源の各種設定 `bank`、mapエディター `map`、録音リスト `recList`、録音スクリプト `recScript`、録音コントローラ `rec`、ガイドBGM設定 `guide`、レベルメーター `level`、波形モニター `monitor` です。配置テンプレートの「録音」は `EditorLayout.CreateRecording` です。
+2. 初期画面に出すかは `CreateDefault()` だけが決めます。頼まれない限りここへは入れません。初期で閉じているのは、エフェクター `source`、oto数値表 `otoParams`、エイリアスリスト `aliasList`、`.frq生成` `frq`、frqエディター `frqEdit`、音源の各種設定 `bank`、mapエディター `map`、パッケージ化して出力 `pack`、録音リスト `recList`、録音スクリプト `recScript`、録音コントローラ `rec`、ガイドBGM設定 `guide`、レベルメーター `level`、波形モニター `monitor` です。配置テンプレートの「録音」は `EditorLayout.CreateRecording` です。
 3. 開くときは、面積がいちばん大きいパネルを、長い辺の向きに半分にします。下限は `paneMin` です。書いていない軸は 160 で、領域がその 2 倍より狭いときはその軸の 8% まで下げます。レベルメーター `level` の幅は 36 です。
 
 ## グラフのホイール
@@ -52,7 +52,7 @@ id は `bank`。ロジックは `VoicebankText` と `VoicebankImage`、画面は
 - `character.txt` と `readme.txt` の既定は CP932 です。`character.yaml` と、同梱の辞書 yaml は UTF-8 です。`text_file_encoding` はファイルの内容から決め、ユーザーには選ばせません。`oto.ini` か `prefix.map` が shift_jis のとき、`character.txt` に書けない文字があっても utf-8 へは上げません。
 - `name`、`image`、`author`、`web` は character.txt と yaml の欄が互いに揃います。`singer_type` は保存時に `utau` です。`voice` と `version` は yaml だけ、`sample` は character.txt だけです。
 - yaml の未知キー（`subbanks` など）は元の行のまま残します。画面が触ったキーだけを書き直します。
-- アイコンは音源フォルダ直下の 100×100 `icon.bmp` です。余白は白で、切り取らずに収めます。
+- アイコンは音源フォルダ直下の 100×100 `icon.bmp` です。余白は白で、切り取らずに収めます。開いたときの画像名は、空でない character.yaml、空なら character.txt、どちらも空で `icon.bmp` があるときはその名前です。プレビューはそのファイルと立ち絵を、画面のスレッドで読みます。読めなくても文字の設定はパネルへ届きます。
 - 立ち絵の高さ 0 は、小さい画像を 800px まで拡大しません。画素の高さが 800 を超えるときだけ 800 にします。プレビューはその高さと不透明度に合わせ、高さ 800 のときの幅が枠に収まる比率で縮小します。
 - プロフィールとローカライズ名は最低 1 行です。1 行のときは削除ボタンを隠し、2 行以上のときだけ出します。空の行はファイルに書きません。
 - プレビュー画像はメモリ上のストリームで表示し、ファイルをロックしません。
@@ -60,6 +60,10 @@ id は `bank`。ロジックは `VoicebankText` と `VoicebankImage`、画面は
 ## mapエディター
 
 id は `map`。初期配置には入れない。表示は「原音設定」と「パッケージ化」。画面は `MapPanel`、表の操作は `mapSheet.ts`、読み書きは `PrefixMap` と `PrefixColors`。ファイルは音源フォルダの `prefix.map` で、C1 から B7 まで、列はキー、前、後。画面は高い音が上です。無いときは空の 84 行で、確定した行だけを書く。文字コードは `VoicebankText` の判定に従う。見た目と操作は oto数値表と同じ表です。クリックで 1 マス、ドラッグと Shift で範囲、列名でその列、Ctrl+A で全部です。Ctrl+C / Ctrl+V はタブ区切りです。貼り付けの起点は、選択を始めたマスです。1 マスをコピーして範囲へ貼ると、その範囲が同じ文字になります。キーは書き換えません。ダブルクリックか F2 で前か後を書き換え、Enter で下、Tab で右へ進みます。確定すると、色なしの本体はその行を `prefix.map` に書き、`subbanks` に色が空の要素があるか、ほかの色があるときはそちらも同じ前と後にします。`subbanks` が無い音源は `prefix.map` だけです。音源フォルダの `prefix.map` を見ており、作られた、変わった、消えたときは読み直してパネルへ送る。パネルが書いた直後で中身が同じときは送り直さない。編集中のマスは、その文字がファイル側で変わったときだけ編集を捨ててファイルに合わせる。Ctrl+Z でその行の前と後を戻す。上に「ボイスカラーごとに設定する」があり、初めはオフです。色の付いた `subbanks` があるときだけ、オンで開きます。オフの表は色なしの本体です。オンのときは色の一覧が出て、先頭は「通常」です。通常だけが `prefix.map` になり、ほかの色は `character.yaml` の `subbanks` だけです。音域に入っていない音は、通常の前と後のままです。色を足すと通常の表を写し、通常以外は削除できます。同じ色の同じ音に前と後が2組あるときは、文字数の長い方を出して、保存後は表が正になります。`character.yaml` のほかのキーは残します。`character.yaml` が変わったときも読み直します。
+
+## パッケージ化して出力
+
+id は `pack`。初期配置には入れない。表示は「パッケージ化」。画面は `PackPanel`、圧縮は `VoicePack`。「zipを出力」で保存先を選び、開いている音源フォルダ全体を、そのフォルダ名を先頭にした zip にする。書き出し中はボタンを止める。失敗したときはログに出す。
 
 ## 録音
 

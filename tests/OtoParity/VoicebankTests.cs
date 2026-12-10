@@ -186,6 +186,16 @@ public class VoicebankTests
     }
 
     [Fact]
+    public void BlankImageFallsBackToCharacterTxtThenIconFile()
+    {
+        Assert.Equal("face.png", VoicebankText.ImageName("icon.bmp", true, "face.png", true, true));
+        Assert.Equal("icon.bmp", VoicebankText.ImageName("icon.bmp", true, "", true, true));
+        Assert.Equal("icon.bmp", VoicebankText.ImageName("icon.bmp", true, "  ", true, false));
+        Assert.Equal("icon.bmp", VoicebankText.ImageName("", false, "", false, true));
+        Assert.Equal("", VoicebankText.ImageName("", false, "", true, false));
+    }
+
+    [Fact]
     public void PortraitPathStaysInsideTheVoicebank()
     {
         var folder = Path.Combine(Path.GetTempPath(), "otocetera-bank-" + Guid.NewGuid().ToString("n"));

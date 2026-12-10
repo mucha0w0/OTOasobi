@@ -1,5 +1,7 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Microsoft.UI.Dispatching;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
@@ -10,9 +12,12 @@ sealed class BankBridge
     string? _folder;
     int _generation;
     bool _preserveLocales;
+    DispatcherQueue? _ui;
     readonly List<(string File, string? Kind)> _votes = [];
 
     public int Generation => _generation;
+
+    public void Bind(DispatcherQueue queue) => _ui = queue;
 
     public void Open(string folder)
     {
@@ -198,9 +203,9 @@ sealed class BankBridge
         if (folder.Length > 0 && File.Exists(readmePath))
             readme = VoicebankText.ReadReadme(File.ReadAllBytes(readmePath));
         var name = Shared(character.HasName, character.Name, yaml.HasName, yaml.Name);
-        var image = Shared(character.HasImage, character.Image, yaml.HasImage, yaml.Image);
-        if (!character.HasImage && !yaml.HasImage && folder.Length > 0 && File.Exists(Path.Combine(folder, "icon.bmp")))
-            image = "icon.bmp";
+        var iconFile = folder.Length > 0 && File.Exists(Path.Combine(folder, "icon.bmp"));
+        var image = VoicebankText.ImageName(character.Image, character.HasImage, yaml.Image, yaml.HasImage, iconFile);
+        var iconPath = IconPath(folder, image);
         var author = Shared(character.HasAuthor, character.Author, yaml.HasAuthor, yaml.Author);
         var web = Shared(character.HasWeb, character.Web, yaml.HasWeb, yaml.Web);
         var profile = character.Profile.Select(line => new { label = line.Label, value = line.Value, fullwidth = line.Fullwidth }).ToArray();
@@ -235,7 +240,7 @@ sealed class BankBridge
             portrait,
             opacity = yaml.HasOpacity ? yaml.PortraitOpacity : 0.67,
             height = yaml.HasHeight ? yaml.PortraitHeight : 0,
-            icon = await PngDataUrlAsync(Path.Combine(folder, "icon.bmp"), 100),
+            icon = await PngDataUrlAsync(iconPath ?? "", 100),
             portraitImage = await PngDataUrlAsync(portraitPath ?? "", 640),
         };
     }
@@ -328,6 +333,15 @@ sealed class BankBridge
         return names.ToArray();
     }
 
+    static string? IconPath(string folder, string image)
+    {
+        if (folder.Length == 0 || image.Length == 0)
+            return null;
+        if (!VoicebankText.TryResolveInside(folder, image, out var full) || !File.Exists(full))
+            return null;
+        return full;
+    }
+
     static string Shared(bool characterHas, string character, bool yamlHas, string yaml)
     {
         if (yamlHas)
@@ -335,7 +349,7 @@ sealed class BankBridge
         return characterHas ? character : "";
     }
 
-    static async Task<string?> PngDataUrlAsync(string path, uint maxEdge)
+    async Task<string?> PngDataUrlAsync(string path, uint maxEdge)
     {
         if (path.Length == 0 || !File.Exists(path))
             return null;
@@ -345,15 +359,38 @@ sealed class BankBridge
             var png = await EncodePortraitAsync(pixels, width, height, "preview.png");
             return "data:image/png;base64," + Convert.ToBase64String(png);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or ArgumentException)
+        catch (Exception)
         {
             return null;
         }
     }
 
-    static async Task<(byte[] Pixels, int Width, int Height)> DecodeAsync(string path, uint maxEdge)
+    async Task<(byte[] Pixels, int Width, int Height)> DecodeAsync(string path, uint maxEdge)
     {
         var bytes = await File.ReadAllBytesAsync(path);
+        return await OnUi(() => DecodeBytesAsync(bytes, maxEdge));
+    }
+
+    static async Task<(byte[] Pixels, int Width, int Height)> DecodeBytesAsync(byte[] bytes, uint maxEdge)
+    {
+        Exception? last = null;
+        foreach (var mode in new[] { BitmapAlphaMode.Premultiplied, BitmapAlphaMode.Straight })
+        {
+            try
+            {
+                return await DecodeModeAsync(bytes, maxEdge, mode);
+            }
+            catch (Exception ex) when (ex is ArgumentException or COMException or InvalidOperationException or IOException or InvalidDataException)
+            {
+                last = ex;
+            }
+        }
+
+        throw last ?? new InvalidDataException("画像の画素を読めませんでした。");
+    }
+
+    static async Task<(byte[] Pixels, int Width, int Height)> DecodeModeAsync(byte[] bytes, uint maxEdge, BitmapAlphaMode mode)
+    {
         using var stream = new InMemoryRandomAccessStream();
         var writer = new DataWriter(stream);
         writer.WriteBytes(bytes);
@@ -378,23 +415,46 @@ sealed class BankBridge
 
         var data = await decoder.GetPixelDataAsync(
             BitmapPixelFormat.Bgra8,
-            BitmapAlphaMode.Straight,
+            mode,
             transform,
             ExifOrientationMode.RespectExifOrientation,
             ColorManagementMode.DoNotColorManage);
         var pixels = data.DetachPixelData();
         if (pixels.Length < (long)width * height * 4)
             throw new InvalidDataException("画像の画素を読めませんでした。");
+        if (mode == BitmapAlphaMode.Premultiplied)
+            Straighten(pixels);
         return (pixels, (int)width, (int)height);
     }
 
-    static async Task<byte[]> EncodePortraitAsync(byte[] pixels, int width, int height, string relative)
+    static void Straighten(byte[] pixels)
+    {
+        for (var i = 0; i + 3 < pixels.Length; i += 4)
+        {
+            var alpha = pixels[i + 3];
+            if (alpha is 0 or 255)
+                continue;
+            pixels[i] = Unpremultiply(pixels[i], alpha);
+            pixels[i + 1] = Unpremultiply(pixels[i + 1], alpha);
+            pixels[i + 2] = Unpremultiply(pixels[i + 2], alpha);
+        }
+    }
+
+    static byte Unpremultiply(byte channel, byte alpha) =>
+        (byte)Math.Min(255, (channel * 255 + alpha / 2) / alpha);
+
+    Task<byte[]> EncodePortraitAsync(byte[] pixels, int width, int height, string relative)
     {
         var ext = Path.GetExtension(relative);
         if (ext.Equals(".bmp", StringComparison.OrdinalIgnoreCase))
-            return VoicebankImage.EncodeBmp24(VoicebankImage.FlattenOnWhite(pixels), width, height);
+            return Task.FromResult(VoicebankImage.EncodeBmp24(VoicebankImage.FlattenOnWhite(pixels), width, height));
         var png = !ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase) && !ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase);
         var source = png ? pixels : VoicebankImage.FlattenOnWhite(pixels);
+        return OnUi(() => EncodePixelsAsync(source, width, height, png));
+    }
+
+    static async Task<byte[]> EncodePixelsAsync(byte[] source, int width, int height, bool png)
+    {
         using var stream = new InMemoryRandomAccessStream();
         var encoder = await BitmapEncoder.CreateAsync(png ? BitmapEncoder.PngEncoderId : BitmapEncoder.JpegEncoderId, stream);
         encoder.SetPixelData(BitmapPixelFormat.Bgra8, png ? BitmapAlphaMode.Straight : BitmapAlphaMode.Ignore, (uint)width, (uint)height, 96, 96, source);
@@ -407,6 +467,45 @@ sealed class BankBridge
         reader.ReadBytes(output);
         reader.Dispose();
         return output;
+    }
+
+    // WinRT の画像は画面のスレッドでだけ作る。スレッドプールだと icon や立ち絵がある音源で読み込みごと失敗する。
+    async Task<T> OnUi<T>(Func<Task<T>> work)
+    {
+        var queue = _ui;
+        if (queue == null)
+            return await work();
+        if (queue.HasThreadAccess)
+            return await RunHere(queue, work);
+        var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!queue.TryEnqueue(() =>
+        {
+            RunHere(queue, work).ContinueWith(task =>
+            {
+                if (task.IsFaulted)
+                    done.TrySetException(task.Exception!.InnerExceptions);
+                else if (task.IsCanceled)
+                    done.TrySetCanceled();
+                else
+                    done.TrySetResult(task.Result);
+            }, TaskScheduler.Default);
+        }))
+            throw new InvalidOperationException("画面のスレッドで画像を読めませんでした。");
+        return await done.Task;
+    }
+
+    static async Task<T> RunHere<T>(DispatcherQueue queue, Func<Task<T>> work)
+    {
+        var previous = SynchronizationContext.Current;
+        SynchronizationContext.SetSynchronizationContext(new DispatcherQueueSynchronizationContext(queue));
+        try
+        {
+            return await work();
+        }
+        finally
+        {
+            SynchronizationContext.SetSynchronizationContext(previous);
+        }
     }
 
     static void Write(string path, byte[] bytes)

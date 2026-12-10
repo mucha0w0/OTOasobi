@@ -116,6 +116,7 @@ sealed partial class HostSession : IDisposable
         _view = view;
         _showMissing = showMissing;
         _queue = DispatcherQueue.GetForCurrentThread();
+        _bank.Bind(_queue);
         _player = new PreviewPlayer(_queue);
         _player.Failed += (_, message) => Post(new { type = "failed", message });
         _player.Ended += (_, _) => Post(new { type = "guide", playing = false });
@@ -359,6 +360,10 @@ sealed partial class HostSession : IDisposable
                     break;
                 case "bank":
                     HandleBank(root);
+                    break;
+                case "pack":
+                    if (Text(root, "op") == "zip")
+                        _ = PackZipAsync();
                     break;
                 case "voice":
                     if (Text(root, "op") == "create")

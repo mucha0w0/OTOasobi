@@ -51,6 +51,7 @@ export type PageCommand =
   | { type: "prefixColor"; op: "add"; name: string; rows?: PrefixRow[] }
   | { type: "prefixColor"; op: "delete"; name: string }
   | { type: "bankPick"; which: "icon" | "portrait" }
+  | { type: "pack"; op: "zip" }
   | {
       type: "effects"
       op: "set"
@@ -174,6 +175,7 @@ export type HostEvent =
   | { type: "recordSession"; on: boolean }
   | { type: "recordCue"; sing: string }
   | { type: "frq"; wavs: number; frqs: number; busy: boolean }
+  | { type: "pack"; busy: boolean }
   | FrqViewEvent
   | FrqSpecEvent
   | RecListEvent
@@ -492,6 +494,8 @@ export function parseHostEvent(value: unknown): HostEvent | null {
       return { type: "recordCue", sing: typeof value.sing === "string" ? value.sing : "" }
     case "frq":
       return { type: "frq", wavs: numberOr(value.wavs, 0), frqs: numberOr(value.frqs, 0), busy: value.busy === true }
+    case "pack":
+      return { type: "pack", busy: value.busy === true }
     case "frqView":
       return {
         type: "frqView",

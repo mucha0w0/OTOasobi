@@ -185,6 +185,7 @@ describe("ホストのメッセージ", () => {
       message: "解析しています　1 / 3 ファイル",
     })
     expect(parseHostEvent({ type: "analyzing", name: "あ.wav" })).toEqual({ type: "analyzing", name: "あ.wav" })
+    expect(parseHostEvent({ type: "pack", busy: true })).toEqual({ type: "pack", busy: true })
     expect(parseHostEvent({ type: "analyzing" })).toEqual({ type: "analyzing", name: "" })
     expect(
       parseHostEvent({

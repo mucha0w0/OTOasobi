@@ -173,6 +173,7 @@ export function App() {
   const analyzingRef = useRef("")
   const [waiting, setWaiting] = useState(false)
   const [frqCount, setFrqCount] = useState({ wavs: 0, frqs: 0, busy: false })
+  const [packBusy, setPackBusy] = useState(false)
   const [frqView, setFrqView] = useState<FrqViewEvent | null>(null)
   const [frqSpec, setFrqSpec] = useState<FrqSpecEvent | null>(null)
   const [recList, setRecList] = useState<RecListEvent | null>(null)
@@ -1132,6 +1133,7 @@ export function App() {
       focusFile,
       bands,
       setFrqCount,
+      setPackBusy,
       setFrqView,
       setFrqSpec,
       setRecList,
@@ -1275,6 +1277,7 @@ export function App() {
       recNext={recNext}
       recOutside={recOutside}
       frqCount={frqCount}
+      packBusy={packBusy}
       selectedNames={selectedNames}
       frqMode={frqMode}
       frqPreutter={frqPreutter}

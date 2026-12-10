@@ -360,6 +360,26 @@ static class VoicebankText
         return Math.Round(value, 2).ToString("0.##", CultureInfo.InvariantCulture);
     }
 
+    // 空の image: は未設定。character.yaml が空なら character.txt、どちらも空で icon.bmp があるときはその名前。
+    public static string ImageName(string? character, bool characterHas, string? yaml, bool yamlHas, bool iconOnDisk)
+    {
+        if (yamlHas)
+        {
+            var fromYaml = (yaml ?? "").Trim();
+            if (fromYaml.Length > 0)
+                return fromYaml;
+        }
+
+        if (characterHas)
+        {
+            var fromCharacter = (character ?? "").Trim();
+            if (fromCharacter.Length > 0)
+                return fromCharacter;
+        }
+
+        return iconOnDisk ? "icon.bmp" : "";
+    }
+
     public static string PortraitFileName(string? relative)
     {
         var rel = NormalizeRelative(relative);

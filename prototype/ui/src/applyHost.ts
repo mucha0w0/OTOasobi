@@ -143,6 +143,7 @@ export type HostApply = {
   focusFile: (name: string) => void
   bands: { current: Set<BandHandle> }
   setFrqCount: Dispatch<SetStateAction<{ wavs: number; frqs: number; busy: boolean }>>
+  setPackBusy: Dispatch<SetStateAction<boolean>>
   setFrqView: Dispatch<SetStateAction<FrqViewEvent | null>>
   setFrqSpec: Dispatch<SetStateAction<FrqSpecEvent | null>>
   setRecList: Dispatch<SetStateAction<RecListEvent | null>>
@@ -213,7 +214,10 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
           guide: { manual: true, path: "" },
           recListPath: "",
         }
-        if (projectChanged) ctx.setPrefixMap(null)
+        if (projectChanged) {
+          ctx.setPrefixMap(null)
+          ctx.setBank(null)
+        }
         if (ctx.otoRef.current) {
           const cleared = { ...ctx.otoRef.current, rows: [], marks: [], spans: [] }
           ctx.otoRef.current = cleared
@@ -526,6 +530,9 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
     }
     case "frq":
       ctx.setFrqCount({ wavs: event.wavs, frqs: event.frqs, busy: event.busy })
+      break
+    case "pack":
+      ctx.setPackBusy(event.busy)
       break
     case "frqView": {
       ctx.setFrqView(event)
