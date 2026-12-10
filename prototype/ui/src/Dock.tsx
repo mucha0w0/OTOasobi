@@ -152,7 +152,11 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
   const origin = originRef.current
   return (
     <div ref={rootRef} data-dock-root="" className="relative h-full min-h-0 min-w-0 overflow-hidden bg-[var(--bg)]">
-      {layout && <Node layout={layout} node={layout} path={[]} locked={locked} gesture={gesture} onRatio={onRatio} onResizing={onResizing} onTitleDown={onTitleDown} onClose={(id) => onChange(hidePane(layout, id), true)} />}
+      {layout ? (
+        <Node layout={layout} node={layout} path={[]} locked={locked} gesture={gesture} onRatio={onRatio} onResizing={onResizing} onTitleDown={onTitleDown} onClose={(id) => onChange(hidePane(layout, id), true)} />
+      ) : (
+        <p className="pointer-events-none absolute inset-0 grid place-items-center text-xs text-[var(--muted)]">パネルが表示されていません</p>
+      )}
       {aim?.highlight && origin && <Shade box={aim.highlight} origin={origin} />}
       {aim?.arms && origin && <Arms rect={aim.arms} hot={aim.hot ? aim.edge : null} origin={origin} />}
       <Ghost ghostRef={ghostRef} />
