@@ -1,4 +1,4 @@
-import { useEffect, useRef, type Dispatch, type SetStateAction } from "react"
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react"
 import { BankPanel } from "./BankPanel"
 import { MapPanel } from "./MapPanel"
 import { Dock } from "./Dock"
@@ -100,6 +100,8 @@ export type EditorProps = {
   setAdvance: Dispatch<SetStateAction<boolean>>
   useGuide: boolean
   setUseGuide: Dispatch<SetStateAction<boolean>>
+  analyzeAfter: boolean
+  setAnalyzeAfter: Dispatch<SetStateAction<boolean>>
   moveRec: (direction: number) => void
   moveMissing: () => void
   startRecord: (stop: boolean) => void
@@ -282,6 +284,8 @@ export function EditorView(props: EditorProps) {
     setAdvance,
     useGuide,
     setUseGuide,
+    analyzeAfter,
+    setAnalyzeAfter,
     moveRec,
     moveMissing,
     startRecord,
@@ -414,6 +418,7 @@ export function EditorView(props: EditorProps) {
     about,
     setAbout,
   } = props
+  const [analyzeWarn, setAnalyzeWarn] = useState(false)
   const sharpenRef = useRef(0)
   useEffect(() => () => window.cancelAnimationFrame(sharpenRef.current), [])
   function releaseGraphs() {
@@ -521,6 +526,9 @@ export function EditorView(props: EditorProps) {
                     setAdvance={touchRec(setAdvance)}
                     useGuide={useGuide}
                     setUseGuide={touchRec(setUseGuide)}
+                    analyzeAfter={analyzeAfter}
+                    setAnalyzeAfter={touchRec(setAnalyzeAfter)}
+                    onWarnAnalyze={() => setAnalyzeWarn(true)}
                     onPrev={() => moveRec(-1)}
                     onNext={() => moveRec(1)}
                     onNextMissing={moveMissing}
@@ -823,6 +831,31 @@ export function EditorView(props: EditorProps) {
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {analyzeWarn && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4" role="dialog" aria-modal="true" aria-labelledby="analyze-after-title">
+            <h2 id="analyze-after-title" className="text-base font-semibold">
+              処理が重くなります
+            </h2>
+            <p className="mt-2 text-sm">録音が終わるたびに音素解析が始まり、処理が重くなります。</p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" className="ghost-button flex-1" onClick={() => setAnalyzeWarn(false)}>
+                キャンセル
+              </button>
+              <button
+                type="button"
+                className="accent-button flex-1"
+                onClick={() => {
+                  touchRec(setAnalyzeAfter)(true)
+                  setAnalyzeWarn(false)
+                }}
+              >
+                オンにする
+              </button>
+            </div>
+          </div>
         </div>
       )}
       {reanalyzeOpen && (

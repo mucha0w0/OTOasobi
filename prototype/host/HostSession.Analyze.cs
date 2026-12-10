@@ -262,6 +262,49 @@ sealed partial class HostSession
         Post(new { type = "analyzing", name = "" });
         PostStatus("");
         PostOto();
+        PumpRecordedAnalyze();
+    }
+
+    void QueueRecordedAnalyze(string path)
+    {
+        if (!_analyzeAfterRecord || _disposed)
+            return;
+        var name = Path.GetFileName(path);
+        if (string.IsNullOrEmpty(name))
+            return;
+        lock (_recordedAnalyzeGate)
+        {
+            if (_recordedAnalyze.Contains(name))
+                return;
+            _recordedAnalyze.Enqueue(name);
+        }
+
+        PumpRecordedAnalyze();
+    }
+
+    void ClearRecordedAnalyze()
+    {
+        lock (_recordedAnalyzeGate)
+            _recordedAnalyze.Clear();
+    }
+
+    void PumpRecordedAnalyze()
+    {
+        _queue.TryEnqueue(StartRecordedAnalyze);
+    }
+
+    void StartRecordedAnalyze()
+    {
+        if (_disposed || _preparing || string.IsNullOrEmpty(_folder) || _oto.IsBusy)
+            return;
+        string? name;
+        lock (_recordedAnalyzeGate)
+        {
+            if (!_recordedAnalyze.TryDequeue(out name) || string.IsNullOrEmpty(name))
+                return;
+        }
+
+        BeginAnalyzeFiles([name]);
     }
 
     void BeginSpansFromOto(IReadOnlyList<string>? names)
@@ -352,6 +395,7 @@ sealed partial class HostSession
             {
                 PostStatus("");
                 PostOto();
+                PumpRecordedAnalyze();
             }
         }
     }

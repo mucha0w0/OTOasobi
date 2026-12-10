@@ -37,7 +37,7 @@ export type PageCommand =
       filter?: "all" | "todo" | "done" | "extra"
     }
   | { type: "recordStop" }
-  | { type: "recSettings"; note: string; semitones: number; speed: number; volume: number; countBeats: number; countBeatsAfter: number; bpm: number; moras: number; moraBeats: number; advance: boolean; useGuide: boolean; recStartAfter: number; recEndBefore: number }
+  | { type: "recSettings"; note: string; semitones: number; speed: number; volume: number; countBeats: number; countBeatsAfter: number; bpm: number; moras: number; moraBeats: number; advance: boolean; useGuide: boolean; analyzeAfter: boolean; recStartAfter: number; recEndBefore: number }
   | { type: "recList"; op: "none" | "pick" | "open"; path?: string }
   | { type: "frq"; op: "write"; mode: "all" | "missing" | "selected"; clear: boolean; calibrate?: boolean; names?: string[] }
   | { type: "frq"; op: "stroke"; points: { frame: number; midi: number; unvoiced: boolean }[] }
@@ -268,6 +268,7 @@ export type RecSettingsEvent = {
   moraBeats: number
   advance: boolean
   useGuide: boolean
+  analyzeAfter: boolean
   recStartAfter: number
   recEndBefore: number
 }
@@ -535,6 +536,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         moraBeats: numberOr(value.moraBeats, 1),
         advance: value.advance === true,
         useGuide: value.useGuide !== false,
+        analyzeAfter: value.analyzeAfter === true,
         recStartAfter: numberOr(value.recStartAfter, 0),
         recEndBefore: numberOr(value.recEndBefore, 0),
       }

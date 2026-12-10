@@ -323,7 +323,10 @@ sealed partial class HostSession
         finally
         {
             if (ReleaseOtoWork(work))
+            {
                 PostOto();
+                PumpRecordedAnalyze();
+            }
         }
     }
 
@@ -488,6 +491,7 @@ sealed partial class HostSession
                 PostStatus("");
                 PostOto();
                 PostFrqCount();
+                PumpRecordedAnalyze();
             }
         }
     }

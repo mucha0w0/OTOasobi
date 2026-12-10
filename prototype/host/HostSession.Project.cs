@@ -76,6 +76,7 @@ sealed partial class HostSession
         }
 
         _analyzeGen++;
+        ClearRecordedAnalyze();
         AbandonOtoWork();
         _analyzingName = "";
         Post(new { type = "analyzing", name = "" });
@@ -486,6 +487,7 @@ sealed partial class HostSession
         }
 
         _analyzeGen++;
+        ClearRecordedAnalyze();
         AbandonOtoWork();
         _analyzingName = "";
         Post(new { type = "analyzing", name = "" });
@@ -660,12 +662,14 @@ sealed partial class HostSession
         {
             Post(new { type = "failed", message = error });
             _afterPrepare = null;
+            PumpRecordedAnalyze();
             return;
         }
 
         var action = _afterPrepare;
         _afterPrepare = null;
         action?.Invoke();
+        PumpRecordedAnalyze();
     }
 
     void SelectFile(string? name)

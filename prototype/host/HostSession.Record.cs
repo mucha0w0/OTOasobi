@@ -686,6 +686,7 @@ sealed partial class HostSession
                 seconds,
                 elapsed = pending.Elapsed,
             });
+            QueueRecordedAnalyze(pending.Path);
             return true;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
@@ -828,16 +829,20 @@ sealed partial class HostSession
         settings.AutoAdvance = root.TryGetProperty("advance", out var advance) && advance.ValueKind == JsonValueKind.True;
         if (root.TryGetProperty("useGuide", out var useGuide))
             settings.UseGuide = useGuide.ValueKind == JsonValueKind.True;
+        if (root.TryGetProperty("analyzeAfter", out var analyzeAfter))
+            settings.AnalyzeAfter = analyzeAfter.ValueKind == JsonValueKind.True;
         if (root.TryGetProperty("recStartAfter", out _))
             settings.RecStartAfter = RecStartAfterOf(root);
         if (root.TryGetProperty("recEndBefore", out _))
             settings.RecEndBefore = RecEndBeforeOf(root);
         settings.Save();
+        _analyzeAfterRecord = settings.AnalyzeAfter;
     }
 
     void PostRecSettings()
     {
         var settings = RecAppSettings.Load();
+        _analyzeAfterRecord = settings.AnalyzeAfter;
         Post(new
         {
             type = "recSettings",
@@ -852,6 +857,7 @@ sealed partial class HostSession
             moraBeats = settings.MoraBeats,
             advance = settings.AutoAdvance,
             useGuide = settings.UseGuide,
+            analyzeAfter = settings.AnalyzeAfter,
             recStartAfter = settings.RecStartAfter,
             recEndBefore = settings.RecEndBefore,
         });

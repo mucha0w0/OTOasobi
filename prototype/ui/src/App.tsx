@@ -140,6 +140,7 @@ export function App() {
   const [recEndBefore, setRecEndBefore] = useState(0)
   const [advance, setAdvance] = useState(false)
   const [useGuide, setUseGuide] = useState(true)
+  const [analyzeAfter, setAnalyzeAfter] = useState(false)
   const [guideSession, setGuideSession] = useState(false)
   const [guidePlaying, setGuidePlaying] = useState(false)
   const [folder, setFolder] = useState("")
@@ -240,7 +241,7 @@ export function App() {
       ...emptySnapshot(),
       appearance: { theme, accent: null, scale, lockPanels, startupPanels, startupTemplate },
       monitor,
-      rec: { note, semitones, speed, volume, countBeats, countBeatsAfter, bpm, moras, moraBeats, advance, useGuide, recStartAfter, recEndBefore },
+      rec: { note, semitones, speed, volume, countBeats, countBeatsAfter, bpm, moras, moraBeats, advance, useGuide, analyzeAfter, recStartAfter, recEndBefore },
     }
   }
   const resolved = resolveTheme(theme, systemDark)
@@ -385,12 +386,13 @@ export function App() {
         moraBeats,
         advance,
         useGuide,
+        analyzeAfter,
         recStartAfter,
         recEndBefore,
       })
     }, 300)
     return () => window.clearTimeout(timer)
-  }, [advance, bpm, countBeats, countBeatsAfter, moraBeats, moras, note, recEndBefore, recStartAfter, semitones, speed, useGuide, volume])
+  }, [advance, analyzeAfter, bpm, countBeats, countBeatsAfter, moraBeats, moras, note, recEndBefore, recStartAfter, semitones, speed, useGuide, volume])
 
   function viewModel(over: Partial<GraphModel> = {}): GraphModel {
     return {
@@ -950,7 +952,18 @@ export function App() {
     if (commands.some((command) => command.type === "recSettings")) {
       const rec = snap.rec
       const changed =
-        note !== rec.note || semitones !== rec.semitones || speed !== rec.speed || volume !== rec.volume || countBeats !== rec.countBeats || countBeatsAfter !== rec.countBeatsAfter || bpm !== rec.bpm || moras !== rec.moras || moraBeats !== rec.moraBeats || advance !== rec.advance || useGuide !== rec.useGuide
+        note !== rec.note ||
+        semitones !== rec.semitones ||
+        speed !== rec.speed ||
+        volume !== rec.volume ||
+        countBeats !== rec.countBeats ||
+        countBeatsAfter !== rec.countBeatsAfter ||
+        bpm !== rec.bpm ||
+        moras !== rec.moras ||
+        moraBeats !== rec.moraBeats ||
+        advance !== rec.advance ||
+        useGuide !== rec.useGuide ||
+        analyzeAfter !== rec.analyzeAfter
       if (changed) {
         suppressRec.current = true
         setNote(rec.note)
@@ -964,6 +977,7 @@ export function App() {
         setMoraBeats(rec.moraBeats)
         setAdvance(rec.advance)
         setUseGuide(rec.useGuide)
+        setAnalyzeAfter(rec.analyzeAfter)
       }
     }
     if (commands.some((command) => command.type === "guideFile")) setGuideFile((current) => ({ ...current, manual: snap.guide.manual, path: snap.guide.path }))
@@ -1140,6 +1154,7 @@ export function App() {
       setRecEndBefore,
       setAdvance,
       setUseGuide,
+      setAnalyzeAfter,
       acceptLayout,
       layoutTouched,
       keepRatios,
@@ -1219,6 +1234,8 @@ export function App() {
       setAdvance={setAdvance}
       useGuide={useGuide}
       setUseGuide={setUseGuide}
+      analyzeAfter={analyzeAfter}
+      setAnalyzeAfter={setAnalyzeAfter}
       moveRec={moveRec}
       moveMissing={moveMissing}
       startRecord={startRecord}

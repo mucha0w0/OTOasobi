@@ -26,6 +26,7 @@ export type RecSnapshot = {
   moraBeats: number
   advance: boolean
   useGuide: boolean
+  analyzeAfter: boolean
   recStartAfter: number
   recEndBefore: number
 }
@@ -123,6 +124,7 @@ export function emptySnapshot(): EditSnapshot {
       moraBeats: 1,
       advance: false,
       useGuide: true,
+      analyzeAfter: false,
       recStartAfter: 0,
       recEndBefore: 0,
     },
@@ -350,6 +352,7 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
           moraBeats: command.moraBeats,
           advance: command.advance,
           useGuide: command.useGuide,
+          analyzeAfter: command.analyzeAfter,
           recStartAfter: command.recStartAfter,
           recEndBefore: command.recEndBefore,
         },
@@ -1059,6 +1062,7 @@ function describeRec(command: Extract<PageCommand, { type: "recSettings" }>, sna
     !near(command.moraBeats, current.moraBeats) ? "moraBeats" : "",
     command.advance !== current.advance ? "advance" : "",
     command.useGuide !== current.useGuide ? "useGuide" : "",
+    command.analyzeAfter !== current.analyzeAfter ? "analyzeAfter" : "",
     !near(command.recStartAfter, current.recStartAfter) ? "recStartAfter" : "",
     !near(command.recEndBefore, current.recEndBefore) ? "recEndBefore" : "",
   ].filter((item) => item.length > 0)

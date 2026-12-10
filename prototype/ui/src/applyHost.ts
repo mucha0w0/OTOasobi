@@ -165,6 +165,7 @@ export type HostApply = {
   setRecEndBefore: Dispatch<SetStateAction<number>>
   setAdvance: Dispatch<SetStateAction<boolean>>
   setUseGuide: Dispatch<SetStateAction<boolean>>
+  setAnalyzeAfter: Dispatch<SetStateAction<boolean>>
   acceptLayout: { current: boolean }
   layoutTouched: { current: boolean }
   keepRatios: { current: boolean }
@@ -598,6 +599,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
           moraBeats: event.moraBeats,
           advance: event.advance,
           useGuide: event.useGuide,
+          analyzeAfter: event.analyzeAfter,
           recStartAfter: event.recStartAfter,
           recEndBefore: event.recEndBefore,
         },
@@ -615,6 +617,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       ctx.setRecEndBefore(event.recEndBefore)
       ctx.setAdvance(event.advance)
       ctx.setUseGuide(event.useGuide)
+      ctx.setAnalyzeAfter(event.analyzeAfter)
       break
     case "layout":
       if (event.force) ctx.acceptLayout.current = false

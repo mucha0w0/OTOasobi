@@ -16,6 +16,9 @@ export function RecPanel({
   setAdvance,
   useGuide,
   setUseGuide,
+  analyzeAfter,
+  setAnalyzeAfter,
+  onWarnAnalyze,
   onPrev,
   onNext,
   onNextMissing,
@@ -36,6 +39,9 @@ export function RecPanel({
   setAdvance: (value: boolean) => void
   useGuide: boolean
   setUseGuide: (value: boolean) => void
+  analyzeAfter: boolean
+  setAnalyzeAfter: (value: boolean) => void
+  onWarnAnalyze: () => void
   onPrev: () => void
   onNext: () => void
   onNextMissing: () => void
@@ -139,6 +145,17 @@ export function RecPanel({
         <label className="flex gap-2">
           <input type="checkbox" checked={advance} onChange={(event) => setAdvance(event.target.checked)} />
           自動で次の録音を開始する
+        </label>
+        <label className="flex gap-2">
+          <input
+            type="checkbox"
+            checked={analyzeAfter}
+            onChange={(event) => {
+              if (event.target.checked) onWarnAnalyze()
+              else setAnalyzeAfter(false)
+            }}
+          />
+          録音したら解析する
         </label>
       </div>
       <div className="flex gap-2 border-t border-[var(--line)] p-3">

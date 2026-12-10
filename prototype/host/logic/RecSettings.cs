@@ -38,6 +38,9 @@ sealed class RecAppSettings
     // 録音ボタンでガイド BGM を鳴らし、開始・終了位置でマイクを開閉する。
     public bool UseGuide { get; set; } = true;
 
+    // 保存したファイルの音素解析をすぐ始める。既定はオフ。
+    public bool AnalyzeAfter { get; set; }
+
     // ガイド BGM の開始からの秒数でマイクをオンにする。
     public double RecStartAfter { get; set; }
 
