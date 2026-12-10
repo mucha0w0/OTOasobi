@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from otoasobi.align_mms import place_checkpoint
+from otocetera.align_mms import place_checkpoint
 
 
 def _zip(path: Path, payload: bytes) -> None:

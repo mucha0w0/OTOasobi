@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 録音リストのテキスト。1 行が 1 テイク。# はメモ、タブの右はコメント。
 // 文字コードは character.txt と同じ見分けで、CP932 と UTF-8 を受ける。

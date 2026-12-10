@@ -3,9 +3,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from otoasobi.cache import PROJECT_NAME, merge_cache, save_cache
-from otoasobi.segment import Span
-from otoasobi.wavs import AnalyzedFile
+from otocetera.cache import PROJECT_NAME, merge_cache, save_cache
+from otocetera.segment import Span
+from otocetera.wavs import AnalyzedFile
 
 
 def _file(name: str, start: float, end: float) -> AnalyzedFile:
@@ -43,7 +43,7 @@ class CacheMergeTest(unittest.TestCase):
             root = Path(tmp)
             child = root / "G3"
             child.mkdir()
-            project = root / "v.otoasobi"
+            project = root / "v.otocetera"
             save_cache(root, [_file("あ.wav", 0.0, 1.0)], str(project))
             save_cache(child, [_file("あ.wav", 0.2, 0.8)], str(project))
             raw = json.loads(project.read_text(encoding="utf-8"))
@@ -51,7 +51,7 @@ class CacheMergeTest(unittest.TestCase):
             self.assertAlmostEqual(raw["voices"]["G3"]["cache"]["files"][0]["spans"][0]["start"], 0.2)
 
     def test_wav_without_cache_is_not_a_notice(self) -> None:
-        from otoasobi.cache import read_cache
+        from otocetera.cache import read_cache
 
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)

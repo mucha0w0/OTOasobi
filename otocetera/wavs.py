@@ -8,7 +8,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from otoasobi.segment import Span
+from otocetera.segment import Span
 
 
 def list_wavs(folder: str | Path) -> list[Path]:

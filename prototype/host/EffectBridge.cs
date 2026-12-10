@@ -1,8 +1,8 @@
 using System.Globalization;
 using System.Text.Json;
-using Otoasobi;
+using OTOcetera;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 sealed class EffectBridge
 {

@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // ガイド再生の位置から、マイクを開く周回と、先頭へ戻す時刻を決める。
 readonly record struct RecGuideCursor(int Lap, int TakeLap, double Last, bool HavePos, bool HeardStart)

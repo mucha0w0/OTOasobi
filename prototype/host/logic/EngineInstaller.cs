@@ -4,7 +4,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text.Json;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 sealed class EngineRelease
 {
@@ -114,7 +114,7 @@ static class EnginePack
     {
         if (!File.Exists(packagePath))
             throw new IOException("ファイルがありません。");
-        var dest = Path.Combine(Path.GetTempPath(), "otoasobi-engine-" + Guid.NewGuid().ToString("N"));
+        var dest = Path.Combine(Path.GetTempPath(), "otocetera-engine-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(dest);
         try
         {
@@ -406,7 +406,7 @@ static class EngineInstaller
     static HttpClient CreateApi()
     {
         var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OTOasobi");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OTOcetera");
         http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return http;
     }
@@ -414,7 +414,7 @@ static class EngineInstaller
     static HttpClient CreateFiles()
     {
         var http = new HttpClient { Timeout = Timeout.InfiniteTimeSpan };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OTOasobi");
+        http.DefaultRequestHeaders.UserAgent.ParseAdd("OTOcetera");
         return http;
     }
 }

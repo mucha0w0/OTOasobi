@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 enum AppThemeChoice
 {

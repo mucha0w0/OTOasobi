@@ -1,4 +1,4 @@
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 static class PeakColumns
 {

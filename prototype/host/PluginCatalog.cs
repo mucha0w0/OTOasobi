@@ -1,8 +1,8 @@
 using System.Text.Json;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
-// %LocalAppData%\Otoasobi\plugins\<id>\manifest.json。フォルダ名が id。
+// %LocalAppData%\OTOcetera\plugins\<id>\manifest.json。フォルダ名が id。
 public sealed class PluginCatalog
 {
     public static PluginCatalog Empty { get; } = new([], []);

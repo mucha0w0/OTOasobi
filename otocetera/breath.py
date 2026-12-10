@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from otoasobi.features import FrameTrack, close_short_gaps, runs
-from otoasobi.phones import BREATH_LABEL, SILENCE_LABEL, phone_kind
-from otoasobi.segment import Span
+from otocetera.features import FrameTrack, close_short_gaps, runs
+from otocetera.phones import BREATH_LABEL, SILENCE_LABEL, phone_kind
+from otocetera.segment import Span
 
 MIN_DUR = 0.08
 ONSET_GUARD = 0.02
@@ -143,7 +143,7 @@ def _praat_cues(
     sr: int,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
     try:
-        from otoasobi import praat_refine
+        from otocetera import praat_refine
 
         if not praat_refine.available():
             return None

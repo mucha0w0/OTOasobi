@@ -8,7 +8,7 @@ using Windows.Media.Devices;
 using Windows.Media.MediaProperties;
 using Windows.Media.Render;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 sealed record RecDeviceChoice(string Id, string Label);
 

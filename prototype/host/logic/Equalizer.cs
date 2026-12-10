@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Numerics;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 1 オクターブごとのピーキング。ゲイン 0 dB の帯域は通さない。
 // Q は 2。中心では指定した dB だけ変わり、隣の帯域への漏れは小さい。

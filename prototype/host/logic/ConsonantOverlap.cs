@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 単独音のオーバーラップは子音ラベルごと。キーは parser.py の CV 子音と揃える。
 static class ConsonantOverlap

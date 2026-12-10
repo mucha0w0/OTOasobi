@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from otoasobi.analyze import AnalysisCancelled, analyze_folder_files  # noqa: E402
+from otocetera.analyze import AnalysisCancelled, analyze_folder_files  # noqa: E402
 
 
 class AnalyzeCancelTests(unittest.TestCase):

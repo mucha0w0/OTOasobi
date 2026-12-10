@@ -1,9 +1,9 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 static class AppPaths
 {
-    public const string GitHubRepoUrl = "https://github.com/mucha0w0/OTOasobi";
-    public const string PackId = "Otoasobi";
+    public const string GitHubRepoUrl = "https://github.com/mucha0w0/OTOcetera";
+    public const string PackId = "OTOcetera";
     public const string ManifestName = "engine.json";
 
     public static string DataRoot { get; } = Path.Combine(
@@ -27,7 +27,7 @@ static class AppPaths
     {
         get
         {
-            var value = Environment.GetEnvironmentVariable("OTOASOBI_UPDATE_DIR");
+            var value = Environment.GetEnvironmentVariable("OTOCETERA_UPDATE_DIR");
             return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
         }
     }

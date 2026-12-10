@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import numpy as np
 
-from otoasobi.phones import BREATH_LABEL, SILENCE_LABEL
-from otoasobi.segment import Span
+from otocetera.phones import BREATH_LABEL, SILENCE_LABEL
+from otocetera.segment import Span
 
 # 上辺の高さから、立ち上がりを外す長さ。
 ATTACK_SKIP_S = 0.050

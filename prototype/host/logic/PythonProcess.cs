@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Text;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // プレビューと解析で同じ Python の探し方と環境にする。
 static class PythonProcess
@@ -79,7 +79,7 @@ static class PythonProcess
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "otoasobi", "worker.py")))
+            if (File.Exists(Path.Combine(dir.FullName, "otocetera", "worker.py")))
                 return dir.FullName;
             dir = dir.Parent;
         }

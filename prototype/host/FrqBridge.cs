@@ -1,7 +1,7 @@
 using System.Text.Json;
-using Otoasobi;
+using OTOcetera;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 sealed class FrqBridge
 {

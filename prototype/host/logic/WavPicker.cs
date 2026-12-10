@@ -2,7 +2,7 @@ using System.Runtime.InteropServices;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 static class WavPicker
 {

@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // ガイド音。音名は A4 = 440 Hz。録音ファイルへ書く直前に 44.1 kHz のモノラルへ揃える。
 static class RecTone

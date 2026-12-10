@@ -1,4 +1,4 @@
-using Otoasobi;
+using OTOcetera;
 
 namespace OtoParity;
 
@@ -34,7 +34,7 @@ public class PluginTests
         Assert.False(PluginPath.IsId("Sample"));
         Assert.False(PluginPath.IsId(".sample"));
         Assert.False(PluginPath.IsId("sample."));
-        Assert.Equal("sample-checker.plugins.otoasobi.assets", PluginPath.Host("sample.checker"));
+        Assert.Equal("sample-checker.plugins.otocetera.assets", PluginPath.Host("sample.checker"));
         Assert.True(EditorLayout.IsValid(new LayoutNode { Id = "plugin.sample" }));
         Assert.True(EditorLayout.IsValid(new LayoutNode { Id = "plugin.sample.checker" }));
         Assert.False(EditorLayout.IsValid(new LayoutNode { Id = "plugin.Sample" }));
@@ -57,7 +57,7 @@ public class PluginTests
             File.WriteAllText(Path.Combine(outside.FullName, "manifest.json"), """{"title":"外","entry":"../index.html"}""");
             var catalog = PluginCatalog.Load(root.FullName);
             Assert.Equal("sample", Assert.Single(catalog.Items).Id);
-            Assert.Equal("https://sample.plugins.otoasobi.assets", catalog.Items[0].Origin);
+            Assert.Equal("https://sample.plugins.otocetera.assets", catalog.Items[0].Origin);
             Assert.Equal(["escape", "other"], catalog.Errors.OrderBy(name => name, StringComparer.Ordinal).ToArray());
         }
         finally

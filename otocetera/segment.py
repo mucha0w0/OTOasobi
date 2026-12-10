@@ -4,9 +4,9 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from otoasobi.features import FrameTrack, close_short_gaps, runs
-from otoasobi.parser import AFFRICATE, STOP, MoraGroup, Token, rest_layout, speech_chunks, speech_group_chunks
-from otoasobi.phones import SILENCE_LABEL, phone_kind, phone_name
+from otocetera.features import FrameTrack, close_short_gaps, runs
+from otocetera.parser import AFFRICATE, STOP, MoraGroup, Token, rest_layout, speech_chunks, speech_group_chunks
+from otocetera.phones import SILENCE_LABEL, phone_kind, phone_name
 
 
 @dataclass

@@ -1,6 +1,6 @@
 using System.Text.Json;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 製品の名前と保存した名前の並び。名前の変更、削除、順番はここが検査する。
 static class NamedCatalog

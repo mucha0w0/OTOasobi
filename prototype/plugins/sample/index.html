@@ -28,7 +28,7 @@
 
     window.addEventListener("message", (event) => {
       const data = event.data
-      if (!data || data.type !== "otoasobi")
+      if (!data || data.type !== "otocetera")
         return
       if (data.context) {
         const dark = data.context.theme === "dark"
@@ -48,7 +48,7 @@
       const id = String(++request)
       return new Promise((resolve) => {
         pending.set(id, resolve)
-        parent.postMessage(Object.assign({ type: "otoasobi", request: id, op }, extra), "*")
+        parent.postMessage(Object.assign({ type: "otocetera", request: id, op }, extra), "*")
       })
     }
 

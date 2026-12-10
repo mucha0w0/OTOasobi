@@ -1,6 +1,6 @@
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
-using Otoasobi;
+using OTOcetera;
 
 // プレビューの波形だけを、解析プロセスの外で WAV から作る。
 static class WaveRead

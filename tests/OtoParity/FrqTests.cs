@@ -1,5 +1,5 @@
 using System.Buffers.Binary;
-using Otoasobi;
+using OTOcetera;
 
 namespace OtoParity;
 

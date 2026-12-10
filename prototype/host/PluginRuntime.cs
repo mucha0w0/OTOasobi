@@ -1,9 +1,9 @@
 using System.Diagnostics;
 using System.Text;
 using System.Text.Json;
-using Otoasobi;
+using OTOcetera;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 sealed record PluginCall(string Id, string Request, string Op, string Path, string Text, string Encoding, JsonElement? Body);
 
@@ -117,7 +117,7 @@ sealed class PluginRuntime : IDisposable
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
         while (dir != null)
         {
-            if (File.Exists(Path.Combine(dir.FullName, "otoasobi", "worker.py")))
+            if (File.Exists(Path.Combine(dir.FullName, "otocetera", "worker.py")))
                 return dir.FullName;
             dir = dir.Parent;
         }

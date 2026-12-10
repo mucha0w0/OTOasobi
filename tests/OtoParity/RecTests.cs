@@ -1,5 +1,5 @@
 using System.Text;
-using Otoasobi;
+using OTOcetera;
 
 namespace OtoParity;
 
@@ -378,7 +378,7 @@ public class RecTests
         }
 
         var mono = RecTone.ToMono44100(interleaved, 2, inputRate);
-        var path = Path.Combine(Path.GetTempPath(), "otoasobi-take-" + Guid.NewGuid().ToString("N") + ".wav");
+        var path = Path.Combine(Path.GetTempPath(), "otocetera-take-" + Guid.NewGuid().ToString("N") + ".wav");
         try
         {
             WavAudio.Write(path, new WavAudio

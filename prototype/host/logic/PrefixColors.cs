@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 色なしの本体は prefix.map。色は character.yaml の subbanks。
 // 本体の subbanks があるときは、そちらを表の正にして prefix.map を編集時に揃える。

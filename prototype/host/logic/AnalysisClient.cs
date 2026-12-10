@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text.Json;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 sealed class AnalysisClient : IDisposable
 {
@@ -18,7 +18,7 @@ sealed class AnalysisClient : IDisposable
 
     public AnalysisClient()
     {
-        _process = PythonProcess.Start("otoasobi.worker");
+        _process = PythonProcess.Start("otocetera.worker");
         _input = _process.StandardInput;
         _input.NewLine = "\n";
         _process.BeginErrorReadLine();

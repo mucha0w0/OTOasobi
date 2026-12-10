@@ -3,7 +3,7 @@ using System.Text.Json;
 using Windows.Graphics.Imaging;
 using Windows.Storage.Streams;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 sealed class BankBridge
 {

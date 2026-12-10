@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from otoasobi.parser import Token
+from otocetera.parser import Token
 
 # MMS-FA letters only. し/しゃ are [s], ち is [c], つ is [t s], ん is [n], っ is [q].
 _CONS_MMS: dict[str, list[str]] = {

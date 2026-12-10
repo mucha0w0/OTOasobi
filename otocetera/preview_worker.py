@@ -1,6 +1,6 @@
 """プレビューだけを話す常駐プロセス。解析、oto、frq は読み込まない。
 
-ホストは `python -m otoasobi.preview_worker` で起動する。
+ホストは `python -m otocetera.preview_worker` で起動する。
 要求は worker の preview と同じで、溜まった preview は最新だけ計算する。
 """
 
@@ -15,7 +15,7 @@ import traceback
 from collections import OrderedDict, deque
 from collections.abc import Callable
 
-from otoasobi.preview import (
+from otocetera.preview import (
     FilmSkipped,
     film_ready,
     frq_spectrogram,
@@ -24,7 +24,7 @@ from otoasobi.preview import (
     render_preview,
     spectrogram_only,
 )
-from otoasobi.wavload import load_wav
+from otocetera.wavload import load_wav
 
 _WAV_KEEP = 12
 _wavs: OrderedDict[tuple[str, int, int], tuple] = OrderedDict()
@@ -242,7 +242,7 @@ def _dispatch(request: dict) -> None:
 def main() -> None:
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-    threading.Thread(target=_read_stdin, name="otoasobi-preview-stdin", daemon=True).start()
+    threading.Thread(target=_read_stdin, name="otocetera-preview-stdin", daemon=True).start()
     while True:
         line = _pull_line(True)
         if line is None:

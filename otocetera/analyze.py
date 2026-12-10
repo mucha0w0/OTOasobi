@@ -6,9 +6,9 @@ from pathlib import Path
 
 import numpy as np
 
-from otoasobi.breath import apply_leading_breath
-from otoasobi.features import compute_features, loudness_db
-from otoasobi.oto import (
+from otocetera.breath import apply_leading_breath
+from otocetera.features import compute_features, loudness_db
+from otocetera.oto import (
     OTO_INI_NAME,
     OtoSettings,
     _names_for_file,
@@ -24,12 +24,12 @@ from otoasobi.oto import (
     renzoku_oto_lines,
     write_oto_ini,
 )
-from otoasobi.oto_spans import prepare_bank_affixes
-from otoasobi.parser import Token, parse_stem, stem_from_path
-from otoasobi.phones import VOWEL_ONSET_LABELS
-from otoasobi.segment import Span, segment_tokens
-from otoasobi.wavload import load_wav
-from otoasobi.wavs import AnalyzedFile, list_wavs
+from otocetera.oto_spans import prepare_bank_affixes
+from otocetera.parser import Token, parse_stem, stem_from_path
+from otocetera.phones import VOWEL_ONSET_LABELS
+from otocetera.segment import Span, segment_tokens
+from otocetera.wavload import load_wav
+from otocetera.wavs import AnalyzedFile, list_wavs
 
 
 @dataclass
@@ -72,7 +72,7 @@ def analyze_wav(
     engine = "acoustic"
     spans = None
     try:
-        from otoasobi.precision import segment_precision
+        from otocetera.precision import segment_precision
 
         spans, engine = segment_precision(tokens, y, sr, track, duration, on_step)
     except Exception:
@@ -149,8 +149,8 @@ def default_log_path(wav_path: str | Path) -> Path:
     return wav_path.with_suffix(".log.txt")
 
 
-BATCH_TXT_NAME = "OTOasobi_out.txt"
-BATCH_LOG_NAME = "OTOasobi_log.txt"
+BATCH_TXT_NAME = "OTOcetera_out.txt"
+BATCH_LOG_NAME = "OTOcetera_log.txt"
 
 
 def _format_batch(entries: list[tuple[str, list[Span]]], to_text: Callable[[list[Span]], str]) -> str:

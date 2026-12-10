@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 音声へ順にかける処理。リストの並びがかかる順で、Move で入れ替える。
 public abstract class AudioEffect

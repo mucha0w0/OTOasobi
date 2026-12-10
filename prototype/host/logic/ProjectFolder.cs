@@ -1,6 +1,6 @@
 using System.Text;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // トップ画面の「新しいプロジェクト」。
 // 録音から開始は、空の音源フォルダと、その名前の character.txt / character.yaml。

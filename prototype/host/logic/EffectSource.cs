@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // エフェクトの元音声。original にあればそちら、無ければフォルダ直下。
 static class EffectSource

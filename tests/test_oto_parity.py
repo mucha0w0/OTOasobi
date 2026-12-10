@@ -17,8 +17,8 @@ if str(ROOT) not in sys.path:
 
 import numpy as np
 
-from otoasobi.blank import release_blank_seconds
-from otoasobi.oto import (
+from otocetera.blank import release_blank_seconds
+from otocetera.oto import (
     OtoSettings,
     _apply_line,
     _clean_alias_name,
@@ -28,7 +28,7 @@ from otoasobi.oto import (
     number_duplicate_aliases,
     renzoku_oto_lines,
 )
-from otoasobi.segment import Span
+from otocetera.segment import Span
 
 CASES = Path(__file__).with_name("oto_parity.json")
 

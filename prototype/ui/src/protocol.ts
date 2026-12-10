@@ -212,7 +212,7 @@ export type PluginItem = { id: string; title: string; origin: string; entry: str
 export type PluginReply = { type: "plugin"; id: string; request: string; ok: boolean; result: unknown; error: string | null }
 
 export function pluginOrigin(id: string): string {
-  return `https://${id.replaceAll(".", "-")}.plugins.otoasobi.assets`
+  return `https://${id.replaceAll(".", "-")}.plugins.otocetera.assets`
 }
 
 export type FrqViewEvent = {

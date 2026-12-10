@@ -2,7 +2,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // LocalAppData とフォルダ保存で同じ JSON の読み書き。値の検査は呼び出し側。
 static class JsonFiles

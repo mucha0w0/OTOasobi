@@ -12,5 +12,5 @@ if (-not (Test-Path $python)) {
     Write-Error "Create .venv with Python 3.12 first: py -3.12 -m venv .venv"
 }
 
-& $python -m PyInstaller (Join-Path $root "packaging\otoasobi.spec") --noconfirm
-Write-Host "exe: $root\dist\OtoasobiLabel\OtoasobiLabel.exe"
+& $python -m PyInstaller (Join-Path $root "packaging\otocetera.spec") --noconfirm
+Write-Host "exe: $root\dist\OTOceteraLabel\OTOceteraLabel.exe"

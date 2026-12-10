@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // マイクのピークを、レベルメーターの 0（無音）から 1（0 dB）にする。
 static class RecMeter

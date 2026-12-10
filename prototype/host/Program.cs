@@ -2,7 +2,7 @@ using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 using Velopack;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 static class Program
 {

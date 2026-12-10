@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 選んだフォルダの original に、直下の WAV の控えを置く。すでにあるファイルは上書きしない。
 // フォルダ読込み時は、直下と original の WAV を 44100Hz・16bit・モノラルへ揃える。

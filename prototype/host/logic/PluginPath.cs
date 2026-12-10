@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 外部パネルの id と、音源フォルダの中だけに収まる相対パス。
 public static class PluginPath
@@ -30,7 +30,7 @@ public static class PluginPath
         return !dot;
     }
 
-    public static string Host(string id) => id.Replace('.', '-') + ".plugins.otoasobi.assets";
+    public static string Host(string id) => id.Replace('.', '-') + ".plugins.otocetera.assets";
 
     public static string Origin(string id) => "https://" + Host(id);
 

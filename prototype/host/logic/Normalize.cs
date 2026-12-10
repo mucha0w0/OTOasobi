@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // ファイルごとのピークを、指定した dB に揃える。無音はそのまま。
 sealed class NormalizeEffect : AudioEffect

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
-from otoasobi.phones import MmsUnit
+from otocetera.phones import MmsUnit
 
 _LOCK = threading.Lock()
 _BUNDLE = None
@@ -109,7 +109,7 @@ def _checkpoint_sources() -> list[Path]:
         sources.append(Path(xdg) / "torch" / "hub" / "checkpoints" / _CHECKPOINT_NAME)
     local = os.environ.get("LOCALAPPDATA")
     if local:
-        sources.append(Path(local) / "Otoasobi" / "models" / "hub" / "checkpoints" / _CHECKPOINT_NAME)
+        sources.append(Path(local) / "OTOcetera" / "models" / "hub" / "checkpoints" / _CHECKPOINT_NAME)
     return sources
 
 
@@ -127,7 +127,7 @@ def ensure_mms_checkpoint() -> bool:
     _discard_partials(dest.parent)
     local = os.environ.get("LOCALAPPDATA")
     if local:
-        _discard_partials(Path(local) / "Otoasobi" / "models" / "hub" / "checkpoints")
+        _discard_partials(Path(local) / "OTOcetera" / "models" / "hub" / "checkpoints")
     return True
 
 

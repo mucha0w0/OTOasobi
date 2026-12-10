@@ -1,6 +1,6 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
-// ブランクの右脚。計算は otoasobi/blank.py の release_blank_seconds に合わせる。
+// ブランクの右脚。計算は otocetera/blank.py の release_blank_seconds に合わせる。
 static class BlankRelease
 {
     const double AttackSkipS = 0.050;

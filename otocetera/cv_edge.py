@@ -14,9 +14,9 @@ from __future__ import annotations
 
 import numpy as np
 
-from otoasobi.features import FrameTrack, close_short_gaps, local_edge_cues, runs
-from otoasobi.parser import Token
-from otoasobi.segment import sibilant_release
+from otocetera.features import FrameTrack, close_short_gaps, local_edge_cues, runs
+from otocetera.parser import Token
+from otocetera.segment import sibilant_release
 
 _STEP = 0.002
 _SLACK = 0.04

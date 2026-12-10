@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // UTAU の character.txt / readme.txt と、OpenUTAU の character.yaml。
 // text_file_encoding は character.txt、prefix.map、oto.ini のバイトから決める。

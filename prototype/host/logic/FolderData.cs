@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 public sealed class PhoneSpan
 {

@@ -1,9 +1,9 @@
 using System.Buffers.Binary;
 using System.Globalization;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
-// UTAU の FREQ0003。otoasobi/frq.py と同じ並び。高さ 0 は音程なし。
+// UTAU の FREQ0003。otocetera/frq.py と同じ並び。高さ 0 は音程なし。
 public sealed class FrqFile
 {
     public const int MaxFrames = 5_000_000;

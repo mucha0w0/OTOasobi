@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // oto.ini の位置。計算は oto.py の mono_oto_line / renzoku_oto_line / cvvc_oto_lines に合わせる。
 // 各値はファイル先頭からの秒で、設定スライダーを動かすたびに引き直す。

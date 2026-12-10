@@ -17,7 +17,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from otoasobi.features import (
+from otocetera.features import (
     _display_fft,
     _display_window,
     _mel_filterbank,

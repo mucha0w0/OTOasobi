@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from otoasobi.analyze import (
+from otocetera.analyze import (
     Analysis,
     analyze_wav,
     default_log_path,
@@ -35,10 +35,10 @@ from otoasobi.analyze import (
     write_label_txt,
     write_log_txt,
 )
-from otoasobi.features import LOUDNESS_RANGE_DB, loudness_db, mel_spectrogram, spectrogram_tone
-from otoasobi.parser import FilenameError
-from otoasobi.phones import KIND_RGB, SILENCE_LABEL, phone_kind
-from otoasobi.segment import Span
+from otocetera.features import LOUDNESS_RANGE_DB, loudness_db, mel_spectrogram, spectrogram_tone
+from otocetera.parser import FilenameError
+from otocetera.phones import KIND_RGB, SILENCE_LABEL, phone_kind
+from otocetera.segment import Span
 
 LEFT_AXIS_WIDTH = 52
 
@@ -490,7 +490,7 @@ class WarmupWorker(QThread):
 
     def run(self) -> None:
         try:
-            from otoasobi.precision import warmup
+            from otocetera.precision import warmup
 
             self.done.emit(bool(warmup()))
         except Exception:

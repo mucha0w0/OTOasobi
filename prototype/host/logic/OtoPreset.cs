@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 設定スライダーの値。初めは初期値があり、名前の変更と削除は LocalAppData に残す。
 sealed class OtoPreset : INamedPreset

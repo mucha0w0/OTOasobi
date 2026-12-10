@@ -10,7 +10,7 @@ ready は、1 ファイルの解析が終わったとき。応答の files よ�
 応答: {"id": 1, "ok": true, "files": [...], "notice": "..."}
       {"id": 1, "ok": false, "error": "..."}
 
-analyze は oto.ini を書かない。区間はホストの save で OTOasobi.otoasobi に残す。
+analyze は oto.ini を書かない。区間はホストの save で OTOcetera.otocetera に残す。
 要求: {"id": 6, "cmd": "otoSpans", "path": "C:/音声フォルダ", "only": null}
 otoSpans は、そのフォルダの oto.ini から区間を作る。音響の解析はしない。oto.ini は書かない。
 only がファイル名、またはその配列のときは、その WAV だけ。行が無い WAV は files に入らない。
@@ -42,7 +42,7 @@ CVVC の lead は単独音と同じ形の config。発音の先頭の音素だ�
 CVVC の consonant_ms と blank は通常音素。overlap は子音ラベルから 0〜1 で、0 が子音の開始、1 が先行発声。負の秒は使わない。
 CVVC の vc_offset_ms と vc_overlap は子音音素で、連続音のオフセットとオーバーラップと同じ。母音音素もこの 2 つを使う。vc_consonant と vc_blank は子音ラベルから 0〜1。
 blank の 0 は音量の上辺の右端。正は減衰側、負は手前へ、その秒数だけずらす。子音部とブランクは単独音と連続音と CVVC の通常音素で同じ。
-応答の txt は oto.ini。parts があるときは、その順のエイリアスを 1 つのファイルに足す。write は logs の既定が true なので、全区間を OTOasobi_log.txt、母音始まりを OTOasobi_out.txt に書く。sync は logs を false にして、この 2 ファイルは書かない。
+応答の txt は oto.ini。parts があるときは、その順のエイリアスを 1 つのファイルに足す。write は logs の既定が true なので、全区間を OTOcetera_log.txt、母音始まりを OTOcetera_out.txt に書く。sync は logs を false にして、この 2 ファイルは書かない。
 画面で区間を直したあとは save が保存データを更新し、write が oto.ini を計算して書く。
 write の adjustments は、ドラッグで直した位置。file、index、alias と、直した点だけの秒。無い点は自動推定のまま。name は手で直したエイリアス。編集印の * は oto.ini に書かない。
 要求: {"id": 5, "cmd": "frq", "folder": "C:/音声フォルダ", "mode": "all", "only": null, "clear": null}
@@ -67,20 +67,20 @@ from pathlib import Path
 # torch.hub の進捗表示は改行しない。標準エラーのパイプが埋まると、音素対応のまま止まる。
 os.environ.setdefault("TQDM_DISABLE", "1")
 
-from otoasobi.analyze import (
+from otocetera.analyze import (
     AnalysisCancelled,
     analyze_folder_files,
     analyze_wav,
     export_folder,
     skipped_notice,
 )
-from otoasobi.cache import file_from_mapping, file_to_mapping, merge_cache, read_cache
-from otoasobi.frq import write_folder_frq
-from otoasobi.oto import adjustments_from, oto_settings_from
-from otoasobi.oto_spans import oto_span_files
-from otoasobi.parser import FilenameError
-from otoasobi.preview_worker import preview_payload
-from otoasobi.wavs import AnalyzedFile
+from otocetera.cache import file_from_mapping, file_to_mapping, merge_cache, read_cache
+from otocetera.frq import write_folder_frq
+from otocetera.oto import adjustments_from, oto_settings_from
+from otocetera.oto_spans import oto_span_files
+from otocetera.parser import FilenameError
+from otocetera.preview_worker import preview_payload
+from otocetera.wavs import AnalyzedFile
 
 
 def _respond(payload: dict) -> None:
@@ -674,7 +674,7 @@ def _dispatch(request: dict) -> None:
 def main() -> None:
     sys.stdin.reconfigure(encoding="utf-8")
     sys.stdout.reconfigure(encoding="utf-8", newline="\n")
-    threading.Thread(target=_read_stdin, name="otoasobi-stdin", daemon=True).start()
+    threading.Thread(target=_read_stdin, name="otocetera-stdin", daemon=True).start()
     while True:
         line = _pull_line(True)
         if line is None:

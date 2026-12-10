@@ -658,8 +658,8 @@ export function EditorView(props: EditorProps) {
         </div>
       ) : (
         <main className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center">
-          <h1 className="text-2xl font-semibold">オトアソビ</h1>
-          <p className="text-sm text-[var(--muted)]">OTOasobi</p>
+          <h1 className="text-2xl font-semibold">オトセトラ</h1>
+          <p className="text-sm text-[var(--muted)]">OTOcetera</p>
           <div className="mt-2 flex flex-col gap-2">
             <button
               type="button"

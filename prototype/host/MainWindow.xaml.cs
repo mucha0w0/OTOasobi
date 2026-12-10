@@ -1,12 +1,12 @@
 using System.Runtime.InteropServices;
 using Microsoft.UI.Windowing;
-using Otoasobi;
+using OTOcetera;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 using Windows.UI;
 using WinRT.Interop;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 public sealed partial class MainWindow : Window
 {
@@ -21,8 +21,8 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        Title = "オトアソビ";
-        AppWindow.Title = "オトアソビ";
+        Title = "オトセトラ";
+        AppWindow.Title = "オトセトラ";
         if (AppWindow.Presenter is OverlappedPresenter presenter)
             KeepMinimum(presenter);
 

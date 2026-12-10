@@ -4,7 +4,7 @@ using Windows.Media.Core;
 using Windows.Media.Playback;
 using Windows.Storage.Streams;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // メモリ上の WAV を再生する。ファイルには書き出さない。
 sealed class PreviewPlayer : IDisposable

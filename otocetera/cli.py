@@ -1,20 +1,20 @@
 import sys
 from pathlib import Path
 
-from otoasobi.analyze import (
+from otocetera.analyze import (
     analyze_wav,
     default_log_path,
     default_txt_path,
     write_label_txt,
     write_log_txt,
 )
-from otoasobi.features import loudness_db
-from otoasobi.oto import mono_oto_lines
+from otocetera.features import loudness_db
+from otocetera.oto import mono_oto_lines
 
 
 def main() -> None:
     if len(sys.argv) < 2:
-        print("usage: python -m otoasobi.cli <file.wav>")
+        print("usage: python -m otocetera.cli <file.wav>")
         sys.exit(1)
     path = Path(sys.argv[1])
     analysis = analyze_wav(path)

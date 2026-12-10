@@ -41,9 +41,9 @@ from pathlib import Path
 
 import numpy as np
 
-from otoasobi.blank import release_blank_seconds
-from otoasobi.phones import BREATH_LABEL, SILENCE_LABEL, VOWEL_ONSET_LABELS
-from otoasobi.segment import Span
+from otocetera.blank import release_blank_seconds
+from otocetera.phones import BREATH_LABEL, SILENCE_LABEL, VOWEL_ONSET_LABELS
+from otocetera.segment import Span
 
 # 母音開始の後に置く子音部。画面の初期値。
 PAD_MS = 200.0

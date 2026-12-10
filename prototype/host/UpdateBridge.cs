@@ -1,9 +1,9 @@
-using Otoasobi;
+using OTOcetera;
 using Velopack;
 using Velopack.Exceptions;
 using Velopack.Sources;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 sealed class UpdateBridge
 {

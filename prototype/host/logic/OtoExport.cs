@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 sealed record OtoExport(
     double OffsetMs,

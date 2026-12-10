@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // マイク、再生先、ガイド音はマシンの設定。音源フォルダには置かない。
 sealed class RecAppSettings

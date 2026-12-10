@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 import numpy as np
 import soundfile as sf
 
-from otoasobi.frq import (
+from otocetera.frq import (
     HOP,
     clear_preutterance,
     correct_steep_octaves,

@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // ドラッグで直した oto.ini の位置。自動推定は OtoMarks、ここは上書きだけを載せる。
 // 時刻はファイル先頭からの秒。書き出しは oto.py の apply_file_adjustments と同じ手順。

@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // ブランクの位置用。features.loudness_db と、load_wav のピーク正規化に合わせる。
 static class FileLoudness

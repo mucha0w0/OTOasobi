@@ -1,4 +1,4 @@
-using Otoasobi;
+using OTOcetera;
 
 namespace OtoParity;
 
@@ -12,8 +12,8 @@ public class ProjectLayoutTests
         try
         {
             var path = Path.Combine(directory, "project-layouts.json");
-            var first = Path.Combine(directory, "one.otoasobi");
-            var second = Path.Combine(directory, "two.otoasobi");
+            var first = Path.Combine(directory, "one.otocetera");
+            var second = Path.Combine(directory, "two.otocetera");
             var wave = new LayoutNode { Id = "wave" };
             ProjectLayoutStore.Save(path, first, wave, keepRatios: true);
             ProjectLayoutStore.Save(path, second, null, keepRatios: false);
@@ -24,7 +24,7 @@ public class ProjectLayoutTests
             Assert.True(ProjectLayoutStore.TryLoad(path, second, out root, out keep));
             Assert.Null(root);
             Assert.False(keep);
-            Assert.False(ProjectLayoutStore.TryLoad(path, Path.Combine(directory, "missing.otoasobi"), out _, out _));
+            Assert.False(ProjectLayoutStore.TryLoad(path, Path.Combine(directory, "missing.otocetera"), out _, out _));
 
             ProjectLayoutStore.Save(path, first, new LayoutNode { Id = "nope" }, false);
             Assert.False(ProjectLayoutStore.TryLoad(path, first, out _, out _));

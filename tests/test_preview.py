@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from otoasobi import preview as preview_module  # noqa: E402
-from otoasobi.preview import (  # noqa: E402
+from otocetera import preview as preview_module  # noqa: E402
+from otocetera.preview import (  # noqa: E402
     _LUT,
     FILM_KEEP,
     INDEX_COLUMNS,

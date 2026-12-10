@@ -1,5 +1,5 @@
 using System.Text.Json;
-using Otoasobi;
+using OTOcetera;
 
 namespace OtoParity;
 

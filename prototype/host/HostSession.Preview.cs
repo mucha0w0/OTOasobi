@@ -2,13 +2,13 @@ using System.Globalization;
 using System.Text;
 using System.Text.Json;
 using Microsoft.UI.Dispatching;
-using Otoasobi;
+using OTOcetera;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 sealed partial class HostSession
 {

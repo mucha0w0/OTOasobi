@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // プリセット名の判定。画面のダイアログは配布画面側にある。
 static class PresetUi

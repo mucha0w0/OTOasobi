@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 声より下の低い音を落とす。空調の音や、マイクスタンドの振動向け。
 // カットオフは -3 dB の位置。12 dB/oct は 2 次、24 dB/oct は 4 次のバターワース。

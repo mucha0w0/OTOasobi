@@ -1,4 +1,4 @@
-"""フォルダの作業ファイル OTOasobi.otoasobi に区間を残す。
+"""フォルダの作業ファイル OTOcetera.otocetera に区間を残す。
 
 作業中の原音設定と録音の選択も同じファイル。中身は JSON。
 次回同じフォルダを開いたときは、この区間を読み、WAV は再解析しない。
@@ -12,14 +12,14 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
-from otoasobi.segment import Span
-from otoasobi.wavs import AnalyzedFile, list_wavs
+from otocetera.segment import Span
+from otocetera.wavs import AnalyzedFile, list_wavs
 
-PROJECT_NAME = "OTOasobi.otoasobi"
+PROJECT_NAME = "OTOcetera.otocetera"
 PROJECT_VERSION = 1
 CACHE_VERSION = 1
 LEGACY_CACHE_NAMES = ("OTOasobi_cache.json", "OTOasibi_cache.json")
-_FILE_LABEL = "OTOasobi.otoasobi"
+_FILE_LABEL = "OTOcetera.otocetera"
 
 
 @dataclass
@@ -282,7 +282,7 @@ def _update_locked(path: Path, change) -> None:
                     raise RuntimeError("作業ファイルの形式が違います。")
                 document = loaded
             if not isinstance(document.get("version"), int) or document["version"] > PROJECT_VERSION:
-                raise RuntimeError("この保存データは、いまの OTOasobi では読めません。")
+                raise RuntimeError("この保存データは、いまの OTOcetera では読めません。")
             document["version"] = PROJECT_VERSION
             change(document)
             text = json.dumps(document, ensure_ascii=False, indent=2) + "\n"

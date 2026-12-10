@@ -1,6 +1,6 @@
-using Otoasobi;
+using OTOcetera;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 // スライダー、プリセット、oto.ini の材料。数値の計算は製品の OtoMarks と OtoExport。
 sealed class OtoBridge

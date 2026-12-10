@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // フォルダ読込み時に、WAV を 44100Hz・16bit・モノラルへ書き換える。
 // すでにその形式の PCM は開くだけで、書き戻さない。

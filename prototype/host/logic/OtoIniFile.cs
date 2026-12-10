@@ -1,7 +1,7 @@
 using System.Globalization;
 using System.Text;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // フォルダの oto.ini を読み、1 ファイル分の OtoMark にする。書き戻しは 1 行ずつ。
 // 更新時刻と長さが同じあいだは、読み直さない。

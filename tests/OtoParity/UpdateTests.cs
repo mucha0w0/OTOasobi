@@ -8,43 +8,43 @@ public class UpdateTests
     [Fact]
     public void BetaInstallFollowsPrereleases()
     {
-        Assert.True(Otoasobi.ReleaseTrack.IncludesPrerelease("0.1.0-beta.1"));
-        Assert.True(Otoasobi.ReleaseTrack.IncludesPrerelease("0.1.0-beta.1+abcdef"));
-        Assert.False(Otoasobi.ReleaseTrack.IncludesPrerelease("0.1.0"));
-        Assert.False(Otoasobi.ReleaseTrack.IncludesPrerelease("0.1.0+abcdef"));
-        Assert.False(Otoasobi.ReleaseTrack.IncludesPrerelease(null));
-        Assert.Equal("0.1.0-beta.1", Otoasobi.ReleaseTrack.ProductVersion("0.1.0-beta.1+abcdef"));
-        Assert.Equal("0.1.0", Otoasobi.ReleaseTrack.ProductVersion("0.1.0"));
-        Assert.Equal("", Otoasobi.ReleaseTrack.ProductVersion(null));
+        Assert.True(OTOcetera.ReleaseTrack.IncludesPrerelease("0.1.0-beta.1"));
+        Assert.True(OTOcetera.ReleaseTrack.IncludesPrerelease("0.1.0-beta.1+abcdef"));
+        Assert.False(OTOcetera.ReleaseTrack.IncludesPrerelease("0.1.0"));
+        Assert.False(OTOcetera.ReleaseTrack.IncludesPrerelease("0.1.0+abcdef"));
+        Assert.False(OTOcetera.ReleaseTrack.IncludesPrerelease(null));
+        Assert.Equal("0.1.0-beta.1", OTOcetera.ReleaseTrack.ProductVersion("0.1.0-beta.1+abcdef"));
+        Assert.Equal("0.1.0", OTOcetera.ReleaseTrack.ProductVersion("0.1.0"));
+        Assert.Equal("", OTOcetera.ReleaseTrack.ProductVersion(null));
     }
 
     [Fact]
     public void EngineNeedSkipsPartsWhoseHashAndFileMatch()
     {
-        var remote = new Otoasobi.EngineManifest
+        var remote = new OTOcetera.EngineManifest
         {
             PythonSha256 = "aaa",
             ModelSha256 = "bbb",
         };
-        var ready = Otoasobi.EngineNeed.Missing(
+        var ready = OTOcetera.EngineNeed.Missing(
             remote,
-            new Otoasobi.EngineState { PythonSha256 = "AAA", ModelSha256 = "bbb" },
+            new OTOcetera.EngineState { PythonSha256 = "AAA", ModelSha256 = "bbb" },
             pythonExists: true,
             modelExists: true);
         Assert.False(ready.Python);
         Assert.False(ready.Model);
 
-        var model = Otoasobi.EngineNeed.Missing(
+        var model = OTOcetera.EngineNeed.Missing(
             remote,
-            new Otoasobi.EngineState { PythonSha256 = "aaa", ModelSha256 = "old" },
+            new OTOcetera.EngineState { PythonSha256 = "aaa", ModelSha256 = "old" },
             pythonExists: true,
             modelExists: true);
         Assert.False(model.Python);
         Assert.True(model.Model);
 
-        var missingFile = Otoasobi.EngineNeed.Missing(
+        var missingFile = OTOcetera.EngineNeed.Missing(
             remote,
-            new Otoasobi.EngineState { PythonSha256 = "aaa", ModelSha256 = "bbb" },
+            new OTOcetera.EngineState { PythonSha256 = "aaa", ModelSha256 = "bbb" },
             pythonExists: false,
             modelExists: true);
         Assert.True(missingFile.Python);
@@ -54,7 +54,7 @@ public class UpdateTests
     [Fact]
     public void PromptListsOnlyThePartsThatWillDownload()
     {
-        var prompt = Otoasobi.UpdatePromptBuilder.Build(
+        var prompt = OTOcetera.UpdatePromptBuilder.Build(
             "0.2.0",
             12 * 1024 * 1024,
             needPython: true,
@@ -70,7 +70,7 @@ public class UpdateTests
         Assert.Contains("高精度エンジン（800 MB）", prompt.Body);
         Assert.Contains("音声モデル（1.2 GB）", prompt.Body);
 
-        var prepare = Otoasobi.UpdatePromptBuilder.Build(
+        var prepare = OTOcetera.UpdatePromptBuilder.Build(
             null,
             0,
             needPython: true,
@@ -87,26 +87,26 @@ public class UpdateTests
     [Fact]
     public async Task InstallZipKeepsPythonAndRejectsABadHash()
     {
-        var root = Path.Combine(Path.GetTempPath(), "otoasobi-update-test", Guid.NewGuid().ToString("n"));
+        var root = Path.Combine(Path.GetTempPath(), "otocetera-update-test", Guid.NewGuid().ToString("n"));
         Directory.CreateDirectory(root);
         try
         {
             var zip = await ZipWithPython(root, nested: false);
             var sha = await Sha256(zip);
             var engine = Path.Combine(root, "engine");
-            await Otoasobi.EngineInstaller.InstallZipAsync(zip, sha, engine, new FileInfo(zip).Length, null);
+            await OTOcetera.EngineInstaller.InstallZipAsync(zip, sha, engine, new FileInfo(zip).Length, null);
             Assert.Equal("python", await File.ReadAllTextAsync(Path.Combine(engine, "python.exe")));
 
             var nestedZip = await ZipWithPython(root, nested: true);
             var nestedSha = await Sha256(nestedZip);
             var nestedEngine = Path.Combine(root, "nested");
-            await Otoasobi.EngineInstaller.InstallZipAsync(nestedZip, nestedSha, nestedEngine, 0, null);
+            await OTOcetera.EngineInstaller.InstallZipAsync(nestedZip, nestedSha, nestedEngine, 0, null);
             Assert.True(File.Exists(Path.Combine(nestedEngine, "python.exe")));
             Assert.Equal("dll", await File.ReadAllTextAsync(Path.Combine(nestedEngine, "python312.dll")));
 
             var rejected = Path.Combine(root, "rejected");
             await Assert.ThrowsAsync<InvalidDataException>(() =>
-                Otoasobi.EngineInstaller.InstallZipAsync(zip, "deadbeef", rejected, 0, null));
+                OTOcetera.EngineInstaller.InstallZipAsync(zip, "deadbeef", rejected, 0, null));
             Assert.False(Directory.Exists(rejected));
         }
         finally
@@ -118,7 +118,7 @@ public class UpdateTests
     [Fact]
     public void EnginePackExpandsTheManifestFiles()
     {
-        var root = Path.Combine(Path.GetTempPath(), "otoasobi-engine-pack-" + Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(Path.GetTempPath(), "otocetera-engine-pack-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         string? expanded = null;
         try
@@ -127,19 +127,19 @@ public class UpdateTests
             Directory.CreateDirectory(source);
             File.WriteAllText(Path.Combine(source, "engine.json"), """
                 {
-                  "python": "OtoasobiEngine.zip",
+                  "python": "OTOceteraEngine.zip",
                   "pythonSha256": "abc",
                   "model": "mms-fa-model.pt",
                   "modelSha256": "def"
                 }
                 """);
-            File.WriteAllText(Path.Combine(source, "OtoasobiEngine.zip"), "zip");
+            File.WriteAllText(Path.Combine(source, "OTOceteraEngine.zip"), "zip");
             File.WriteAllText(Path.Combine(source, "mms-fa-model.pt"), "model");
             var package = Path.Combine(root, "pack.zip");
             ZipFile.CreateFromDirectory(source, package);
 
-            expanded = Otoasobi.EnginePack.Materialize(package);
-            var release = Otoasobi.EngineRelease.ReadFolder(expanded);
+            expanded = OTOcetera.EnginePack.Materialize(package);
+            var release = OTOcetera.EngineRelease.ReadFolder(expanded);
             Assert.Equal("zip", File.ReadAllText(release.PythonLocation));
             Assert.Equal("model", File.ReadAllText(release.ModelLocation));
         }
@@ -154,27 +154,27 @@ public class UpdateTests
     [Fact]
     public void EngineFolderNamesComeFromTheManifest()
     {
-        var root = Path.Combine(Path.GetTempPath(), "otoasobi-engine-folder-" + Guid.NewGuid().ToString("N"));
+        var root = Path.Combine(Path.GetTempPath(), "otocetera-engine-folder-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(root);
         try
         {
             File.WriteAllText(Path.Combine(root, "engine.json"), """
                 {
-                  "python": "OtoasobiEngine.zip",
+                  "python": "OTOceteraEngine.zip",
                   "pythonSha256": "abc",
                   "model": "mms-fa-model.pt",
                   "modelSha256": "def"
                 }
                 """);
-            File.WriteAllText(Path.Combine(root, "OtoasobiEngine.zip"), "zip");
+            File.WriteAllText(Path.Combine(root, "OTOceteraEngine.zip"), "zip");
             File.WriteAllText(Path.Combine(root, "mms-fa-model.pt"), "model");
 
-            var release = Otoasobi.EngineRelease.ReadFolder(root);
-            Assert.Equal(Path.Combine(root, "OtoasobiEngine.zip"), release.PythonLocation);
+            var release = OTOcetera.EngineRelease.ReadFolder(root);
+            Assert.Equal(Path.Combine(root, "OTOceteraEngine.zip"), release.PythonLocation);
             Assert.Equal(Path.Combine(root, "mms-fa-model.pt"), release.ModelLocation);
 
             File.Delete(Path.Combine(root, "mms-fa-model.pt"));
-            Assert.Throws<IOException>(() => Otoasobi.EngineRelease.ReadFolder(root));
+            Assert.Throws<IOException>(() => OTOcetera.EngineRelease.ReadFolder(root));
         }
         finally
         {

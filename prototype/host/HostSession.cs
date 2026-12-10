@@ -3,12 +3,12 @@ using System.Reflection;
 using System.Text;
 using System.Text.Json;
 using Microsoft.UI.Dispatching;
-using Otoasobi;
+using OTOcetera;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.Web.WebView2.Core;
 using WinRT.Interop;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 sealed partial class HostSession : IDisposable
 {
@@ -211,7 +211,7 @@ sealed partial class HostSession : IDisposable
         _drop = FileDrop.Attach(owner, path => _ = InstallDroppedAsync(path));
         _view.CoreWebView2.NavigationCompleted += (_, _) => _drop?.Register(owner);
         MapPlugins();
-        var url = Environment.GetEnvironmentVariable("OTOASOBI_UI_URL");
+        var url = Environment.GetEnvironmentVariable("OTOCETERA_UI_URL");
         if (!string.IsNullOrWhiteSpace(url))
         {
             _view.Source = new Uri(url);
@@ -220,10 +220,10 @@ sealed partial class HostSession : IDisposable
 
         var ui = Path.Combine(AppContext.BaseDirectory, "ui");
         _view.CoreWebView2.SetVirtualHostNameToFolderMapping(
-            "otoasobi.assets",
+            "otocetera.assets",
             ui,
             CoreWebView2HostResourceAccessKind.Deny);
-        _view.Source = new Uri("https://otoasobi.assets/index.html");
+        _view.Source = new Uri("https://otocetera.assets/index.html");
     }
 
     public void Dispose()

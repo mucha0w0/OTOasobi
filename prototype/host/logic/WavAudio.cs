@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // プロジェクト直下へ書き戻すための WAV。チャンネル数、サンプリング周波数、ビット数を保つ。
 sealed class WavAudio

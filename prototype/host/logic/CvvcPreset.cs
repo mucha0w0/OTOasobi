@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // CVVC の通常音素と子音音素。単独音のプリセットとは別のファイルに残す。
 sealed class CvvcPreset : INamedPreset

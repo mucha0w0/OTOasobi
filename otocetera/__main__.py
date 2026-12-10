@@ -1,4 +1,4 @@
-from otoasobi.gui import main
+from otocetera.gui import main
 
 if __name__ == "__main__":
     main()

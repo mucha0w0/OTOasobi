@@ -1,6 +1,6 @@
 ﻿# Stage the acoustic runtime into a dotnet publish folder, and the precision
 # engine (CPU torch, torchaudio 2.8, Praat, MMS weights) beside it.
-#   dotnet publish prototype/host/Otoasobi.csproj -c Release -r win-x64 --self-contained true -o publish
+#   dotnet publish prototype/host/OTOcetera.csproj -c Release -r win-x64 --self-contained true -o publish
 #   powershell -File scripts/stage_release.ps1 -PublishDir publish -OutputDir engine-dist
 
 param(
@@ -19,7 +19,7 @@ if ([string]::IsNullOrWhiteSpace($OutputDir)) {
 }
 $PublishDir = (Resolve-Path $PublishDir).Path
 $OutputDir = [IO.Path]::GetFullPath($OutputDir)
-$CacheDir = Join-Path ([IO.Path]::GetTempPath()) "otoasobi-stage"
+$CacheDir = Join-Path ([IO.Path]::GetTempPath()) "otocetera-stage"
 $ModelUrl = "https://dl.fbaipublicfiles.com/mms/torchaudio/ctc_alignment_mling_uroman/model.pt"
 $AcousticRequirements = Join-Path $root "requirements-acoustic.txt"
 $EngineRequirements = Join-Path $root "requirements-release.txt"
@@ -59,14 +59,14 @@ function Remove-Pycache([string]$Path) {
     Get-ChildItem $Path -Recurse -Directory -Filter __pycache__ | Remove-Item -Recurse -Force
 }
 
-function Copy-Otoasobi([string]$Destination) {
-    $target = Join-Path $Destination "otoasobi"
+function Copy-OTOcetera([string]$Destination) {
+    $target = Join-Path $Destination "otocetera"
     if (Test-Path $target) {
         Remove-Item $target -Recurse -Force
     }
     New-Item -ItemType Directory -Path $target | Out-Null
     $skip = @("gui.py", "cli.py", "__main__.py")
-    Get-ChildItem (Join-Path $root "otoasobi") -Filter *.py |
+    Get-ChildItem (Join-Path $root "otocetera") -Filter *.py |
         Where-Object { $skip -notcontains $_.Name } |
         Copy-Item -Destination $target
 }
@@ -116,7 +116,7 @@ function Install-EmbedPython {
     }
 
     # ._pth があると PYTHONPATH は無視される。site-packages の .pth で足し直す。
-    $hook = Join-Path $Destination "Lib\site-packages\otoasobi-pythonpath.pth"
+    $hook = Join-Path $Destination "Lib\site-packages\otocetera-pythonpath.pth"
     $hookLine = 'import os, sys; extra = os.environ.get("PYTHONPATH") or ""; extra and [sys.path.append(item) for item in extra.split(os.pathsep) if item and item not in sys.path]'
     Save-Utf8 $hook ($hookLine + "`n")
     return $python
@@ -124,7 +124,7 @@ function Install-EmbedPython {
 
 function Test-ReusedEngine([string]$Directory) {
     $manifestPath = Join-Path $Directory "engine.json"
-    $zip = Join-Path $Directory "OtoasobiEngine.zip"
+    $zip = Join-Path $Directory "OTOceteraEngine.zip"
     $model = Join-Path $Directory "mms-fa-model.pt"
     if (-not (Test-Path $manifestPath) -or -not (Test-Path $zip) -or -not (Test-Path $model)) {
         return $false
@@ -149,7 +149,7 @@ function Write-EngineManifest {
     $modelSize = (Get-Item $ModelPath).Length
     $meta = [ordered]@{
         version = $Version
-        python = "OtoasobiEngine.zip"
+        python = "OTOceteraEngine.zip"
         pythonSha256 = $pythonHash
         pythonSize = $pythonSize
         model = "mms-fa-model.pt"
@@ -160,8 +160,8 @@ function Write-EngineManifest {
 }
 
 function Write-EnginePack([string]$Directory) {
-    $pack = Join-Path $Directory "OtoasobiEnginePack.zip"
-    $names = @("engine.json", "OtoasobiEngine.zip", "mms-fa-model.pt")
+    $pack = Join-Path $Directory "OTOceteraEnginePack.zip"
+    $names = @("engine.json", "OTOceteraEngine.zip", "mms-fa-model.pt")
     if (Test-Path $pack) {
         Remove-Item $pack -Force
     }
@@ -196,12 +196,12 @@ if (-not (Test-Path $PublishDir)) {
 }
 New-Item -ItemType Directory -Path $OutputDir -Force | Out-Null
 
-Copy-Otoasobi $PublishDir
+Copy-OTOcetera $PublishDir
 $acousticPython = Install-EmbedPython (Join-Path $PublishDir "python") $AcousticRequirements
 $savedPath = $env:PYTHONPATH
 $env:PYTHONPATH = $PublishDir
 try {
-    Invoke-Native { & $acousticPython -c "import otoasobi.worker" } "音響エンジンの確認に失敗しました。"
+    Invoke-Native { & $acousticPython -c "import otocetera.worker" } "音響エンジンの確認に失敗しました。"
 }
 finally {
     $env:PYTHONPATH = $savedPath
@@ -212,7 +212,7 @@ if ($SkipEngine) {
     return
 }
 
-$zipPath = Join-Path $OutputDir "OtoasobiEngine.zip"
+$zipPath = Join-Path $OutputDir "OTOceteraEngine.zip"
 $modelPath = Join-Path $OutputDir "mms-fa-model.pt"
 if ($ReuseEngine -and (Test-ReusedEngine $OutputDir)) {
     Assert-GitHubSize $zipPath
@@ -228,7 +228,7 @@ try {
     $env:PYTHONPATH = $null
     Invoke-Native { & $enginePython -c "import torch, torchaudio, parselmouth; from torchaudio.pipelines import MMS_FA" } "高精度エンジンの確認に失敗しました。"
     $env:PYTHONPATH = $PublishDir
-    Invoke-Native { & $enginePython -c "import otoasobi.worker" } "高精度エンジンから解析を読み込めませんでした。"
+    Invoke-Native { & $enginePython -c "import otocetera.worker" } "高精度エンジンから解析を読み込めませんでした。"
 }
 finally {
     $env:PYTHONPATH = $savedPath

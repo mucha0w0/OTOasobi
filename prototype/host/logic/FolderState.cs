@@ -2,14 +2,14 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 音源フォルダの作業状態。作業中の原音設定、録音の選択、解析の区間を 1 ファイルに置く。
 // 中身は JSON。拡張子だけ独自。
 static class FolderState
 {
-    public const string FileName = "OTOasobi.otoasobi";
-    public const string Extension = ".otoasobi";
+    public const string FileName = "OTOcetera.otocetera";
+    public const string Extension = ".otocetera";
     public const int Version = 1;
 
     static string? Bound;
@@ -167,7 +167,7 @@ static class FolderState
             return NewDocument();
         var node = JsonNode.Parse(text) as JsonObject ?? throw new JsonException("作業ファイルの形式が違います。");
         if (node["version"] is JsonValue version && version.TryGetValue<int>(out var number) && number > Version)
-            throw new InvalidDataException("この保存データは、いまの OTOasobi では読めません。");
+            throw new InvalidDataException("この保存データは、いまの OTOcetera では読めません。");
         node["version"] = Version;
         return node;
     }

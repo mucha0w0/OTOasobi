@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // UTAU の prefix.map。1 行が C1 から B7 までの 1 音で、列は音名、前、後。
 static class PrefixMap

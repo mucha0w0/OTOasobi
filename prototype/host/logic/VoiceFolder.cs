@@ -1,6 +1,6 @@
 using System.Text.Json.Nodes;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 音源フォルダの直下にある音階フォルダ。original は控えなので候補にしない。
 static class VoiceFolder

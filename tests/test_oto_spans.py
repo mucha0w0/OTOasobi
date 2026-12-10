@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from otoasobi.oto_spans import alias_affixes, oto_span_files, spans_from_oto
-from otoasobi.phones import SILENCE_LABEL
+from otocetera.oto_spans import alias_affixes, oto_span_files, spans_from_oto
+from otocetera.phones import SILENCE_LABEL
 
 
 def _shown(

@@ -1,9 +1,9 @@
 {
   "profiles": {
-    "Otoasobi": {
+    "OTOcetera": {
       "commandName": "Project",
       "environmentVariables": {
-        "OTOASOBI_UI_URL": "http://localhost:5173"
+        "OTOCETERA_UI_URL": "http://localhost:5173"
       }
     }
   }

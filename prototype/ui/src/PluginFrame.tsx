@@ -28,7 +28,7 @@ export function PluginFrame({ item, context, onCall, bind }: Props) {
     bind(item.id, (reply) => {
       frame.current?.contentWindow?.postMessage(
         {
-          type: "otoasobi",
+          type: "otocetera",
           request: reply.request,
           ok: reply.ok,
           result: reply.result,
@@ -44,7 +44,7 @@ export function PluginFrame({ item, context, onCall, bind }: Props) {
     const onMessage = (event: MessageEvent) => {
       if (event.origin !== item.origin || event.source !== frame.current?.contentWindow) return
       const data = event.data as { type?: unknown; request?: unknown; op?: unknown; path?: unknown; text?: unknown; encoding?: unknown; body?: unknown } | null
-      if (!data || data.type !== "otoasobi" || typeof data.request !== "string") return
+      if (!data || data.type !== "otocetera" || typeof data.request !== "string") return
       if (data.op !== "list" && data.op !== "read" && data.op !== "write" && data.op !== "run") return
       onCallRef.current({
         type: "plugin",
@@ -62,8 +62,8 @@ export function PluginFrame({ item, context, onCall, bind }: Props) {
   }, [item.id, item.origin])
 
   useEffect(() => {
-    frame.current?.contentWindow?.postMessage({ type: "otoasobi", context: contextRef.current }, item.origin)
+    frame.current?.contentWindow?.postMessage({ type: "otocetera", context: contextRef.current }, item.origin)
   }, [item.origin, signature])
 
-  return <iframe ref={frame} title={item.title} src={`${item.origin}/${item.entry}`} sandbox="allow-scripts allow-same-origin" className="h-full w-full border-0 bg-[var(--panel)]" onLoad={() => frame.current?.contentWindow?.postMessage({ type: "otoasobi", context: contextRef.current }, item.origin)} />
+  return <iframe ref={frame} title={item.title} src={`${item.origin}/${item.entry}`} sandbox="allow-scripts allow-same-origin" className="h-full w-full border-0 bg-[var(--panel)]" onLoad={() => frame.current?.contentWindow?.postMessage({ type: "otocetera", context: contextRef.current }, item.origin)} />
 }

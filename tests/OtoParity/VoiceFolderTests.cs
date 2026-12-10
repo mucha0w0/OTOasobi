@@ -1,5 +1,5 @@
 using System.Text.Json.Nodes;
-using Otoasobi;
+using OTOcetera;
 
 namespace OtoParity;
 
@@ -56,7 +56,7 @@ public class VoiceFolderTests : IDisposable
     [Fact]
     public void Keeps_pitch_session_apart_and_shares_the_recording_list()
     {
-        var project = Path.Combine(_root, "音.otoasobi");
+        var project = Path.Combine(_root, "音.otocetera");
         File.WriteAllText(project, "");
         var pitch = Path.Combine(_root, "G3");
         Directory.CreateDirectory(pitch);

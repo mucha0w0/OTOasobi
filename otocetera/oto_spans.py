@@ -13,11 +13,11 @@ from pathlib import Path
 
 import soundfile as sf
 
-from otoasobi.oto import _split_oto_alias, _split_oto_values, read_oto_ini_lines
-from otoasobi.parser import FilenameError, Token, parse_stem
-from otoasobi.phones import SILENCE_LABEL, phone_name
-from otoasobi.segment import Span
-from otoasobi.wavs import AnalyzedFile, list_wavs
+from otocetera.oto import _split_oto_alias, _split_oto_values, read_oto_ini_lines
+from otocetera.parser import FilenameError, Token, parse_stem
+from otocetera.phones import SILENCE_LABEL, phone_name
+from otocetera.segment import Span
+from otocetera.wavs import AnalyzedFile, list_wavs
 
 _VC_ALIAS = re.compile(r"^(?:-|[a-z])\s+[a-z][a-z0-9]*$")
 _PREFIX = re.compile(r"^(?:-|[a-z])\s+(.+)$")

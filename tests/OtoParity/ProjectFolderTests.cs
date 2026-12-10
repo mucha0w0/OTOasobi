@@ -1,4 +1,4 @@
-using Otoasobi;
+using OTOcetera;
 
 namespace OtoParity;
 
@@ -96,10 +96,10 @@ public class ProjectFolderTests
             Assert.Equal("作者", character.Author);
             Assert.Equal("新名", yaml.Name);
             Assert.False(ProjectFolder.HasProject(root.FullName));
-            File.WriteAllBytes(Path.Combine(root.FullName, "音源.otoasobi"), []);
+            File.WriteAllBytes(Path.Combine(root.FullName, "音源.otocetera"), []);
             Assert.True(ProjectFolder.HasProject(root.FullName));
             var stem = Path.GetFileName(root.FullName);
-            Assert.Equal(Path.Combine(root.FullName, stem + ".otoasobi"), ProjectFolder.ProjectFile(root.FullName));
+            Assert.Equal(Path.Combine(root.FullName, stem + ".otocetera"), ProjectFolder.ProjectFile(root.FullName));
         }
         finally
         {

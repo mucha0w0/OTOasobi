@@ -4,21 +4,21 @@ from collections.abc import Callable
 
 import numpy as np
 
-from otoasobi.align_mms import (
+from otocetera.align_mms import (
     AlignedChar,
     align_chars,
     load_model,
     model_is_loaded,
 )
-from otoasobi.align_mms import (
+from otocetera.align_mms import (
     available as mms_available,
 )
-from otoasobi.cv_edge import refine_cv_boundary
-from otoasobi.features import FrameTrack
-from otoasobi.parser import Token, rest_layout, speech_group_chunks
-from otoasobi.phones import SILENCE_LABEL, MmsUnit, phone_name, token_mms_units
-from otoasobi.praat_refine import voicing_onset
-from otoasobi.segment import (
+from otocetera.cv_edge import refine_cv_boundary
+from otocetera.features import FrameTrack
+from otocetera.parser import Token, rest_layout, speech_group_chunks
+from otocetera.phones import SILENCE_LABEL, MmsUnit, phone_name, token_mms_units
+from otocetera.praat_refine import voicing_onset
+from otocetera.segment import (
     Span,
     affricate_onset,
     chunk_time_bounds,
@@ -49,7 +49,7 @@ from otoasobi.segment import (
 def warmup() -> bool:
     if not mms_available():
         return False
-    from otoasobi.align_mms import load_model
+    from otocetera.align_mms import load_model
 
     load_model()
     return True
@@ -488,7 +488,7 @@ def segment_precision(
 
     step(0.30, "声の範囲を見ています")
     try:
-        from otoasobi import praat_refine
+        from otocetera import praat_refine
 
         if praat_refine.available() and chunk_bounds:
             p0, p1 = praat_refine.speech_bounds(y, sr, duration)

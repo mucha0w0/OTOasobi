@@ -1,5 +1,5 @@
 using System.Text;
-using Otoasobi;
+using OTOcetera;
 
 namespace OtoParity;
 
@@ -188,7 +188,7 @@ public class VoicebankTests
     [Fact]
     public void PortraitPathStaysInsideTheVoicebank()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "otoasobi-bank-" + Guid.NewGuid().ToString("n"));
+        var folder = Path.Combine(Path.GetTempPath(), "otocetera-bank-" + Guid.NewGuid().ToString("n"));
         Directory.CreateDirectory(folder);
         try
         {
@@ -209,7 +209,7 @@ public class VoicebankTests
     [Fact]
     public void VotesComeFromCharacterPrefixAndOto()
     {
-        var folder = Path.Combine(Path.GetTempPath(), "otoasobi-bank-" + Guid.NewGuid().ToString("n"));
+        var folder = Path.Combine(Path.GetTempPath(), "otocetera-bank-" + Guid.NewGuid().ToString("n"));
         Directory.CreateDirectory(folder);
         try
         {

@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // ガイド WAV と対の txt。UTAU 系の時刻表から録音開始・停止を読む。
 static class RecGuideScript

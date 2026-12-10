@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 sealed class NoisePreset : INamedPreset
 {

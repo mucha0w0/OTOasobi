@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // oto.ini に書くミリ秒。左ブランクはファイル先頭から、ほかはオフセットから。
 // 右ブランクは、オフセットから終端までの時間を負にした値。

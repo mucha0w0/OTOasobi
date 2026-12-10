@@ -1,4 +1,4 @@
-using Otoasobi;
+using OTOcetera;
 
 namespace OtoParity;
 

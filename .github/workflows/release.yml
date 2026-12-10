@@ -24,7 +24,7 @@ jobs:
         id: version
         shell: bash
         run: |
-          version=$(grep -oE '<Version>[^<]+' prototype/host/Otoasobi.csproj | head -1 | sed 's/<Version>//')
+          version=$(grep -oE '<Version>[^<]+' prototype/host/OTOcetera.csproj | head -1 | sed 's/<Version>//')
           tag="${GITHUB_REF_NAME#v}"
           if [ "$version" != "$tag" ]; then
             echo "csproj Version $version とタグ $GITHUB_REF_NAME が一致しません。"
@@ -49,7 +49,7 @@ jobs:
       - name: Publish
         shell: pwsh
         run: >
-          dotnet publish prototype/host/Otoasobi.csproj -c Release -r win-x64 --self-contained true -o publish
+          dotnet publish prototype/host/OTOcetera.csproj -c Release -r win-x64 --self-contained true -o publish
           -p:Platform=x64 -p:WindowsAppSDKSelfContained=true -p:DebugType=none -p:DebugSymbols=false
 
       - name: Restore engine cache
@@ -57,7 +57,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: engine-dist
-          key: otoasobi-engine-${{ hashFiles('requirements-release.txt', 'scripts/stage_release.ps1') }}
+          key: otocetera-engine-${{ hashFiles('requirements-release.txt', 'scripts/stage_release.ps1') }}
 
       - name: Stage runtime
         shell: pwsh
@@ -84,7 +84,7 @@ jobs:
 
       - name: Pack
         shell: pwsh
-        run: vpk pack -u Otoasobi -v ${{ steps.version.outputs.version }} -p publish -o artifacts -e Otoasobi.exe --packTitle "オトアソビ" --framework vcredist143-x64 -r win-x64
+        run: vpk pack -u OTOcetera -v ${{ steps.version.outputs.version }} -p publish -o artifacts -e OTOcetera.exe --packTitle "オトセトラ" --framework vcredist143-x64 -r win-x64
 
       - name: Check package size
         shell: pwsh
@@ -99,7 +99,7 @@ jobs:
               throw "$($file.Name) が GitHub の 1 ファイル上限を超えています。"
             }
           }
-          $full = @($files | Where-Object { $_.Name -eq "Otoasobi-$version-full.nupkg" })
+          $full = @($files | Where-Object { $_.Name -eq "OTOcetera-$version-full.nupkg" })
           if ($full.Count -ne 1) { throw "full パッケージが 1 つではありません。" }
           if ($full[0].Length -gt $fullMax) {
             throw "配布用の full パッケージが 1.8 GiB を超えています。音響エンジン用の Python が大きすぎます。"
@@ -108,8 +108,8 @@ jobs:
       - name: Rename setup
         shell: pwsh
         run: |
-          $generated = Join-Path artifacts "Otoasobi-win-Setup.exe"
-          $published = Join-Path artifacts "OtoasobiSetup.exe"
+          $generated = Join-Path artifacts "OTOcetera-win-Setup.exe"
+          $published = Join-Path artifacts "OTOceteraSetup.exe"
           if (-not (Test-Path $generated)) { throw "Setup がありません。" }
           Copy-Item $generated $published -Force
 
@@ -122,7 +122,7 @@ jobs:
             "--outputDir", "artifacts",
             "--token", "${{ github.token }}",
             "--publish",
-            "--releaseName", "OTOasobi ${{ steps.version.outputs.version }}",
+            "--releaseName", "OTOcetera ${{ steps.version.outputs.version }}",
             "--tag", "v${{ steps.version.outputs.version }}"
           )
           if ("${{ steps.version.outputs.version }}" -match "-") {
@@ -136,8 +136,8 @@ jobs:
         shell: pwsh
         run: |
           $tag = "v${{ steps.version.outputs.version }}"
-          gh release upload $tag artifacts/OtoasobiSetup.exe --clobber
-          $api = gh release view $tag --json assets --jq '.assets[] | select(.name=="Otoasobi-win-Setup.exe") | .apiUrl'
+          gh release upload $tag artifacts/OTOceteraSetup.exe --clobber
+          $api = gh release view $tag --json assets --jq '.assets[] | select(.name=="OTOcetera-win-Setup.exe") | .apiUrl'
           if ($api) {
             gh api --method DELETE $api.Trim()
           }
@@ -146,4 +146,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
-        run: gh release upload "v${{ steps.version.outputs.version }}" engine-dist/OtoasobiEngine.zip engine-dist/mms-fa-model.pt engine-dist/engine.json engine-dist/OtoasobiEnginePack.zip --clobber
+        run: gh release upload "v${{ steps.version.outputs.version }}" engine-dist/OTOceteraEngine.zip engine-dist/mms-fa-model.pt engine-dist/engine.json engine-dist/OTOceteraEnginePack.zip --clobber

@@ -1,7 +1,7 @@
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace Otoasobi.Host;
+namespace OTOcetera.Host;
 
 sealed class FileDrop : IDisposable
 {

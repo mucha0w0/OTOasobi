@@ -1,7 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
 // 葉は Id、枝は Axis（h = 左右、v = 上下）と Ratio（最初の子の割合）。
 public sealed class LayoutNode
@@ -454,7 +454,7 @@ static class LayoutTemplateStore
         JsonFiles.Write(FilePath, templates.Where(template => !template.BuiltIn));
 }
 
-// プロジェクトファイルごとの最終パネル配置。パスは .otoasobi のフルパス。
+// プロジェクトファイルごとの最終パネル配置。パスは .otocetera のフルパス。
 static class ProjectLayoutStore
 {
     const int MaxProjects = 100;

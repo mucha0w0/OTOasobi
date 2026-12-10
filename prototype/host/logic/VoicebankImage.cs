@@ -1,4 +1,4 @@
-namespace Otoasobi;
+namespace OTOcetera;
 
 // icon.bmp は 100×100 の 24bit BMP。元画像は比率を保って中央に置き、余白は白。
 static class VoicebankImage

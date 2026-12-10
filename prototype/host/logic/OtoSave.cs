@@ -3,13 +3,13 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
-namespace Otoasobi;
+namespace OTOcetera;
 
-// 計算方法、スライダー、線で直した値。作業中の状態として OTOasobi.otoasobi に入る。
+// 計算方法、スライダー、線で直した値。作業中の状態として OTOcetera.otocetera に入る。
 sealed class OtoSaveFile
 {
     public const int CurrentVersion = 1;
-    public const string KindId = "otoasobi-settings";
+    public const string KindId = "otocetera-settings";
 
     public int Version { get; set; } = CurrentVersion;
 
@@ -390,7 +390,7 @@ static class OtoSaveStore
             var file = node.Deserialize<OtoSaveFile>(JsonFiles.OptionsIgnoringNull)
                 ?? throw new JsonException("空のファイルです。");
             if (file.Version > OtoSaveFile.CurrentVersion)
-                throw new InvalidDataException("この保存データは、いまの OTOasobi では読めません。");
+                throw new InvalidDataException("この保存データは、いまの OTOcetera では読めません。");
             if (file.Kind != OtoSaveFile.KindId)
                 throw new InvalidDataException("このファイルは設定の保存データではありません。");
             return Clean(file);

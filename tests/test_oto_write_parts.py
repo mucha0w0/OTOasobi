@@ -12,16 +12,16 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from otoasobi.analyze import export_folder
-from otoasobi.oto import (
+from otocetera.analyze import export_folder
+from otocetera.oto import (
     OtoSettings,
     leading_hyphen_alias,
     merge_existing_aliases,
     mono_oto_lines,
     renzoku_oto_lines,
 )
-from otoasobi.segment import Span
-from otoasobi.wavs import AnalyzedFile
+from otocetera.segment import Span
+from otocetera.wavs import AnalyzedFile
 
 
 def _aliases(text: str) -> list[str]:
@@ -72,8 +72,8 @@ class WritePartsTests(unittest.TestCase):
             folder = Path(tmp)
             export_folder(folder, [item], OtoSettings(mode="mono"), logs=False)
             self.assertTrue((folder / "oto.ini").is_file())
-            self.assertFalse((folder / "OTOasobi_log.txt").exists())
-            self.assertFalse((folder / "OTOasobi_out.txt").exists())
+            self.assertFalse((folder / "OTOcetera_log.txt").exists())
+            self.assertFalse((folder / "OTOcetera_out.txt").exists())
 
     def test_export_missing_keeps_the_previous_line(self) -> None:
         spans = [Span(0.0, 0.2, "k", "k"), Span(0.2, 0.6, "a", "あ")]

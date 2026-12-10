@@ -1,6 +1,6 @@
-# OTOasobi
+# OTOcetera
 
-オトアソビ。UTAU 音源ライブラリ用の、原音設定自動推定ソフトです。制作途中です。
+オトセトラ。UTAU 音源ライブラリ用の、原音設定自動推定ソフトです。制作途中です。
 
 音源フォルダの WAV を読み、ファイル名（読み仮名）と音響から原音設定（`oto.ini`）の各値を推定することを目指しています。配布する画面は `prototype/`、解析は Python です。
 
@@ -10,7 +10,7 @@
 
 - ファイル名をモーラに分解し、子音と母音に分けて時間を割り当てる
 - フォルダの `oto.ini` を「oto設定」の線と「oto数値表」に出し、直した行をそのファイルへ書く
-- `oto.ini` を生成したとき、母音の始まりを `OTOasobi_out.txt` に、全区間を `OTOasobi_log.txt` に残す。解析だけでは書かない
+- `oto.ini` を生成したとき、母音の始まりを `OTOcetera_out.txt` に、全区間を `OTOcetera_log.txt` に残す。解析だけでは書かない
 - 高精度エンジン（MMS 強制アライメントと Praat）があるときはそちらを使い、無いときは音響特徴だけで解析する
 - 「.frq生成」と「frqエディター」で、UTAU の周波数表を作り、点の高さを直す
 - 「エフェクター」で、`original` の音声へエフェクトをかけてフォルダ直下の WAV を上書きする
@@ -204,7 +204,7 @@ oto設定の線と、oto数値表の数値とエイリアス、行の挿入と�
 
 保存は 44.1 kHz、16 bit、モノラルです。ステレオの入力は混ぜます。先頭の無音は切りません。録音のたびに解析は走らず、あとから「音素解析」でまとめてかけます。
 
-マイクの入力と、ガイドとテイクを鳴らす出力は、「編集」の「環境設定」にある「入出力」で選びます。音程、大きさ、モーラ数、発声前後のカウント数、BPM、テンポ、録音開始・終了位置、次の行へ進むか、ガイドBGMを使うか、入力デバイスと出力デバイスは、この PC の `recording.json` に覚えます。一度選んだ録音リストのパスと、ガイドの WAV も、この PC に覚えます。いまのフォルダで選んでいるリストと、ガイドの WAV、ファイルで鳴らすか自分で設定するかは、音源フォルダの `OTOasobi.otoasobi` です。
+マイクの入力と、ガイドとテイクを鳴らす出力は、「編集」の「環境設定」にある「入出力」で選びます。音程、大きさ、モーラ数、発声前後のカウント数、BPM、テンポ、録音開始・終了位置、次の行へ進むか、ガイドBGMを使うか、入力デバイスと出力デバイスは、この PC の `recording.json` に覚えます。一度選んだ録音リストのパスと、ガイドの WAV も、この PC に覚えます。いまのフォルダで選んでいるリストと、ガイドの WAV、ファイルで鳴らすか自分で設定するかは、音源フォルダの `OTOcetera.otocetera` です。
 
 ### レベルメーターと波形モニター
 
@@ -216,19 +216,19 @@ oto設定の線と、oto数値表の数値とエイリアス、行の挿入と�
 
 ## インストール
 
-配布版は [Releases](https://github.com/mucha0w0/OTOasobi/releases) の `OtoasobiSetup.exe` です。Windows 64 ビット用です。いまの版は開発中のベータです。
+配布版は [Releases](https://github.com/mucha0w0/OTOcetera/releases) の `OTOceteraSetup.exe` です。Windows 64 ビット用です。いまの版は開発中のベータです。
 
-`OtoasobiSetup.exe` を実行すると、`%LocalAppData%\Otoasobi` に入ります。署名はまだ無いので、初回は SmartScreen が出ます。「詳細情報」から実行します。画面は WebView2 で表示します。ランタイムが無いときは、起動時に案内を出します。WinAppSDK の自己完結には、このランタイムは入りません。
+`OTOceteraSetup.exe` を実行すると、`%LocalAppData%\OTOcetera` に入ります。署名はまだ無いので、初回は SmartScreen が出ます。「詳細情報」から実行します。画面は WebView2 で表示します。ランタイムが無いときは、起動時に案内を出します。WinAppSDK の自己完結には、このランタイムは入りません。
 
-ヘルプメニューの「更新を確認」で、高精度エンジン（torch、Praat、音声モデル）を GitHub の最新リリースからダウンロードするか聞きます。サイズはダイアログに出ます。進めると `%LocalAppData%\Otoasobi\engine` と `models` に入ります。断ったとき、またはダウンロードに失敗したときは、音響エンジンで動きます。ポータブル版も、同じメニューからエンジンを入れられます。
+ヘルプメニューの「更新を確認」で、高精度エンジン（torch、Praat、音声モデル）を GitHub の最新リリースからダウンロードするか聞きます。サイズはダイアログに出ます。進めると `%LocalAppData%\OTOcetera\engine` と `models` に入ります。断ったとき、またはダウンロードに失敗したときは、音響エンジンで動きます。ポータブル版も、同じメニューからエンジンを入れられます。
 
-「エンジンを読み込む」と、ウィンドウへのドロップは、1 つの zip から同じファイルを入れます。リリースの `OtoasobiEnginePack.zip` がそれで、中は `engine.json` と、その中に書かれた `OtoasobiEngine.zip`、`mms-fa-model.pt` です。ハッシュが一致したときだけ入ります。GitHub の取得は残しています。
+「エンジンを読み込む」と、ウィンドウへのドロップは、1 つの zip から同じファイルを入れます。リリースの `OTOceteraEnginePack.zip` がそれで、中は `engine.json` と、その中に書かれた `OTOceteraEngine.zip`、`mms-fa-model.pt` です。ハッシュが一致したときだけ入ります。GitHub の取得は残しています。
 
-Setup から入れたアプリは、「更新を確認」で GitHub の最新リリースも見ます。新しければ「バージョン x があります」と出て、進めるとアプリを差し替えて起動し直します。ポータブル版はアプリ本体をこの操作では差し替えません。最近使ったフォルダやプリセットは、更新では消えません。アンインストールすると、`%LocalAppData%\Otoasobi` ごと消えます。
+Setup から入れたアプリは、「更新を確認」で GitHub の最新リリースも見ます。新しければ「バージョン x があります」と出て、進めるとアプリを差し替えて起動し直します。ポータブル版はアプリ本体をこの操作では差し替えません。最近使ったフォルダやプリセットは、更新では消えません。アンインストールすると、`%LocalAppData%\OTOcetera` ごと消えます。
 
 ## リリース
 
-`prototype/host/Otoasobi.csproj` の `Version` と、タグの `v` を除いた番号を同じにします。タグを push すると、GitHub Actions がページをビルドしてから `Otoasobi.exe` を作ります。
+`prototype/host/OTOcetera.csproj` の `Version` と、タグの `v` を除いた番号を同じにします。タグを push すると、GitHub Actions がページをビルドしてから `OTOcetera.exe` を作ります。
 
 ```powershell
 git tag v0.1.0-beta.1
@@ -241,11 +241,11 @@ git push origin v0.1.0-beta.1
 
 | ファイル | 役割 |
 | --- | --- |
-| `OtoasobiSetup.exe` | 画面と音響エンジン。利用者が実行する |
-| `OtoasobiEngine.zip` | 高精度エンジン。アプリが展開する |
+| `OTOceteraSetup.exe` | 画面と音響エンジン。利用者が実行する |
+| `OTOceteraEngine.zip` | 高精度エンジン。アプリが展開する |
 | `mms-fa-model.pt` | MMS の重み。アプリが配置する |
 | `engine.json` | エンジンとモデルの版と SHA256 |
-| `OtoasobiEnginePack.zip` | 上の3つを1つにまとめたファイル。ドロップして入れる |
+| `OTOceteraEnginePack.zip` | 上の3つを1つにまとめたファイル。ドロップして入れる |
 
 画面だけの更新は Setup の差分です。エンジンとモデルは、`engine.json` のハッシュが変わったときだけ落とします。
 
@@ -261,7 +261,7 @@ git push origin v0.1.0-beta.1
 - numpy
 - soundfile
 
-高精度エンジンは `requirements-precision.txt` の `praat-parselmouth`、`torch`、`torchaudio` です。`.venv` に入っているとき、OTOasobi の解析でも使います。
+高精度エンジンは `requirements-precision.txt` の `praat-parselmouth`、`torch`、`torchaudio` です。`.venv` に入っているとき、OTOcetera の解析でも使います。
 
 ## セットアップ
 
@@ -297,19 +297,19 @@ npm run dev
 dotnet run --project prototype/host
 ```
 
-`prototype/host/Properties/launchSettings.json` が環境変数 `OTOASOBI_UI_URL` を `http://localhost:5173` にします。ホストはこのアドレスを開きます。画面のファイルを保存すると開発サーバーが差し替えるので、ホストはそのままです。
+`prototype/host/Properties/launchSettings.json` が環境変数 `OTOCETERA_UI_URL` を `http://localhost:5173` にします。ホストはこのアドレスを開きます。画面のファイルを保存すると開発サーバーが差し替えるので、ホストはそのままです。
 
-すでにオトアソビが起動していると、同じ `Otoasobi.exe` をビルドできず失敗します。起動中のアプリを終了してから、もう一度実行します。
+すでにオトセトラが起動していると、同じ `OTOcetera.exe` をビルドできず失敗します。起動中のアプリを終了してから、もう一度実行します。
 
 ## プロジェクト
 
 起動するとトップ画面が出ます。「新しいプロジェクトを作成する」は、「録音から開始」と「既存フォルダから開始」です。
 
-「録音から開始」は、選んだフォルダの中に音源の名前のフォルダと、その名前の `.otoasobi` を作り、`character.txt` と `character.yaml` にその名前を書いてから開きます。「既存フォルダから開始」は、選んだフォルダの中に、そのフォルダ名の `.otoasobi` を置きます。音源の名前は、そのフォルダの `character.txt` を読んで入れます。名前を変えたときと、`character.txt` が無いときは、`character.txt` と `character.yaml` にその名前を書きます。既に `.otoasobi` があるフォルダは作成しません。
+「録音から開始」は、選んだフォルダの中に音源の名前のフォルダと、その名前の `.otocetera` を作り、`character.txt` と `character.yaml` にその名前を書いてから開きます。「既存フォルダから開始」は、選んだフォルダの中に、そのフォルダ名の `.otocetera` を置きます。音源の名前は、そのフォルダの `character.txt` を読んで入れます。名前を変えたときと、`character.txt` が無いときは、`character.txt` と `character.yaml` にその名前を書きます。既に `.otocetera` があるフォルダは作成しません。
 
-開く単位は `.otoasobi` で、音源フォルダはそのファイルの場所です。「既存のプロジェクトファイルを開く」で `.otoasobi` を選びます。最近開いたプロジェクトからも開けます。同じプロジェクトは1件だけ出します。ウィンドウへドロップしても開けます。編集画面のファイルメニュー「フォルダの場所を開く」で、そのフォルダをエクスプローラーで開きます。「トップ画面へ戻る」で、開いているフォルダを閉じてトップへ戻ります。
+開く単位は `.otocetera` で、音源フォルダはそのファイルの場所です。「既存のプロジェクトファイルを開く」で `.otocetera` を選びます。最近開いたプロジェクトからも開けます。同じプロジェクトは1件だけ出します。ウィンドウへドロップしても開けます。編集画面のファイルメニュー「フォルダの場所を開く」で、そのフォルダをエクスプローラーで開きます。「トップ画面へ戻る」で、開いているフォルダを閉じてトップへ戻ります。
 
-WAV がまだ無いフォルダも開けます。フォルダを開くと、直下と `original` の WAV を 44.1 kHz・16 bit・モノラルへ揃え、無ければ `original` へ控えを置き、`OTOasobi.otoasobi` を用意します。音素の解析は始まりません。`OTOasobi.otoasobi` に区間があるときは、その区間を出します。
+WAV がまだ無いフォルダも開けます。フォルダを開くと、直下と `original` の WAV を 44.1 kHz・16 bit・モノラルへ揃え、無ければ `original` へ控えを置き、`OTOcetera.otocetera` を用意します。音素の解析は始まりません。`OTOcetera.otocetera` に区間があるときは、その区間を出します。
 
 ファイル名に使えない文字があるときは、その理由を表示します。
 
@@ -317,7 +317,7 @@ WAV がまだ無いフォルダも開けます。フォルダを開くと、直�
 
 「音素解析」の「すべてのファイルを解析」と「選択したファイルを解析」を押したときだけ、音響の解析が進みます。確認のあと、フォルダの WAV 全部、または選択中のファイルを解析します。いま解析しているファイルを開いているときは、音素推定、スペクトログラム、音量、oto設定を薄暗くして「解析中です」と出し、そのファイルの境界、線、数値表は変えません。そのファイルの解析が終わると、区間を読み直して出します。フォルダの準備中に押したときは、準備が終わってから進みます。フォルダを離れるときは、進行中の解析を打ち切ります。
 
-「すべてのファイルを oto.ini から作る」と「選択したファイルを oto.ini から作る」は、音響の解析をせず、そのフォルダの `oto.ini` の行から区間を作り、そのファイルだけをいまの結果へ足して `OTOasobi.otoasobi` に残します。母音の開始は、オフセットに先行発声を足した時刻です。子音があるときは、子音の開始はオフセットにオーバーラップを足した時刻で、母音より前のときだけです。オフセットからそこまでは無音です。母音の終わりは次の音素の開始で、最後の音素はブランクの位置です。子音部は使いません。エイリアスは、音源フォルダの `prefix.map` と、`character.yaml` の subbanks にある前と後を端から外してから読みます。`a sh` のような子音音素の行は飛ばします。行が無いファイルの区間は残します。`oto.ini` は書き換えません。
+「すべてのファイルを oto.ini から作る」と「選択したファイルを oto.ini から作る」は、音響の解析をせず、そのフォルダの `oto.ini` の行から区間を作り、そのファイルだけをいまの結果へ足して `OTOcetera.otocetera` に残します。母音の開始は、オフセットに先行発声を足した時刻です。子音があるときは、子音の開始はオフセットにオーバーラップを足した時刻で、母音より前のときだけです。オフセットからそこまでは無音です。母音の終わりは次の音素の開始で、最後の音素はブランクの位置です。子音部は使いません。エイリアスは、音源フォルダの `prefix.map` と、`character.yaml` の subbanks にある前と後を端から外してから読みます。`a sh` のような子音音素の行は飛ばします。行が無いファイルの区間は残します。`oto.ini` は書き換えません。
 
 解析後は、音素推定とスペクトログラムに区間を重ねて表示します。境界をドラッグすると隣の区間と時刻を分け、ラベルの上をドラッグするとその区間ごと移動します。無音と息だけの境界は動かしません。
 
@@ -335,23 +335,23 @@ WAV がまだ無いフォルダも開けます。フォルダを開くと、直�
 
 ## 外部パネル
 
-本体を再ビルドせずにパネルを足せます。フォルダを `%LocalAppData%\Otoasobi\plugins\<id>\` に置いて、アプリを起動し直します。配布物には入りません。アプリ内での入手や更新はありません。見本は `prototype/plugins/sample` です。このフォルダを `plugins\sample` としてコピーすると、表示メニューの「プラグイン」に「見本」が出ます。プラグインが 1 件も無いときは、「プラグイン」は出ません。
+本体を再ビルドせずにパネルを足せます。フォルダを `%LocalAppData%\OTOcetera\plugins\<id>\` に置いて、アプリを起動し直します。配布物には入りません。アプリ内での入手や更新はありません。見本は `prototype/plugins/sample` です。このフォルダを `plugins\sample` としてコピーすると、表示メニューの「プラグイン」に「見本」が出ます。プラグインが 1 件も無いときは、「プラグイン」は出ません。
 
 `<id>` はフォルダ名です。使える文字は小文字、数字、区切りの `.` です。`manifest.json` の `title` が表示名です。`entry` を省くと `index.html` です。`script` は同じフォルダの中の `.py` だけで、無くてもパネルは出ます。`id` を書くときはフォルダ名と同じにします。条件を外れたフォルダは読み飛ばし、そのフォルダ名だけを状態に出します。
 
 パネルは別オリジンの iframe です。親へは `postMessage` だけが届き、解析や録音や `oto.ini` の操作には変換しません。親から届くのは、明暗、アクセント、倍率、開いているファイル名、選択中のファイル名です。音源フォルダのパスはパネルへ渡しません。
 
-パネルから親へ送るメッセージは `{ type: "otoasobi", request, op }` です。`op` は `list`、`read`、`write`、`run` です。
+パネルから親へ送るメッセージは `{ type: "otocetera", request, op }` です。`op` は `list`、`read`、`write`、`run` です。
 
 - `list` / `read` / `write` の `path` は、開いている音源フォルダの中の相対パスだけです。1 回の読み書きは 256KB までです。`encoding` は `utf-8` か `cp932` で、省くと `utf-8` です。WAV はこの経路では扱いません。
-- 応答は `{ type: "otoasobi", request, ok, result, error }` です。`list` の `result` は `{ names }`、`read` は `{ text }` です。
+- 応答は `{ type: "otocetera", request, ok, result, error }` です。`list` の `result` は `{ names }`、`read` は `{ text }` です。
 - `run` は、manifest の `script` へ JSON を 1 行送り、1 行を受け取ります。行には `project`（音源フォルダのパス）と、パネルが渡した `body` が入ります。標準出力には、その応答の JSON 以外を書きません。プロセスはパネルごとに 1 つで、30 秒で打ち切ります。Python は解析と同じものを使います。
 
 インストールしたパネルの Python は、そのフォルダを信用したことになります。読み書きの制限は、パネルから親へ送る `list` / `read` / `write` だけです。Ctrl+Z では戻せません。
 
 ## 作業中の状態
 
-スライダー、計算方法、線の位置を変えると、同じフォルダの `OTOasobi.otoasobi` が更新されます。この1ファイルに、作業中の原音設定と、そのフォルダの録音リスト・ガイドの選択と、解析した区間が入ります。中身は JSON です。以前の `OTOasobi_作業中.json`、`OTOasobi_録音.json`、`OTOasobi_cache.json` は、開いたときにこのファイルへ取り込みます。次に開いたときは、その状態から始まります。
+スライダー、計算方法、線の位置を変えると、同じフォルダの `OTOcetera.otocetera` が更新されます。この1ファイルに、作業中の原音設定と、そのフォルダの録音リスト・ガイドの選択と、解析した区間が入ります。中身は JSON です。以前の `OTOasobi_作業中.json`、`OTOasobi_録音.json`、`OTOasobi_cache.json` は、開いたときにこのファイルへ取り込みます。次に開いたときは、その状態から始まります。
 
 ## ファイル名
 
@@ -373,9 +373,9 @@ WAV がまだ無いフォルダも開けます。フォルダを開くと、直�
 
 ## ラベルファイル
 
-`oto.ini` を生成したときに、`OTOasobi_out.txt` と `OTOasobi_log.txt` をフォルダへ書きます。解析だけでは書きません。
+`oto.ini` を生成したときに、`OTOcetera_out.txt` と `OTOcetera_log.txt` をフォルダへ書きます。解析だけでは書きません。
 
-`OTOasobi_out.txt` は、母音の始まり時刻だけです。タブ区切り、UTF-8、1 行が 1 モーラです。
+`OTOcetera_out.txt` は、母音の始まり時刻だけです。タブ区切り、UTF-8、1 行が 1 モーラです。
 
 ```text
 かな	母音の開始秒
@@ -399,7 +399,7 @@ WAV がまだ無いフォルダも開けます。フォルダを開くと、直�
 
 ## ログファイル
 
-`OTOasobi_log.txt` は、推定に使った全区間です。無音、息、子音、母音を残します。1 行が 1 区間です。
+`OTOcetera_log.txt` は、推定に使った全区間です。無音、息、子音、母音を残します。1 行が 1 区間です。
 
 ```text
 開始秒	終了秒	音素	かな
@@ -429,34 +429,34 @@ WAV がまだ無いフォルダも開けます。フォルダを開くと、直�
 
 ## 開発用の確認画面
 
-`app.py` は解析結果を波形とメルスペクトログラムで見るための開発用画面です。OTOasobi には組み込みません。
+`app.py` は解析結果を波形とメルスペクトログラムで見るための開発用画面です。OTOcetera には組み込みません。
 
 ```powershell
 .\.venv\Scripts\python.exe app.py
-.\.venv\Scripts\python.exe -m otoasobi.cli そせす.wav
+.\.venv\Scripts\python.exe -m otocetera.cli そせす.wav
 ```
 
-開発用画面の exe は `powershell -File scripts\build_exe.ps1` で、`dist\OtoasobiLabel\OtoasobiLabel.exe` に出力されます。高精度エンジンは同梱しません。配布版の `OtoasobiSetup.exe` とは別のファイルです。
+開発用画面の exe は `powershell -File scripts\build_exe.ps1` で、`dist\OTOceteraLabel\OTOceteraLabel.exe` に出力されます。高精度エンジンは同梱しません。配布版の `OTOceteraSetup.exe` とは別のファイルです。
 
 ## 構成
 
 | パス | 役割 |
 | --- | --- |
-| `prototype/host` | 配布する `Otoasobi.exe`。React を WebView2 に表示し、計算は `prototype/host/logic` の C# |
-| `prototype/host/logic` | 計算。名前空間は `Otoasobi` |
-| `prototype/ui` | 配布する画面。開発中は `npm run dev` と環境変数 `OTOASOBI_UI_URL` |
+| `prototype/host` | 配布する `OTOcetera.exe`。React を WebView2 に表示し、計算は `prototype/host/logic` の C# |
+| `prototype/host/logic` | 計算。名前空間は `OTOcetera` |
+| `prototype/ui` | 配布する画面。開発中は `npm run dev` と環境変数 `OTOCETERA_UI_URL` |
 | `prototype/plugins/sample` | 外部パネルの見本。配布物には入れない |
 | `.github/workflows/release.yml` | タグ `v*` で Setup と高精度エンジンをリリースする |
 | `scripts/stage_release.ps1` | 音響用 Python、エンジン zip、`engine.json` を作る |
-| `otoasobi/worker.py` | 画面から呼ばれる解析プロセス |
-| `otoasobi/analyze.py` | WAV 読み込みとフォルダへの書き出し |
-| `otoasobi/oto.py` | 単独音、連続音、CVVC の `oto.ini` |
-| `otoasobi/parser.py` | ファイル名をモーラへ分解 |
-| `otoasobi/segment.py` | 音響エンジンの区間推定 |
-| `otoasobi/precision.py` | MMS と Praat を組み合わせた区間推定 |
-| `otoasobi/features.py` | フレーム特徴とメルスペクトログラム |
-| `otoasobi/preview.py` | 波形、音量、メルスペクトログラム。配布画面は `preview_worker` がファイルごとに 1 回計算して切り出す |
-| `otoasobi/breath.py` | 先頭の息 |
+| `otocetera/worker.py` | 画面から呼ばれる解析プロセス |
+| `otocetera/analyze.py` | WAV 読み込みとフォルダへの書き出し |
+| `otocetera/oto.py` | 単独音、連続音、CVVC の `oto.ini` |
+| `otocetera/parser.py` | ファイル名をモーラへ分解 |
+| `otocetera/segment.py` | 音響エンジンの区間推定 |
+| `otocetera/precision.py` | MMS と Praat を組み合わせた区間推定 |
+| `otocetera/features.py` | フレーム特徴とメルスペクトログラム |
+| `otocetera/preview.py` | 波形、音量、メルスペクトログラム。配布画面は `preview_worker` がファイルごとに 1 回計算して切り出す |
+| `otocetera/breath.py` | 先頭の息 |
 | `app.py` | 開発用の確認画面 |
-| `otoasobi/gui.py` | 開発用画面のウィンドウ |
-| `otoasobi/cli.py` | 開発用のコマンドライン |
+| `otocetera/gui.py` | 開発用画面のウィンドウ |
+| `otocetera/cli.py` | 開発用のコマンドライン |
