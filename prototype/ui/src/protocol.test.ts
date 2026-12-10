@@ -356,8 +356,11 @@ describe("ホストのメッセージ", () => {
       lockPanels: true,
       startupPanels: "none",
       startupTemplate: "",
+      explorerFiles: ["wav"],
     })
-    expect(parseHostEvent({ type: "appearance", theme: "system", accent: null })).toMatchObject({ scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "" })
+    expect(parseHostEvent({ type: "appearance", theme: "system", accent: null })).toMatchObject({ scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "", explorerFiles: ["wav"] })
+    expect(parseHostEvent({ type: "appearance", theme: "light", accent: null, explorerFiles: [".FRQ", "wav", "exe", "txt"] })).toMatchObject({ explorerFiles: ["wav", "frq", "txt"] })
+    expect(parseHostEvent({ type: "appearance", theme: "light", accent: null, explorerFiles: [] })).toMatchObject({ explorerFiles: [] })
     expect(parseHostEvent({ type: "appearance", theme: "light", accent: null, startupPanels: "template", startupTemplate: "録音" })).toMatchObject({
       startupPanels: "template",
       startupTemplate: "録音",

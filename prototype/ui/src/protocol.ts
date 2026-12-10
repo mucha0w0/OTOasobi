@@ -2,6 +2,15 @@ import { isPluginFolderId, parseLayout, type LayoutNode } from "./layout"
 import { decodeBase64 } from "./specTone"
 import type { PhoneSpan } from "./spans"
 
+export const explorerFileKinds = ["wav", "frq", "ini", "txt", "yaml", "map", "bmp"] as const
+export type ExplorerFileKind = (typeof explorerFileKinds)[number]
+
+export function readExplorerFiles(value: unknown): ExplorerFileKind[] {
+  if (!Array.isArray(value)) return ["wav"]
+  const picked = new Set(value.flatMap((item) => (typeof item === "string" ? [item.trim().replace(/^\./, "").toLowerCase()] : [])))
+  return explorerFileKinds.filter((kind) => picked.has(kind))
+}
+
 export type PreviewGesture = "boundary" | "pan" | "zoom" | "resize"
 
 export type PageCommand =
@@ -90,7 +99,7 @@ export type PageCommand =
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "move"; name: string; to: "up" | "down" }
   | { type: "recentFile"; group: "recLists" | "guides"; op: "delete"; path: string }
   | { type: "recentFile"; group: "recLists" | "guides"; op: "move"; path: string; to: "up" | "down" }
-  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string }
+  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; explorerFiles: ExplorerFileKind[] }
   | { type: "update"; op: "check" | "apply" | "file" | "folder" }
   | { type: "about" }
   | { type: "oto"; op: "mode"; mode: string }
@@ -201,7 +210,7 @@ export type HostEvent =
   | { type: "templates"; items: LayoutTemplateItem[] }
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
-  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string }
+  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; explorerFiles: ExplorerFileKind[] }
   | { type: "update"; phase: "prompt" | "current" | "unavailable" | "progress" | "done" | "failed"; title: string; body: string }
   | { type: "about"; version: string; engine: string }
   | SavedEvent
@@ -724,6 +733,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         lockPanels: value.lockPanels === true,
         startupPanels: value.startupPanels === "restore" || value.startupPanels === "template" ? value.startupPanels : "none",
         startupTemplate: typeof value.startupTemplate === "string" ? value.startupTemplate : "",
+        explorerFiles: readExplorerFiles(value.explorerFiles),
       }
     case "update":
       return {

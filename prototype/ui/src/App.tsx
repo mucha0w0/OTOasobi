@@ -21,6 +21,7 @@ import {
   type DeviceInfo,
   type EffectAudition,
   type EffectsEvent,
+  type ExplorerFileKind,
   type FrqSpecEvent,
   type FrqViewEvent,
   type HostEvent,
@@ -118,6 +119,7 @@ export function App() {
   const [lockPanels, setLockPanels] = useState(() => document.documentElement.dataset.panelsLocked === "1")
   const [startupPanels, setStartupPanels] = useState<StartupPanels>("none")
   const [startupTemplate, setStartupTemplate] = useState("")
+  const [explorerFiles, setExplorerFiles] = useState<ExplorerFileKind[]>(["wav"])
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches)
   const [accent, setAccent] = useState<string | null>(null)
   const pointerState = useRef<ReturnType<typeof createPointerBus> | null>(null)
@@ -242,7 +244,7 @@ export function App() {
   if (!snapRef.current) {
     snapRef.current = {
       ...emptySnapshot(),
-      appearance: { theme, accent: null, scale, lockPanels, startupPanels, startupTemplate },
+      appearance: { theme, accent: null, scale, lockPanels, startupPanels, startupTemplate, explorerFiles },
       monitor,
       rec: { note, semitones, speed, volume, countBeats, countBeatsAfter, bpm, moras, moraBeats, advance, useGuide, analyzeAfter, recStartAfter, recEndBefore },
     }
@@ -777,8 +779,13 @@ export function App() {
     setTemplateOpen(true)
   }
 
-  function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels, nextStartup = startupPanels, nextTemplate = startupTemplate) {
-    sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock, startupPanels: nextStartup, startupTemplate: nextTemplate })
+  function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels, nextStartup = startupPanels, nextTemplate = startupTemplate, nextFiles = explorerFiles) {
+    sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock, startupPanels: nextStartup, startupTemplate: nextTemplate, explorerFiles: nextFiles })
+  }
+
+  function chooseExplorerFiles(next: ExplorerFileKind[]) {
+    setExplorerFiles(next)
+    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, next)
   }
 
   function chooseStartup(mode: StartupPanels, template = startupTemplate) {
@@ -944,6 +951,7 @@ export function App() {
       applyPanelsLocked(next.lockPanels)
       setStartupPanels(next.startupPanels)
       setStartupTemplate(next.startupTemplate)
+      setExplorerFiles(next.explorerFiles)
       accentCustom.current = next.accent != null
       setAccent(next.accent)
     }
@@ -1117,6 +1125,7 @@ export function App() {
       applyPanelsLocked,
       setStartupPanels,
       setStartupTemplate,
+      setExplorerFiles,
       accentCustom,
       setAccent,
       setUpdatePrompt,
@@ -1307,6 +1316,8 @@ export function App() {
       lockPanels={lockPanels}
       startupPanels={startupPanels}
       startupTemplate={startupTemplate}
+      explorerFiles={explorerFiles}
+      chooseExplorerFiles={chooseExplorerFiles}
       chooseStartup={chooseStartup}
       boxes={boxes}
       heldPane={heldPane}

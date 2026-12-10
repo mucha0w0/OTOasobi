@@ -18,7 +18,7 @@ import { OtoTable } from "./OtoTable"
 import { AnalyzePanel, OtoIni, OtoSettings } from "./OtoPanels"
 import { PluginFrame, type PluginContext } from "./PluginFrame"
 import type { PresetLists } from "./previewKeep"
-import type { BankEvent, EffectAudition, EffectsEvent, FrqSpecEvent, FrqViewEvent, LayoutTemplateItem, NoiseWaveEvent, OtoMark, OtoState, PageCommand, PluginItem, PluginReply, PrefixEvent, RecListEvent, RecLineInfo, StartupPanels } from "./protocol"
+import type { BankEvent, EffectAudition, EffectsEvent, ExplorerFileKind, FrqSpecEvent, FrqViewEvent, LayoutTemplateItem, NoiseWaveEvent, OtoMark, OtoState, PageCommand, PluginItem, PluginReply, PrefixEvent, RecListEvent, RecLineInfo, StartupPanels } from "./protocol"
 import { RecListPanel, RecScriptPanel } from "./RecPanels"
 import { LogBar, ToneRow, type NoticeTone } from "./notice"
 import type { PointerBus } from "./ruler"
@@ -168,6 +168,8 @@ export type EditorProps = {
   lockPanels: boolean
   startupPanels: StartupPanels
   startupTemplate: string
+  explorerFiles: ExplorerFileKind[]
+  chooseExplorerFiles: (next: ExplorerFileKind[]) => void
   chooseStartup: (mode: StartupPanels, template?: string) => void
   boxes: { current: Record<string, PaneBox> }
   heldPane: { current: string | null }
@@ -355,6 +357,8 @@ export function EditorView(props: EditorProps) {
     lockPanels,
     startupPanels,
     startupTemplate,
+    explorerFiles,
+    chooseExplorerFiles,
     chooseStartup,
     boxes,
     heldPane,
@@ -477,7 +481,7 @@ export function EditorView(props: EditorProps) {
           <PaneSlots
             ids={openPaneIds(layout ? idsOf(layout) : [], heldPane.current)}
             render={(id) => {
-              if (id === "explorer") return <Explorer folder={folder} voice={voice} tree={tree} current={pick.active} onFile={openExplorerFile} onSelect={(name) => sendRef.current({ type: "voice", name })} />
+              if (id === "explorer") return <Explorer folder={folder} voice={voice} tree={tree} shown={explorerFiles} current={pick.active} onFile={openExplorerFile} onSelect={(name) => sendRef.current({ type: "voice", name })} />
               if (id === "file") return <FileList ref={fileListRef} folder={folder} names={names} selected={pick.selected} current={pick.active} onSelect={clickFile} onSelectAll={selectAllFiles} />
               if (id === "aliasList") return <AliasList ref={aliasListRef} folder={folder} rows={aliasRows} selected={pick.selected} current={aliasCurrent} onSelect={clickAlias} onSelectAll={selectAllFiles} />
               if (id in graphKinds)
@@ -1040,6 +1044,7 @@ export function EditorView(props: EditorProps) {
               onDelete: (group, name) => sendCatalog(group, { op: "delete", name }),
               onMove: (group, name, to) => sendCatalog(group, { op: "move", name, to }),
             },
+            { explorerFiles, onExplorerFiles: chooseExplorerFiles },
           )}
           onClose={() => setSettings(false)}
         />

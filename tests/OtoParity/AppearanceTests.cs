@@ -73,6 +73,7 @@ public class AppearanceTests
             Assert.Equal(new RgbColor(0xE8, 0x5D, 0x04), loaded.Accent);
             Assert.Equal(1.5, loaded.Scale);
             Assert.False(loaded.LockPanels);
+            Assert.Equal(["wav"], loaded.ExplorerFiles ?? []);
 
             AppAppearanceStore.Write(path, new AppAppearanceState(AppThemeChoice.Light, null, 1, true));
             Assert.True(AppAppearanceStore.Read(path).LockPanels);
@@ -85,6 +86,12 @@ public class AppearanceTests
             Assert.False(loaded.LockPanels);
             Assert.Equal(PanelStartup.None, loaded.StartupPanels);
             Assert.Equal("", loaded.StartupTemplate);
+            Assert.Equal(["wav"], loaded.ExplorerFiles ?? []);
+
+            File.WriteAllText(path, """{ "theme": "light", "explorerFiles": [".FRQ", "wav", "exe", "txt"] }""");
+            Assert.Equal(["wav", "frq", "txt"], AppAppearanceStore.Read(path).ExplorerFiles ?? []);
+            File.WriteAllText(path, """{ "theme": "light", "explorerFiles": [] }""");
+            Assert.Empty(AppAppearanceStore.Read(path).ExplorerFiles ?? []);
 
             AppAppearanceStore.Write(path, new AppAppearanceState(AppThemeChoice.System, null, 1, false, PanelStartup.Template, "録音"));
             loaded = AppAppearanceStore.Read(path);

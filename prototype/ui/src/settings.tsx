@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { IconButton, IconDown, IconPen, IconTrash, IconUp } from "./IconButton"
 import { paneTitles } from "./layout"
-import type { DeviceInfo, StartupPanels, WavConvert } from "./protocol"
+import { explorerFileKinds, type DeviceInfo, type ExplorerFileKind, type StartupPanels, type WavConvert } from "./protocol"
 import type { ThemeChoice } from "./theme"
 
 export type SettingsTab = {
@@ -70,12 +70,17 @@ const themes = [
   { id: "system", label: "端末に合わせる" },
 ] as const
 
-export function settingsTabs(look: LookModel, io: IoModel, templates: TemplateModel): SettingsTab[] {
+type PaneModel = {
+  explorerFiles: ExplorerFileKind[]
+  onExplorerFiles: (next: ExplorerFileKind[]) => void
+}
+
+export function settingsTabs(look: LookModel, io: IoModel, templates: TemplateModel, panes: PaneModel): SettingsTab[] {
   return [
     { id: "look", title: "見た目", content: <LookSettings {...look} /> },
     { id: "io", title: "入出力", content: <IoSettings {...io} /> },
     { id: "templates", title: "テンプレート", content: <TemplateSettings {...templates} /> },
-    { id: "panes", title: "各パネルの詳細設定", content: <PaneSettings /> },
+    { id: "panes", title: "各パネルの詳細設定", content: <PaneSettings {...panes} /> },
   ]
 }
 
@@ -347,12 +352,31 @@ function deleteHeading(pending: { group: string; title: string }) {
   return `${pending.title}のプリセットを削除`
 }
 
-function PaneSettings() {
+function PaneSettings({ explorerFiles, onExplorerFiles }: PaneModel) {
   return (
     <div className="flex flex-col gap-4 text-sm">
-      {Object.values(paneTitles).map((title) => (
-        <Setting key={title} label={title}>
-          {null}
+      {Object.entries(paneTitles).map(([id, title]) => (
+        <Setting key={id} label={title}>
+          {id === "explorer" ? (
+            <>
+              <h4 className="section-title">表示するファイル</h4>
+              <fieldset className="grid gap-2">
+                {explorerFileKinds.map((kind) => (
+                  <label key={kind} className="flex items-center gap-1">
+                    <input
+                      type="checkbox"
+                      checked={explorerFiles.includes(kind)}
+                      onChange={(event) => {
+                        const on = event.target.checked
+                        onExplorerFiles(explorerFileKinds.filter((item) => (item === kind ? on : explorerFiles.includes(item))))
+                      }}
+                    />
+                    .{kind}
+                  </label>
+                ))}
+              </fieldset>
+            </>
+          ) : null}
         </Setting>
       ))}
     </div>

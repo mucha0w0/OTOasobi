@@ -42,15 +42,19 @@ public class VoiceFolderTests : IDisposable
     public void Tree_lists_wavs_in_the_root_and_each_pitch_folder()
     {
         File.WriteAllBytes(Path.Combine(_root, "あ.wav"), []);
+        File.WriteAllBytes(Path.Combine(_root, "あ.frq"), []);
         File.WriteAllText(Path.Combine(_root, "readme.txt"), "");
+        File.WriteAllText(Path.Combine(_root, "oto.ini"), "");
+        File.WriteAllText(Path.Combine(_root, "notes.md"), "");
         Directory.CreateDirectory(Path.Combine(_root, "original"));
         File.WriteAllBytes(Path.Combine(_root, "original", "控え.wav"), []);
         Directory.CreateDirectory(Path.Combine(_root, "G3"));
         File.WriteAllBytes(Path.Combine(_root, "G3", "い.wav"), []);
+        File.WriteAllText(Path.Combine(_root, "G3", "character.yaml"), "");
         var tree = VoiceFolder.Tree(_root);
         Assert.Equal(["", "G3"], tree.Select(row => row.Name));
-        Assert.Equal(["あ.wav"], tree[0].Files);
-        Assert.Equal(["い.wav"], tree[1].Files);
+        Assert.Equal(["oto.ini", "readme.txt", "あ.frq", "あ.wav"], tree[0].Files);
+        Assert.Equal(["character.yaml", "い.wav"], tree[1].Files);
     }
 
     [Fact]

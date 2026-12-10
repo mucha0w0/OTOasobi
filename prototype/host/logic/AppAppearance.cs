@@ -57,13 +57,61 @@ static class PanelStartupText
     };
 }
 
+
+// エクスプローラーに出す拡張子。未設定は wav だけ。空の配列は何も出さない。
+static class ExplorerFileSet
+{
+    public static readonly string[] Kinds = ["wav", "frq", "ini", "txt", "yaml", "map", "bmp"];
+
+    public static string[] Normalize(string[]? raw)
+    {
+        if (raw == null)
+            return ["wav"];
+        var picked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in raw)
+        {
+            if (string.IsNullOrWhiteSpace(item))
+                continue;
+            var text = item.Trim();
+            if (text.StartsWith('.'))
+                text = text[1..];
+            if (text.Length > 0)
+                picked.Add(text);
+        }
+
+        var list = new List<string>();
+        foreach (var kind in Kinds)
+        {
+            if (picked.Contains(kind))
+                list.Add(kind);
+        }
+
+        return list.ToArray();
+    }
+
+    public static bool Listed(string path)
+    {
+        var ext = Path.GetExtension(path);
+        if (ext.Length < 2 || ext[0] != '.')
+            return false;
+        foreach (var kind in Kinds)
+        {
+            if (ext[1..].Equals(kind, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+}
+
 readonly record struct AppAppearanceState(
     AppThemeChoice Theme,
     RgbColor? Accent,
     double Scale = 1,
     bool LockPanels = false,
     PanelStartup StartupPanels = PanelStartup.None,
-    string StartupTemplate = "");
+    string StartupTemplate = "",
+    string[]? ExplorerFiles = null);
 
 // 配布画面の全体倍率。50% から 200% まで、10% 刻み。
 static class UiScale
@@ -239,7 +287,8 @@ static class AppAppearanceStore
             scale,
             file?.LockPanels == true,
             PanelStartupText.Parse(file?.StartupPanels),
-            file?.StartupTemplate?.Trim() ?? "");
+            file?.StartupTemplate?.Trim() ?? "",
+            ExplorerFileSet.Normalize(file?.ExplorerFiles));
     }
 
     public static void Write(string path, AppAppearanceState state)
@@ -252,6 +301,7 @@ static class AppAppearanceStore
             LockPanels = state.LockPanels,
             StartupPanels = PanelStartupText.FileName(state.StartupPanels),
             StartupTemplate = state.StartupTemplate,
+            ExplorerFiles = state.ExplorerFiles,
         }, JsonFiles.OptionsIgnoringNull);
     }
 
@@ -268,6 +318,8 @@ static class AppAppearanceStore
         public string? StartupPanels { get; set; }
 
         public string? StartupTemplate { get; set; }
+
+        public string[]? ExplorerFiles { get; set; }
     }
 }
 
@@ -285,6 +337,8 @@ static class AppAppearance
 
     public static string StartupTemplate { get; private set; } = "";
 
+    public static string[] ExplorerFiles { get; private set; } = ["wav"];
+
     public static event Action? Changed;
 
     public static void Load()
@@ -296,6 +350,7 @@ static class AppAppearance
         LockPanels = state.LockPanels;
         StartupPanels = state.StartupPanels;
         StartupTemplate = state.StartupTemplate;
+        ExplorerFiles = state.ExplorerFiles ?? ["wav"];
     }
 
     public static void SaveTheme(AppThemeChoice theme)
@@ -341,7 +396,30 @@ static class AppAppearance
         AppAppearanceStore.Write(AppPaths.AppearanceFile, Current());
     }
 
-    static AppAppearanceState Current() => new(Theme, Accent, Scale, LockPanels, StartupPanels, StartupTemplate);
+
+    public static void SaveExplorerFiles(string[] files)
+    {
+        files = ExplorerFileSet.Normalize(files);
+        if (SameFiles(ExplorerFiles, files))
+            return;
+        ExplorerFiles = files;
+        AppAppearanceStore.Write(AppPaths.AppearanceFile, Current());
+    }
+
+    static bool SameFiles(string[] left, string[] right)
+    {
+        if (left.Length != right.Length)
+            return false;
+        for (var i = 0; i < left.Length; i++)
+        {
+            if (!string.Equals(left[i], right[i], StringComparison.Ordinal))
+                return false;
+        }
+
+        return true;
+    }
+
+    static AppAppearanceState Current() => new(Theme, Accent, Scale, LockPanels, StartupPanels, StartupTemplate, ExplorerFiles);
 
     public static void RaiseChanged() => Changed?.Invoke();
 }

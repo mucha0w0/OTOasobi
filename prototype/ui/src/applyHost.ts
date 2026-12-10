@@ -16,6 +16,7 @@ import {
   type DeviceInfo,
   type EffectAudition,
   type EffectsEvent,
+  type ExplorerFileKind,
   type FrqSpecEvent,
   type FrqViewEvent,
   type HostEvent,
@@ -124,6 +125,7 @@ export type HostApply = {
   setLockPanels: Dispatch<SetStateAction<boolean>>
   setStartupPanels: Dispatch<SetStateAction<StartupPanels>>
   setStartupTemplate: Dispatch<SetStateAction<string>>
+  setExplorerFiles: Dispatch<SetStateAction<ExplorerFileKind[]>>
   applyPanelsLocked: (locked: boolean) => void
   accentCustom: { current: boolean }
   setAccent: Dispatch<SetStateAction<string | null>>
@@ -412,6 +414,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
           lockPanels: event.lockPanels,
           startupPanels: event.startupPanels,
           startupTemplate: event.startupTemplate,
+          explorerFiles: event.explorerFiles,
         },
       }
       ctx.setTheme(event.theme)
@@ -421,6 +424,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       ctx.applyPanelsLocked(event.lockPanels)
       ctx.setStartupPanels(event.startupPanels)
       ctx.setStartupTemplate(event.startupTemplate)
+      ctx.setExplorerFiles(event.explorerFiles)
       if (event.accent) {
         ctx.accentCustom.current = true
         ctx.setAccent(event.accent)

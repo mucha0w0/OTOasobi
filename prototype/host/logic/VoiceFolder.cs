@@ -9,16 +9,16 @@ static class VoiceFolder
 
     public readonly record struct VoiceFiles(string Name, string[] Files);
 
-    // 直下の WAV と、選べるフォルダそれぞれの直下の WAV。original は含めない。
+    // 直下と、選べるフォルダそれぞれの直下。出す拡張子は ExplorerFileSet。original は含めない。
     public static VoiceFiles[] Tree(string project)
     {
         if (string.IsNullOrEmpty(project) || !Directory.Exists(project))
             return [];
-        var tree = new List<VoiceFiles> { new("", WavNames(project)) };
+        var tree = new List<VoiceFiles> { new("", ListedNames(project)) };
         foreach (var name in Names(project))
         {
             if (TryResolve(project, name, out var full))
-                tree.Add(new VoiceFiles(name, WavNames(full)));
+                tree.Add(new VoiceFiles(name, ListedNames(full)));
         }
 
         return tree.ToArray();
@@ -98,14 +98,14 @@ static class VoiceFolder
     static bool IsSelectable(string name) =>
         name.Length > 0 && name is not "." and not ".." && !name.Equals(Original, StringComparison.OrdinalIgnoreCase);
 
-    static string[] WavNames(string folder)
+    static string[] ListedNames(string folder)
     {
         try
         {
             var names = new List<string>();
             foreach (var path in Directory.EnumerateFiles(folder))
             {
-                if (path.EndsWith(".wav", StringComparison.OrdinalIgnoreCase))
+                if (ExplorerFileSet.Listed(path))
                     names.Add(Path.GetFileName(path));
             }
 

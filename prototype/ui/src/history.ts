@@ -1,7 +1,7 @@
 import { sameName } from "./filePick"
 import { otoField } from "./otoFields"
 import { applyCellEdits, withInsertedRow, withoutRows } from "./otoSheet"
-import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand, PrefixColor, PrefixEvent, StartupPanels, WavConvert } from "./protocol"
+import type { BankEvent, BankLocale, BankRow, EffectsEvent, ExplorerFileKind, OtoMark, OtoState, PageCommand, PrefixColor, PrefixEvent, StartupPanels, WavConvert } from "./protocol"
 import type { PhoneSpan } from "./spans"
 import type { ThemeChoice } from "./theme"
 
@@ -56,6 +56,7 @@ export type AppearanceSnapshot = {
   lockPanels: boolean
   startupPanels: StartupPanels
   startupTemplate: string
+  explorerFiles: ExplorerFileKind[]
 }
 
 export type FrqSnapshot = {
@@ -110,7 +111,7 @@ export function emptySnapshot(): EditSnapshot {
     effects: null,
     bank: null,
     prefix: [],
-    appearance: { theme: "system", accent: null, scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "" },
+    appearance: { theme: "system", accent: null, scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "", explorerFiles: ["wav"] },
     devices: { inputId: "", outputId: "" },
     wav: { mono: true, rate: true, bits: true, dc: false },
     monitor: false,
@@ -335,7 +336,7 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
     case "appearance":
       return {
         ...snapshot,
-        appearance: { theme: command.theme, accent: command.accent, scale: command.scale, lockPanels: command.lockPanels, startupPanels: command.startupPanels, startupTemplate: command.startupTemplate },
+        appearance: { theme: command.theme, accent: command.accent, scale: command.scale, lockPanels: command.lockPanels, startupPanels: command.startupPanels, startupTemplate: command.startupTemplate, explorerFiles: [...command.explorerFiles] },
       }
     case "setDevices":
       return { ...snapshot, devices: { inputId: command.inputId, outputId: command.outputId } }
@@ -1026,6 +1027,7 @@ function describeAppearance(command: Extract<PageCommand, { type: "appearance" }
     command.lockPanels !== current.lockPanels ? "lockPanels" : "",
     command.startupPanels !== current.startupPanels ? "startupPanels" : "",
     command.startupTemplate !== current.startupTemplate ? "startupTemplate" : "",
+    command.explorerFiles.join() !== current.explorerFiles.join() ? "explorerFiles" : "",
   ].filter((item) => item.length > 0)
   if (changed.length === 0) return null
   const key = changed.length === 1 ? `appearance.${changed[0]}` : `appearance.${changed.join("+")}`
@@ -1041,6 +1043,7 @@ function describeAppearance(command: Extract<PageCommand, { type: "appearance" }
         lockPanels: current.lockPanels,
         startupPanels: current.startupPanels,
         startupTemplate: current.startupTemplate,
+        explorerFiles: [...current.explorerFiles],
       },
     ],
     [command],
