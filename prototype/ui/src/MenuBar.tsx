@@ -55,7 +55,6 @@ export function MenuBar({ layout, canEdit, onOpenFolder, onLeaveFolder, onReveal
           <Item onClick={onOpenFolder}>プロジェクトを開く</Item>
           {canEdit && <Item onClick={onRevealFolder}>フォルダの場所を開く</Item>}
           {canEdit && <Item onClick={onLeaveFolder}>トップ画面へ戻る</Item>}
-          <Item onClick={onCheckUpdate}>更新を確認</Item>
           <Item onClick={onLoadEngine}>エンジンを読み込む</Item>
           <Item onClick={onClose}>終了</Item>
         </Menu>
@@ -104,6 +103,9 @@ export function MenuBar({ layout, canEdit, onOpenFolder, onLeaveFolder, onReveal
             </div>
           </Menu>
         )}
+        <Menu title="ヘルプ" open={open} setOpen={setOpen}>
+          <Item onClick={onCheckUpdate}>更新を確認</Item>
+        </Menu>
       </div>
     </nav>
   )
