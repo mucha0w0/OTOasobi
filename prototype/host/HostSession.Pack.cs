@@ -8,7 +8,7 @@ sealed partial class HostSession
 {
     bool _packing;
 
-    async Task PackZipAsync()
+    async Task PackZipAsync(PackOmit omit)
     {
         if (_disposed || _packing)
             return;
@@ -33,7 +33,7 @@ sealed partial class HostSession
             if (file == null || _disposed)
                 return;
             var destination = file.Path;
-            await Task.Run(() => VoicePack.WriteZip(source, destination));
+            await Task.Run(() => VoicePack.WriteZip(source, destination, omit));
             if (!_disposed)
                 Post(new { type = "notice", message = "出力しました。" });
         }

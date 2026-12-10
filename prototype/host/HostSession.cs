@@ -363,7 +363,7 @@ sealed partial class HostSession : IDisposable
                     break;
                 case "pack":
                     if (Text(root, "op") == "zip")
-                        _ = PackZipAsync();
+                        _ = PackZipAsync(new PackOmit(Flag(root, "ocp"), Flag(root, "read"), Flag(root, "uspec"), Flag(root, "setParam"), Flag(root, "lbp"), Flag(root, "mac")));
                     break;
                 case "voice":
                     if (Text(root, "op") == "create")
@@ -1017,4 +1017,7 @@ sealed partial class HostSession : IDisposable
 
     static string? Text(JsonElement root, string name) =>
         root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    static bool Flag(JsonElement root, string name) =>
+        root.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
 }

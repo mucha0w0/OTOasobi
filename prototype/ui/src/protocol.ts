@@ -51,7 +51,7 @@ export type PageCommand =
   | { type: "prefixColor"; op: "add"; name: string; rows?: PrefixRow[] }
   | { type: "prefixColor"; op: "delete"; name: string }
   | { type: "bankPick"; which: "icon" | "portrait" }
-  | { type: "pack"; op: "zip" }
+  | { type: "pack"; op: "zip"; ocp: boolean; read: boolean; uspec: boolean; setParam: boolean; lbp: boolean; mac: boolean }
   | {
       type: "effects"
       op: "set"
