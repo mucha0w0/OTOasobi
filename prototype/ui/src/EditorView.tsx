@@ -57,9 +57,6 @@ export type EditorProps = {
   folder: string
   oto: OtoState | null
   sendRef: { current: (command: PageCommand) => void }
-  setSaveName: Dispatch<SetStateAction<string>>
-  setSaveOpen: Dispatch<SetStateAction<boolean>>
-  setLoadOpen: Dispatch<SetStateAction<boolean>>
   canUndo: boolean
   canRedo: boolean
   replay: (direction: "undo" | "redo") => void
@@ -203,11 +200,6 @@ export type EditorProps = {
   setTemplateOpen: Dispatch<SetStateAction<boolean>>
   templateName: string
   setTemplateName: Dispatch<SetStateAction<string>>
-  saveOpen: boolean
-  saveName: string
-  replaceName: string | null
-  setReplaceName: Dispatch<SetStateAction<string | null>>
-  loadOpen: boolean
   reanalyzeOpen: boolean
   oneOpen: boolean
   otoAllOpen: boolean
@@ -245,9 +237,6 @@ export function EditorView(props: EditorProps) {
     folder,
     oto,
     sendRef,
-    setSaveName,
-    setSaveOpen,
-    setLoadOpen,
     canUndo,
     canRedo,
     replay,
@@ -391,11 +380,6 @@ export function EditorView(props: EditorProps) {
     setTemplateOpen,
     templateName,
     setTemplateName,
-    saveOpen,
-    saveName,
-    replaceName,
-    setReplaceName,
-    loadOpen,
     reanalyzeOpen,
     oneOpen,
     otoAllOpen,
@@ -455,11 +439,6 @@ export function EditorView(props: EditorProps) {
         onOpenFolder={() => sendRef.current({ type: "openFolder" })}
         onLeaveFolder={() => sendRef.current({ type: "leaveFolder" })}
         onRevealFolder={() => sendRef.current({ type: "revealFolder" })}
-        onSaveSettings={() => {
-          setSaveName("")
-          setSaveOpen(true)
-        }}
-        onLoadSettings={() => setLoadOpen(true)}
         onWrite={() => sendRef.current({ type: "oto", op: "write" })}
         canUndo={canUndo}
         canRedo={canRedo}
@@ -841,79 +820,6 @@ export function EditorView(props: EditorProps) {
               </button>
             </div>
           </form>
-        </div>
-      )}
-      {saveOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <form
-            className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4"
-            onSubmit={(event) => {
-              event.preventDefault()
-              sendRef.current({ type: "saveSettings", name: saveName, replace: false })
-              setSaveOpen(false)
-            }}
-          >
-            <h2 className="text-base font-semibold">設定を保存</h2>
-            <input className="field mt-3 w-full" value={saveName} placeholder="設定名" onChange={(event) => setSaveName(event.target.value)} />
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setSaveOpen(false)}>
-                キャンセル
-              </button>
-              <button type="submit" className="accent-button flex-1">
-                保存
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-      {replaceName && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">設定を上書きしますか？</h2>
-            <p className="mt-2 text-sm">「{replaceName}」は既にあります。いまの設定で置き換えます。</p>
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setReplaceName(null)}>
-                キャンセル
-              </button>
-              <button
-                type="button"
-                className="accent-button flex-1"
-                onClick={() => {
-                  sendRef.current({ type: "saveSettings", name: replaceName, replace: true })
-                  setReplaceName(null)
-                }}
-              >
-                上書きする
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-      {loadOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
-          <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
-            <h2 className="text-base font-semibold">設定を読み込む</h2>
-            {oto && oto.saves.length > 0 ? (
-              <div className="mt-3 grid max-h-64 gap-1 overflow-auto">
-                {oto.saves.map((item) => (
-                  <button
-                    key={item.name}
-                    type="button"
-                    className="ghost-button text-left"
-                    onClick={() => {
-                      sendRef.current({ type: "loadSettings", name: item.name })
-                      setLoadOpen(false)
-                    }}
-                  >
-                    {item.name}　{item.mode}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-            <button type="button" className="ghost-button mt-4 w-full" onClick={() => setLoadOpen(false)}>
-              閉じる
-            </button>
-          </div>
         </div>
       )}
       {reanalyzeOpen && (

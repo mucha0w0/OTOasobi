@@ -9,8 +9,6 @@ type Props = {
   onOpenFolder: () => void
   onLeaveFolder: () => void
   onRevealFolder: () => void
-  onSaveSettings: () => void
-  onLoadSettings: () => void
   onWrite: () => void
   canUndo: boolean
   canRedo: boolean
@@ -27,7 +25,7 @@ type Props = {
   plugins: { id: string; title: string }[]
 }
 
-export function MenuBar({ layout, canEdit, canWrite, onOpenFolder, onLeaveFolder, onRevealFolder, onSaveSettings, onLoadSettings, onWrite, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onCheckUpdate, onLoadEngine, plugins }: Props) {
+export function MenuBar({ layout, canEdit, canWrite, onOpenFolder, onLeaveFolder, onRevealFolder, onWrite, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onCheckUpdate, onLoadEngine, plugins }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
   const barRef = useRef<HTMLElement>(null)
@@ -59,12 +57,6 @@ export function MenuBar({ layout, canEdit, canWrite, onOpenFolder, onLeaveFolder
           <Item onClick={onOpenFolder}>プロジェクトを開く</Item>
           {canEdit && <Item onClick={onRevealFolder}>フォルダの場所を開く</Item>}
           {canEdit && <Item onClick={onLeaveFolder}>トップ画面へ戻る</Item>}
-          <Item disabled={!canEdit} onClick={onSaveSettings}>
-            設定を保存
-          </Item>
-          <Item disabled={!canEdit} onClick={onLoadSettings}>
-            設定を読み込む
-          </Item>
           <Item disabled={!canWrite} onClick={onWrite}>
             oto.iniを生成
           </Item>

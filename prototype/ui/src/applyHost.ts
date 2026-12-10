@@ -137,7 +137,6 @@ export type HostApply = {
   setGuideSession: Dispatch<SetStateAction<boolean>>
   recListRef: { current: RecListEvent | null }
   chooseRec: (index: number | null, wav: string) => void
-  setReplaceName: Dispatch<SetStateAction<string | null>>
   spansRef: { current: PhoneSpan[] }
   clickAlias: (id: string, shift: boolean, ctrl: boolean) => void
   focusFile: (name: string) => void
@@ -463,9 +462,6 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       if (line) ctx.chooseRec(index, line.wav)
       break
     }
-    case "otoExists":
-      ctx.setReplaceName(event.name)
-      break
     case "oto": {
       const viewFresh = event.generation >= ctx.otoGenRef.current
       const rowsFresh = event.rows != null && event.rowGeneration > 0 && event.rowGeneration >= ctx.otoRowGenRef.current

@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Otoasobi;
 
 namespace Otoasobi.Host;
@@ -90,7 +89,7 @@ sealed class OtoBridge
             return;
         try
         {
-            OtoSaveStore.WriteSession(_folder, Capture(false));
+            OtoSaveStore.WriteSession(_folder, Capture());
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
@@ -344,58 +343,6 @@ sealed class OtoBridge
         return MonoExport();
     }
 
-    public string? SaveNamed(string? raw, bool replace)
-    {
-        if (string.IsNullOrEmpty(_folder))
-            return "フォルダを開いてください。";
-        var error = OtoSaveStore.NameError(raw ?? "");
-        if (error != null)
-            return error;
-        var name = (raw ?? "").Trim();
-        var path = OtoSaveStore.FilePathFor(_folder, name);
-        if (!replace && File.Exists(path))
-            return "exists";
-        try
-        {
-            var file = Capture(true);
-            file.Name = name;
-            OtoSaveStore.WriteNamed(_folder, file);
-            FlushSession();
-            return null;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return ex.Message;
-        }
-    }
-
-    public string? LoadNamed(string? name)
-    {
-        if (string.IsNullOrEmpty(_folder))
-            return "フォルダを開いてください。";
-        var error = OtoSaveStore.NameError(name ?? "");
-        if (error != null)
-            return error;
-        try
-        {
-            Apply(OtoSaveStore.Read(OtoSaveStore.FilePathFor(_folder, (name ?? "").Trim())));
-            FlushSession();
-            return null;
-        }
-        catch (InvalidDataException ex)
-        {
-            return ex.Message;
-        }
-        catch (JsonException)
-        {
-            return "ファイルの内容を読めませんでした。";
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return ex.Message;
-        }
-    }
-
     public object Snapshot(string? fileName, bool includeRows, int generation, int rowGeneration = 0, bool includeViewFields = true)
     {
         lock (_gate)
@@ -477,7 +424,6 @@ sealed class OtoBridge
             aliasCvvc = _aliasCvvc,
             presets = NamedCatalog.Arrange(_otoOrder, _presets.Select(preset => preset.Name), [OtoPreset.BuiltInName], keepFactory: false).Select(preset => preset.Name).ToArray(),
             cvvcPresets = NamedCatalog.Arrange(_cvvcOrder, _cvvcPresets.Select(preset => preset.Name), [CvvcPreset.BuiltInName], keepFactory: false).Select(preset => preset.Name).ToArray(),
-            saves = Saves(),
             standalonePreset = _preset,
             standaloneDirty = MonoDirty(),
             restPreset = _rest,
@@ -1306,7 +1252,7 @@ sealed class OtoBridge
         _adjust.Touch();
     }
 
-    OtoSaveFile Capture(bool libraries)
+    OtoSaveFile Capture()
     {
         var file = new OtoSaveFile
         {
@@ -1344,10 +1290,6 @@ sealed class OtoBridge
                 VcBlank = new Dictionary<string, double>(_cvvc.VcBlank),
             },
         };
-        if (!libraries)
-            return file;
-        file.Presets = _presets.ToList();
-        file.CvvcPresets = _cvvcPresets.ToList();
         return file;
     }
 
@@ -1361,15 +1303,6 @@ sealed class OtoBridge
         if (_aliasCvvc)
             list.Add("cvvc");
         return list;
-    }
-
-    object[] Saves()
-    {
-        if (string.IsNullOrEmpty(_folder))
-            return [];
-        return OtoSaveStore.List(_folder)
-            .Select(item => new { name = item.Name, mode = OtoSaveStore.ModeLabel(item.Mode) })
-            .ToArray();
     }
 
     List<OtoMark> Marks(string? fileName)

@@ -111,8 +111,6 @@ export type PageCommand =
   | { type: "oto"; op: "cells"; rows: { file: string; index: number; alias: string; offset?: number; overlap?: number; preutter?: number; consonant?: number; blank?: number; name?: string; comment?: string }[] }
   | { type: "oto"; op: "insertRow"; file: string; index: number; anchor: string; after: boolean; alias: string; offset: number; overlap: number; preutter: number; consonant: number; blank: number; comment: string }
   | { type: "oto"; op: "deleteRows"; rows: { file: string; index: number; alias: string }[] }
-  | { type: "saveSettings"; name: string; replace: boolean }
-  | { type: "loadSettings"; name: string }
   | { type: "plugin"; id: string; request: string; op: "list" | "read" | "write" | "run"; path?: string; text?: string; encoding?: "utf-8" | "cp932"; body?: unknown }
 
 export type DeviceInfo = { id: string; label: string }
@@ -202,7 +200,6 @@ export type HostEvent =
   | { type: "failed"; message: string }
   | { type: "sheet" }
   | { type: "notice"; message: string }
-  | { type: "otoExists"; name: string }
   | { type: "layout"; root: LayoutNode | null; keepRatios: boolean; force?: boolean }
   | { type: "plugins"; items: PluginItem[] }
   | { type: "plugin"; id: string; request: string; ok: boolean; result: unknown; error: string | null }
@@ -389,7 +386,6 @@ export type OtoState = {
   aliasCvvc: boolean
   presets: string[]
   cvvcPresets: string[]
-  saves: { name: string; mode: string }[]
   standalonePreset: string
   standaloneDirty: boolean
   restPreset: string
@@ -598,8 +594,6 @@ export function parseHostEvent(value: unknown): HostEvent | null {
       return { type: "sheet" }
     case "notice":
       return typeof value.message === "string" ? { type: "notice", message: value.message } : null
-    case "otoExists":
-      return typeof value.name === "string" ? { type: "otoExists", name: value.name } : null
     case "oto":
       return parseOto(value)
     case "layout": {
@@ -748,12 +742,6 @@ function parseOto(value: Record<string, unknown>): OtoState | null {
     aliasCvvc: value.aliasCvvc === true,
     presets: strings(value.presets),
     cvvcPresets: strings(value.cvvcPresets),
-    saves: Array.isArray(value.saves)
-      ? value.saves.flatMap((item) => {
-          if (!isRecord(item) || typeof item.name !== "string" || typeof item.mode !== "string") return []
-          return [{ name: item.name, mode: item.mode }]
-        })
-      : [],
     standalonePreset: typeof value.standalonePreset === "string" ? value.standalonePreset : "初期値",
     standaloneDirty: value.standaloneDirty === true,
     restPreset: typeof value.restPreset === "string" ? value.restPreset : "初期値",

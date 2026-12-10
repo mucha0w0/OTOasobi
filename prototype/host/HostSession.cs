@@ -412,12 +412,6 @@ sealed partial class HostSession : IDisposable
                 case "oto":
                     HandleOto(root);
                     break;
-                case "saveSettings":
-                    SaveSettings(Text(root, "name"), root.TryGetProperty("replace", out var replaceValue) && replaceValue.ValueKind == JsonValueKind.True);
-                    break;
-                case "loadSettings":
-                    LoadSettings(Text(root, "name"));
-                    break;
                 case "plugin":
                     StartPlugin(root);
                     break;

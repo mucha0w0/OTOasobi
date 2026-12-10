@@ -163,10 +163,6 @@ export function App() {
   const activeListRef = useRef<ListPane | null>(null)
   const autoSelect = useRef<ListPane | null>(null)
   const [oto, setOto] = useState<OtoState | null>(null)
-  const [saveOpen, setSaveOpen] = useState(false)
-  const [saveName, setSaveName] = useState("")
-  const [loadOpen, setLoadOpen] = useState(false)
-  const [replaceName, setReplaceName] = useState<string | null>(null)
   const [reanalyzeOpen, setReanalyzeOpen] = useState(false)
   const [oneOpen, setOneOpen] = useState(false)
   const [otoAllOpen, setOtoAllOpen] = useState(false)
@@ -1115,7 +1111,6 @@ export function App() {
       setGuideSession,
       recListRef,
       chooseRec,
-      setReplaceName,
       spansRef,
       clickAlias,
       focusFile,
@@ -1179,9 +1174,6 @@ export function App() {
       folder={folder}
       oto={oto}
       sendRef={sendRef}
-      setSaveName={setSaveName}
-      setSaveOpen={setSaveOpen}
-      setLoadOpen={setLoadOpen}
       canUndo={canUndo}
       canRedo={canRedo}
       replay={replay}
@@ -1325,11 +1317,6 @@ export function App() {
       setTemplateOpen={setTemplateOpen}
       templateName={templateName}
       setTemplateName={setTemplateName}
-      saveOpen={saveOpen}
-      saveName={saveName}
-      replaceName={replaceName}
-      setReplaceName={setReplaceName}
-      loadOpen={loadOpen}
       reanalyzeOpen={reanalyzeOpen}
       oneOpen={oneOpen}
       otoAllOpen={otoAllOpen}

@@ -283,34 +283,6 @@ sealed partial class HostSession
         }
     }
 
-    void SaveSettings(string? name, bool replace)
-    {
-        var error = _oto.SaveNamed(name, replace);
-        if (error == "exists")
-        {
-            Post(new { type = "otoExists", name });
-            return;
-        }
-
-        if (error != null)
-            Post(new { type = "failed", message = error });
-        else
-            Post(new { type = "notice", message = "設定を保存しました。" });
-        PostOto();
-        PostPresetLists();
-    }
-
-    void LoadSettings(string? name)
-    {
-        var error = _oto.LoadNamed(name);
-        if (error != null)
-            Post(new { type = "failed", message = error });
-        else
-            Post(new { type = "notice", message = "設定を読み込みました。" });
-        PostOto();
-        PostPresetLists();
-    }
-
     async Task WriteOtoAsync()
     {
         if (_disposed || string.IsNullOrEmpty(_folder) || _oto.Files.Count == 0)

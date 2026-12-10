@@ -39,7 +39,6 @@ function oto(partial: Partial<OtoState> = {}): OtoState {
     aliasCvvc: false,
     presets: ["初期値"],
     cvvcPresets: ["初期値"],
-    saves: [],
     standalonePreset: "初期値",
     standaloneDirty: false,
     restPreset: "初期値",
@@ -279,13 +278,11 @@ describe("対象外", () => {
       { type: "layout", root: null },
       { type: "preview", t0: 0, t1: 1, columns: 32, rows: 32 },
       { type: "guide", note: "C4", semitones: 0, speed: 1 },
-      { type: "saveSettings", name: "名", replace: false },
     ]
     for (const command of skipped) expect(describeEdit(command, snapshot)).toBeNull()
   })
 
   it("フォルダの中身が入れ替わる操作は履歴を空にする印になる", () => {
-    expect(clearsHistory({ type: "loadSettings", name: "名" })).toBe(true)
     expect(clearsHistory({ type: "effects", op: "apply", clear: false })).toBe(true)
     expect(clearsHistory({ type: "oto", op: "analyze", force: true })).toBe(true)
     expect(clearsHistory({ type: "oto", op: "analyzeFile", names: [] })).toBe(true)

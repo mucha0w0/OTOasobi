@@ -178,7 +178,6 @@ export function redoHistory(history: History): { history: History; step: History
 }
 
 export function clearsHistory(command: PageCommand): boolean {
-  if (command.type === "loadSettings") return true
   if (command.type === "effects" && command.op === "apply") return true
   return command.type === "oto" && (command.op === "analyze" || command.op === "analyzeFile" || command.op === "otoSpans" || command.op === "otoSpansFile")
 }

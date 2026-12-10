@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace Otoasobi;
 
-// 計算方法、スライダー、プリセット。開いているフォルダの直下に置く。
+// 計算方法、スライダー、線で直した値。作業中の状態として OTOasobi.otoasobi に入る。
 sealed class OtoSaveFile
 {
     public const int CurrentVersion = 1;
@@ -377,126 +377,8 @@ sealed class OtoAdjustBook
         !item.Any && string.IsNullOrEmpty(item.Name) && !string.IsNullOrEmpty(item.Comment);
 }
 
-sealed class OtoSaveSummary
-{
-    public required string Name { get; init; }
-
-    public required string Mode { get; init; }
-
-    public required DateTimeOffset SavedAt { get; init; }
-
-    public required string Path { get; init; }
-
-    public string Detail
-    {
-        get
-        {
-            var mode = OtoSaveStore.ModeLabel(Mode);
-            if (SavedAt.Year < 2000)
-                return mode;
-            var when = SavedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm", CultureInfo.InvariantCulture);
-            return mode + "  " + when;
-        }
-    }
-}
-
 static class OtoSaveStore
 {
-    public const string FilePrefix = "OTOasobi_";
-    const string LegacyFilePrefix = "OTOasibi_";
-    const string SessionStem = "作業中";
-    public const string CacheFileName = "OTOasobi_cache.json";
-    public const string LegacyCacheFileName = "OTOasibi_cache.json";
-    const string SessionFileName = FilePrefix + SessionStem + ".json";
-    const string LegacySessionFileName = LegacyFilePrefix + SessionStem + ".json";
-
-    static readonly string[] ReservedDevices =
-    [
-        "CON", "PRN", "AUX", "NUL",
-        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
-    ];
-
-    public static string ModeLabel(string? mode) => mode switch
-    {
-        "renzoku" => "連続音",
-        "cvvc" => "CVVC",
-        _ => "単独音",
-    };
-
-    public static string FilePathFor(string folder, string name) =>
-        Path.Combine(folder, FilePrefix + name.Trim() + ".json");
-
-    public static string? NameError(string raw)
-    {
-        var basic = PresetUi.BasicNameError(raw);
-        if (basic != null)
-            return basic;
-        var name = raw.Trim();
-        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
-            return "名前に使えない文字があります。";
-        if (name.EndsWith('.') || name.EndsWith(' '))
-            return "名前に使えない文字があります。";
-        if (name.Equals(SessionStem, StringComparison.OrdinalIgnoreCase)
-            || name.Equals("cache", StringComparison.OrdinalIgnoreCase))
-            return "その名前は使えません。";
-        var stem = name;
-        var dot = name.IndexOf('.');
-        if (dot >= 0)
-            stem = name[..dot];
-        if (ReservedDevices.Any(device => stem.Equals(device, StringComparison.OrdinalIgnoreCase)))
-            return "その名前は使えません。";
-        return null;
-    }
-
-    public static IReadOnlyList<OtoSaveSummary> List(string folder)
-    {
-        try
-        {
-            if (!Directory.Exists(folder))
-                return [];
-            var result = new List<OtoSaveSummary>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var path in EnumerateSaveFiles(folder))
-            {
-                if (IsSession(path) || IsCache(path))
-                    continue;
-                OtoSaveFile file;
-                try
-                {
-                    file = Read(path);
-                }
-                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
-                {
-                    continue;
-                }
-
-                if (file.Name.Length == 0 || NameError(file.Name) != null || !seen.Add(file.Name))
-                    continue;
-                result.Add(new OtoSaveSummary
-                {
-                    Name = file.Name,
-                    Mode = file.Mode,
-                    SavedAt = file.SavedAt,
-                    Path = path,
-                });
-            }
-
-            result.Sort(static (left, right) =>
-            {
-                var byTime = right.SavedAt.CompareTo(left.SavedAt);
-                if (byTime != 0)
-                    return byTime;
-                return string.Compare(left.Name, right.Name, StringComparison.CurrentCulture);
-            });
-            return result;
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return [];
-        }
-    }
-
     public static OtoSaveFile? TryLoadSession(string folder, out bool keepExisting)
     {
         keepExisting = false;
@@ -524,38 +406,6 @@ static class OtoSaveStore
         }
     }
 
-    public static OtoSaveFile Read(string path)
-    {
-        var file = JsonSerializer.Deserialize<OtoSaveFile>(File.ReadAllText(path), JsonFiles.OptionsIgnoringNull)
-            ?? throw new JsonException("空のファイルです。");
-        if (file.Version > OtoSaveFile.CurrentVersion)
-            throw new InvalidDataException("この保存データは、いまの OTOasobi では読めません。");
-        if (file.Kind != OtoSaveFile.KindId)
-            throw new InvalidDataException("このファイルは設定の保存データではありません。");
-        if (!IsSession(path))
-        {
-            var name = DisplayName(path);
-            if (string.IsNullOrEmpty(name))
-                throw new InvalidDataException("このファイルは設定の保存データではありません。");
-            file.Name = name;
-        }
-
-        return Clean(file);
-    }
-
-    public static void WriteNamed(string folder, OtoSaveFile file)
-    {
-        var name = file.Name.Trim();
-        var error = NameError(name);
-        if (error != null)
-            throw new ArgumentException(error);
-        file.Name = name;
-        file.Kind = OtoSaveFile.KindId;
-        file.Version = OtoSaveFile.CurrentVersion;
-        file.SavedAt = DateTimeOffset.Now;
-        WriteTo(FilePathFor(folder, name), file);
-    }
-
     public static void WriteSession(string folder, OtoSaveFile file)
     {
         file.Name = "";
@@ -568,16 +418,6 @@ static class OtoSaveStore
         FolderState.WriteSection(folder, "session", JsonSerializer.SerializeToNode(file, JsonFiles.OptionsIgnoringNull));
     }
 
-    public static void Delete(string folder, string name)
-    {
-        var error = NameError(name);
-        if (error != null)
-            throw new ArgumentException(error);
-        var path = FilePathFor(folder, name);
-        if (File.Exists(path))
-            File.Delete(path);
-    }
-
     public static void OpenFolder(string folder)
     {
         Process.Start(new ProcessStartInfo
@@ -586,47 +426,6 @@ static class OtoSaveStore
             Arguments = "\"" + folder + "\"",
             UseShellExecute = true,
         });
-    }
-
-    static void WriteTo(string path, OtoSaveFile file) =>
-        JsonFiles.Write(path, file, JsonFiles.OptionsIgnoringNull);
-
-    static IEnumerable<string> EnumerateSaveFiles(string folder)
-    {
-        foreach (var path in Directory.EnumerateFiles(folder, FilePrefix + "*.json"))
-            yield return path;
-        foreach (var path in Directory.EnumerateFiles(folder, LegacyFilePrefix + "*.json"))
-            yield return path;
-    }
-
-    static bool IsSession(string path)
-    {
-        var file = Path.GetFileName(path);
-        return file.Equals(SessionFileName, StringComparison.OrdinalIgnoreCase)
-            || file.Equals(LegacySessionFileName, StringComparison.OrdinalIgnoreCase);
-    }
-
-    static bool IsCache(string path)
-    {
-        var file = Path.GetFileName(path);
-        return file.Equals(CacheFileName, StringComparison.OrdinalIgnoreCase)
-            || file.Equals(LegacyCacheFileName, StringComparison.OrdinalIgnoreCase);
-    }
-
-    static string? DisplayName(string path)
-    {
-        var file = Path.GetFileName(path);
-        if (!file.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-            return null;
-        var stem = file[..^".json".Length];
-        foreach (var prefix in new[] { FilePrefix, LegacyFilePrefix })
-        {
-            if (!stem.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) || stem.Length <= prefix.Length)
-                continue;
-            return stem[prefix.Length..];
-        }
-
-        return null;
     }
 
     static OtoSaveFile Clean(OtoSaveFile file)
