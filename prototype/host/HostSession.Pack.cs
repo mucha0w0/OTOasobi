@@ -8,9 +8,11 @@ sealed partial class HostSession
 {
     bool _packing;
 
-    async Task PackZipAsync(PackOmit omit)
+    async Task PackZipAsync(PackOmit omit, PackInstall install, bool zip, bool uar)
     {
         if (_disposed || _packing)
+            return;
+        if (!zip && !uar)
             return;
         if (string.IsNullOrEmpty(_folder) || !Directory.Exists(_folder))
         {
@@ -23,7 +25,10 @@ sealed partial class HostSession
         var picker = new FileSavePicker();
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(_window));
         picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
-        picker.FileTypeChoices.Add("zip", new List<string> { ".zip" });
+        if (zip)
+            picker.FileTypeChoices.Add("zip", new List<string> { ".zip" });
+        if (uar)
+            picker.FileTypeChoices.Add("uar", new List<string> { ".uar" });
         picker.SuggestedFileName = string.IsNullOrEmpty(name) ? "voice" : name;
         _packing = true;
         Post(new { type = "pack", busy = true });
@@ -33,7 +38,13 @@ sealed partial class HostSession
             if (file == null || _disposed)
                 return;
             var destination = file.Path;
-            await Task.Run(() => VoicePack.WriteZip(source, destination, omit));
+            await Task.Run(() =>
+            {
+                VoicePack.WriteZip(source, destination, omit, install);
+                var companion = VoicePack.Companion(destination, zip, uar);
+                if (companion != null)
+                    File.Copy(destination, companion, overwrite: true);
+            });
             if (!_disposed)
                 Post(new { type = "notice", message = "出力しました。" });
         }

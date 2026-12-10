@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { PageCommand } from "./protocol"
 
 const omitLabels = [
@@ -27,6 +27,17 @@ export function PackPanel({ folder, busy, send }: { folder: string; busy: boolea
   const name = folder.split(/[\\/]/).filter(Boolean).pop() ?? folder
   const [omit, setOmit] = useState<Record<OmitKey, boolean>>({ ocp: true, read: true, uspec: true, setParam: true, lbp: true, mac: true })
   const [pitch, setPitch] = useState<Record<PitchKey, boolean>>({ frq: false, pmk: true, frc: true, vs4u: true, w4u: true, llsm: true, mrq: true })
+  const [formats, setFormats] = useState({ zip: true, uar: false })
+  const [installOn, setInstallOn] = useState(false)
+  const [installFolder, setInstallFolder] = useState(name)
+  const [installDescription, setInstallDescription] = useState("")
+  const folderName = useRef(name)
+  useEffect(() => {
+    if (folderName.current === name) return
+    const previous = folderName.current
+    folderName.current = name
+    setInstallFolder((current) => (current === previous ? name : current))
+  }, [name])
   return (
     <div className="flex h-full min-h-0 flex-col text-sm">
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-auto p-3">
@@ -36,6 +47,17 @@ export function PackPanel({ folder, busy, send }: { folder: string; busy: boolea
             {name}
           </p>
           {busy && <p className="text-[var(--muted)]">出力しています。</p>}
+        </section>
+        <section className="grid gap-2">
+          <h2 className="section-title">出力形式</h2>
+          <label className="mt-2 flex gap-2">
+            <input type="checkbox" checked={formats.zip} onChange={(event) => setFormats((current) => ({ ...current, zip: event.target.checked }))} />
+            .zip
+          </label>
+          <label className="mt-2 flex gap-2">
+            <input type="checkbox" checked={formats.uar} onChange={(event) => setFormats((current) => ({ ...current, uar: event.target.checked }))} />
+            .uar
+          </label>
         </section>
         <section className="grid gap-2">
           <h2 className="section-title">不要ファイルの削除</h2>
@@ -55,9 +77,24 @@ export function PackPanel({ folder, busy, send }: { folder: string; busy: boolea
             </label>
           ))}
         </section>
+        <section className="grid gap-2">
+          <h2 className="section-title">install.txtの作成</h2>
+          <label className="mt-2 flex gap-2">
+            <input type="checkbox" checked={installOn} onChange={(event) => setInstallOn(event.target.checked)} />
+            install.txtを作成する
+          </label>
+          <label className="mt-2 grid gap-1">
+            インストール先フォルダの名前
+            <input className="field" value={installFolder} disabled={!installOn} onChange={(event) => setInstallFolder(event.target.value)} />
+          </label>
+          <label className="mt-2 grid gap-1">
+            インストール時の説明文
+            <input className="field" value={installDescription} disabled={!installOn} onChange={(event) => setInstallDescription(event.target.value)} />
+          </label>
+        </section>
       </div>
       <div className="border-t border-[var(--line)] p-3">
-        <button type="button" className="accent-button w-full" disabled={busy || folder.length === 0} onClick={() => send({ type: "pack", op: "zip", ...omit, ...pitch })}>
+        <button type="button" className="accent-button w-full" disabled={busy || folder.length === 0 || (!formats.zip && !formats.uar)} onClick={() => send({ type: "pack", op: "zip", zip: formats.zip, uar: formats.uar, ...omit, ...pitch, install: installOn, installFolder, installDescription })}>
           zipを出力
         </button>
       </div>

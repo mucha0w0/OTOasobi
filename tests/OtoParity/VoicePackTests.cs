@@ -184,6 +184,88 @@ public class VoicePackTests
     }
 
     [Fact]
+    public void WritesInstallTxtBesideTheVoiceFolder()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+        var root = TempRoot();
+        var source = Path.Combine(root, "試し");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, "あ.txt"), "a", Encoding.UTF8);
+        var destination = Path.Combine(root, "out.zip");
+        try
+        {
+            VoicePack.WriteZip(source, destination, install: new PackInstall(true, "届く\r\n音源", "説明\nです"));
+            using var zip = ZipFile.OpenRead(destination);
+            Assert.Equal("a", ReadText(zip, "試し/あ.txt"));
+            Assert.Null(zip.GetEntry("試し/install.txt"));
+            var entry = zip.GetEntry("install.txt");
+            Assert.NotNull(entry);
+            using var stream = entry.Open();
+            using var memory = new MemoryStream();
+            stream.CopyTo(memory);
+            var text = Encoding.GetEncoding(932).GetString(memory.ToArray());
+            Assert.Equal("type=voiceset\r\nfolder=届く音源\r\ncontentsdir=試し\r\ndescription=説明です\r\n", text);
+            Assert.False(File.Exists(Path.Combine(source, "install.txt")));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void SkipsInstallTxtWhenTheCheckIsOff()
+    {
+        var root = TempRoot();
+        var source = Path.Combine(root, "bank");
+        Directory.CreateDirectory(source);
+        File.WriteAllText(Path.Combine(source, "a.txt"), "a", Encoding.UTF8);
+        var destination = Path.Combine(root, "out.zip");
+        try
+        {
+            VoicePack.WriteZip(source, destination, install: new PackInstall(false, "名前", "説明"));
+            using var zip = ZipFile.OpenRead(destination);
+            Assert.Null(zip.GetEntry("install.txt"));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void InstallTxtRejectsCharactersOutsideAnsi()
+    {
+        var root = TempRoot();
+        var source = Path.Combine(root, "bank");
+        Directory.CreateDirectory(source);
+        var destination = Path.Combine(root, "out.zip");
+        try
+        {
+            var error = Assert.Throws<IOException>(() => VoicePack.WriteZip(source, destination, install: new PackInstall(true, "a😀", "")));
+            Assert.Equal("install.txt に、ANSI（Shift_JIS）で保存できない文字があります。", error.Message);
+            Assert.False(File.Exists(destination));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void CompanionNamesTheOtherExtension()
+    {
+        var zip = Path.Combine("out", "voice.zip");
+        var uar = Path.Combine("out", "voice.uar");
+        Assert.Equal(uar, VoicePack.Companion(zip, zip: true, uar: true));
+        Assert.Equal(zip, VoicePack.Companion(uar, zip: true, uar: true));
+        Assert.Equal(zip, VoicePack.Companion(Path.Combine("out", "voice.UAR"), zip: true, uar: true));
+        Assert.Null(VoicePack.Companion(zip, zip: true, uar: false));
+        Assert.Null(VoicePack.Companion(uar, zip: false, uar: true));
+        Assert.Null(VoicePack.Companion(Path.Combine("out", "voice.txt"), zip: true, uar: true));
+    }
+
+    [Fact]
     public void MissingFolderFails()
     {
         var destination = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".zip");

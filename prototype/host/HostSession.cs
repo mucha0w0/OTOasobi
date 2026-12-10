@@ -366,7 +366,11 @@ sealed partial class HostSession : IDisposable
                     break;
                 case "pack":
                     if (Text(root, "op") == "zip")
-                        _ = PackZipAsync(new PackOmit(Flag(root, "ocp"), Flag(root, "read"), Flag(root, "uspec"), Flag(root, "setParam"), Flag(root, "lbp"), Flag(root, "mac"), Flag(root, "frq"), Flag(root, "pmk"), Flag(root, "frc"), Flag(root, "vs4u"), Flag(root, "w4u"), Flag(root, "llsm"), Flag(root, "mrq")));
+                        _ = PackZipAsync(
+                            new PackOmit(Flag(root, "ocp"), Flag(root, "read"), Flag(root, "uspec"), Flag(root, "setParam"), Flag(root, "lbp"), Flag(root, "mac"), Flag(root, "frq"), Flag(root, "pmk"), Flag(root, "frc"), Flag(root, "vs4u"), Flag(root, "w4u"), Flag(root, "llsm"), Flag(root, "mrq")),
+                            new PackInstall(Flag(root, "install"), Text(root, "installFolder") ?? "", Text(root, "installDescription") ?? ""),
+                            Flag(root, "zip"),
+                            Flag(root, "uar"));
                     break;
                 case "voice":
                     if (Text(root, "op") == "create")

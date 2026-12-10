@@ -1,14 +1,18 @@
 using System.IO.Compression;
+using System.Text;
 
 namespace OTOcetera;
 
 readonly record struct PackOmit(bool Ocp = false, bool Read = false, bool Uspec = false, bool SetParam = false, bool Lbp = false, bool Mac = false, bool Frq = false, bool Pmk = false, bool Frc = false, bool Vs4u = false, bool W4u = false, bool Llsm = false, bool Mrq = false);
 
+// UTAU の install.txt。オンのときだけ zip の直下へ足し、音源フォルダには書かない。
+readonly record struct PackInstall(bool Enabled = false, string Folder = "", string Description = "");
+
 // 開いている音源フォルダ全体を、フォルダ名を先頭にした zip にする。
 // PackOmit がオンの項目は zip に入れず、音源フォルダのファイルは消さない。
 static class VoicePack
 {
-    public static void WriteZip(string sourceDirectory, string destinationFile, PackOmit omit = default)
+    public static void WriteZip(string sourceDirectory, string destinationFile, PackOmit omit = default, PackInstall install = default)
     {
         var source = Path.GetFullPath(sourceDirectory);
         var destination = Path.GetFullPath(destinationFile);
@@ -28,7 +32,11 @@ static class VoicePack
         try
         {
             using (var archive = ZipFile.Open(temp, ZipArchiveMode.Create))
+            {
                 AddTree(archive, source, rootName, "", omit, destination);
+                if (install.Enabled)
+                    AddInstall(archive, rootName, install);
+            }
             File.Move(temp, destination, overwrite: true);
         }
         finally
@@ -36,6 +44,19 @@ static class VoicePack
             if (File.Exists(temp))
                 File.Delete(temp);
         }
+    }
+
+    // .zip と .uar を両方出すとき、選んだファイルの隣にもう一方の拡張子を返す。中身は同じ。
+    public static string? Companion(string destination, bool zip, bool uar)
+    {
+        if (!zip || !uar)
+            return null;
+        var extension = Path.GetExtension(destination);
+        if (extension.Equals(".zip", StringComparison.OrdinalIgnoreCase))
+            return Path.ChangeExtension(destination, ".uar");
+        if (extension.Equals(".uar", StringComparison.OrdinalIgnoreCase))
+            return Path.ChangeExtension(destination, ".zip");
+        return null;
     }
 
     static void AddTree(ZipArchive archive, string source, string rootName, string relative, PackOmit omit, string destination)
@@ -58,6 +79,33 @@ static class VoicePack
                 continue;
             var next = relative.Length == 0 ? name : Path.Combine(relative, name);
             archive.CreateEntryFromFile(file, EntryPath(rootName, next), CompressionLevel.Optimal);
+        }
+    }
+
+    static void AddInstall(ZipArchive archive, string rootName, PackInstall install)
+    {
+        var text = "type=voiceset\r\n"
+            + "folder=" + OneLine(install.Folder) + "\r\n"
+            + "contentsdir=" + OneLine(rootName) + "\r\n"
+            + "description=" + OneLine(install.Description) + "\r\n";
+        var entry = archive.CreateEntry("install.txt", CompressionLevel.Optimal);
+        using var stream = entry.Open();
+        var bytes = Ansi(text);
+        stream.Write(bytes, 0, bytes.Length);
+    }
+
+    static string OneLine(string value) => (value ?? "").Replace("\r", "").Replace("\n", "");
+
+    // 日本語 Windows の ANSI。readme.txt と同じ Shift_JIS。
+    static byte[] Ansi(string text)
+    {
+        try
+        {
+            return VoicebankText.EncodeText(text, VoicebankText.ShiftJis);
+        }
+        catch (EncoderFallbackException)
+        {
+            throw new IOException("install.txt に、ANSI（Shift_JIS）で保存できない文字があります。");
         }
     }
 

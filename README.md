@@ -159,7 +159,7 @@ oto設定の線と、oto数値表の数値とエイリアス、行の挿入と�
 
 ## パッケージ化
 
-「表示」の「パッケージ化」にある「パッケージ化して出力」です。初期配置には出ません。「zipを出力」で保存先を選ぶと、開いている音源フォルダ全体を、そのフォルダ名を先頭にした zip にします。「不要ファイルの削除」のチェックは、初めはすべてオンです。オンにした種類は zip に入らず、フォルダの中のファイルはそのままです。対象は `.ocp`、`$read`、UTAU の `*.uspec`、setParam の `oto.setParam-Scache`、vLabeler の `*.lbp.caches` フォルダ、macOS の `__MACOSX` と `.DS_Store` です。「周波数表ファイルの削除」も同じで、オンにした拡張子だけ zip から外します。UTAU の `*.frq` だけ初めはオフです。ほかはオンで、tips の `*.pmk`、model4 の `*.frc`、VS4U の `*.vs4ufrq`、w4u の `*.dio` `*.stac` `*.platinum`、moresampler の `*.llsm` と `*.mrq` です。`*.frq` を外しても `*.vs4ufrq` は残ります。
+「表示」の「パッケージ化」にある「パッケージ化して出力」です。初期配置には出ません。見出し「出力形式」で `.zip` と `.uar` を選びます。初めは `.zip` だけがオンです。両方オンにもできます。どちらもオフのときは「zipを出力」を押せません。中身は同じ zip で、拡張子だけ違います。「zipを出力」で保存先を1回選ぶと、開いている音源フォルダ全体を、そのフォルダ名を先頭にした zip にします。両方オンのときは、選んだファイルと同じ場所に、もう一方の拡張子でも同じ中身を書きます。「不要ファイルの削除」のチェックは、初めはすべてオンです。オンにした種類は zip に入らず、フォルダの中のファイルはそのままです。対象は `.ocp`、`$read`、UTAU の `*.uspec`、setParam の `oto.setParam-Scache`、vLabeler の `*.lbp.caches` フォルダ、macOS の `__MACOSX` と `.DS_Store` です。「周波数表ファイルの削除」も同じで、オンにした拡張子だけ zip から外します。UTAU の `*.frq` だけ初めはオフです。ほかはオンで、tips の `*.pmk`、model4 の `*.frc`、VS4U の `*.vs4ufrq`、w4u の `*.dio` `*.stac` `*.platinum`、moresampler の `*.llsm` と `*.mrq` です。`*.frq` を外しても `*.vs4ufrq` は残ります。「install.txtの作成」の「install.txtを作成する」は、初めはオフです。オンにすると、インストール先のフォルダ名と説明文を書けます。出力した zip の直下に、UTAU の `install.txt` が入ります。`type` は `voiceset`、`folder` はインストール先の名前、`contentsdir` は zip の中の音源フォルダ名、`description` は説明文です。文字コードは ANSI（Shift_JIS）です。音源フォルダの中のファイルは変わりません。
 
 ## 録音
 

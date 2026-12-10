@@ -52,7 +52,7 @@ export type PageCommand =
   | { type: "prefixColor"; op: "add"; name: string; rows?: PrefixRow[] }
   | { type: "prefixColor"; op: "delete"; name: string }
   | { type: "bankPick"; which: "icon" | "portrait" }
-  | { type: "pack"; op: "zip"; ocp: boolean; read: boolean; uspec: boolean; setParam: boolean; lbp: boolean; mac: boolean; frq: boolean; pmk: boolean; frc: boolean; vs4u: boolean; w4u: boolean; llsm: boolean; mrq: boolean }
+  | { type: "pack"; op: "zip"; zip: boolean; uar: boolean; ocp: boolean; read: boolean; uspec: boolean; setParam: boolean; lbp: boolean; mac: boolean; frq: boolean; pmk: boolean; frc: boolean; vs4u: boolean; w4u: boolean; llsm: boolean; mrq: boolean; install: boolean; installFolder: string; installDescription: string }
   | {
       type: "effects"
       op: "set"
