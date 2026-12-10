@@ -88,7 +88,7 @@ export type PageCommand =
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "move"; name: string; to: "up" | "down" }
   | { type: "recentFile"; group: "recLists" | "guides"; op: "delete"; path: string }
   | { type: "recentFile"; group: "recLists" | "guides"; op: "move"; path: string; to: "up" | "down" }
-  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
+  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string }
   | { type: "update"; op: "check" | "apply" | "file" | "folder" }
   | { type: "oto"; op: "mode"; mode: string }
   | { type: "oto"; op: "slider"; group: string; key: string; value: number }
@@ -118,6 +118,8 @@ export type PageCommand =
 export type DeviceInfo = { id: string; label: string }
 
 export type LayoutTemplateItem = { name: string; builtIn: boolean }
+
+export type StartupPanels = "none" | "restore" | "template"
 
 export const previewColumnLimit = 1024
 export const previewRowLimit = 256
@@ -194,14 +196,14 @@ export type HostEvent =
   | { type: "templates"; items: LayoutTemplateItem[] }
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
-  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean }
+  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string }
   | { type: "update"; phase: "prompt" | "current" | "unavailable" | "progress" | "done" | "failed"; title: string; body: string }
   | SavedEvent
   | { type: "failed"; message: string }
   | { type: "sheet" }
   | { type: "notice"; message: string }
   | { type: "otoExists"; name: string }
-  | { type: "layout"; root: LayoutNode | null; keepRatios: boolean }
+  | { type: "layout"; root: LayoutNode | null; keepRatios: boolean; force?: boolean }
   | { type: "plugins"; items: PluginItem[] }
   | { type: "plugin"; id: string; request: string; ok: boolean; result: unknown; error: string | null }
   | OtoState
@@ -602,9 +604,10 @@ export function parseHostEvent(value: unknown): HostEvent | null {
       return parseOto(value)
     case "layout": {
       const keepRatios = value.keepRatios === true
-      if (value.root === null) return { type: "layout", root: null, keepRatios }
+      const force = value.force === true
+      if (value.root === null) return { type: "layout", root: null, keepRatios, force }
       const root = parseLayout(value.root)
-      return root ? { type: "layout", root, keepRatios } : null
+      return root ? { type: "layout", root, keepRatios, force } : null
     }
     case "plugins":
       return Array.isArray(value.items) ? { type: "plugins", items: value.items.flatMap(parsePluginItem) } : null
@@ -705,6 +708,8 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         accent: typeof value.accent === "string" ? value.accent : null,
         scale: uiScale(value.scale),
         lockPanels: value.lockPanels === true,
+        startupPanels: value.startupPanels === "restore" || value.startupPanels === "template" ? value.startupPanels : "none",
+        startupTemplate: typeof value.startupTemplate === "string" ? value.startupTemplate : "",
       }
     case "update":
       return {

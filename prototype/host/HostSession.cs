@@ -229,6 +229,7 @@ sealed partial class HostSession : IDisposable
     {
         if (_disposed)
             return;
+        RememberProjectLayout();
         _disposed = true;
         StopPrefixWatch();
         _drop?.Dispose();
@@ -543,6 +544,8 @@ sealed partial class HostSession : IDisposable
     }
 
     bool _keepRatios;
+    bool _rememberLayout;
+    LayoutNode? _layoutRoot;
     int _layoutSave;
     readonly object _layoutSaveGate = new();
 
@@ -567,9 +570,12 @@ sealed partial class HostSession : IDisposable
         if (root != null && !EditorLayout.IsValid(root))
             return;
         _keepRatios = message.TryGetProperty("keepRatios", out var keep) && keep.ValueKind == JsonValueKind.True;
+        _layoutRoot = root;
+        _rememberLayout = true;
         var generation = Interlocked.Increment(ref _layoutSave);
         var snapshot = root;
         var keepRatios = _keepRatios;
+        var project = _projectFile;
         _ = Task.Run(() =>
         {
             lock (_layoutSaveGate)
@@ -577,6 +583,8 @@ sealed partial class HostSession : IDisposable
                 if (generation != Volatile.Read(ref _layoutSave))
                     return;
                 EditorLayoutStore.Save(snapshot, keepRatios);
+                if (!string.IsNullOrEmpty(project))
+                    ProjectLayoutStore.Save(ProjectLayoutStore.FilePath, project, snapshot, keepRatios);
             }
         });
     }
@@ -585,8 +593,89 @@ sealed partial class HostSession : IDisposable
     {
         if (!EditorLayoutStore.TryLoad(out var root, out var keep))
             return;
+        _layoutRoot = root;
         _keepRatios = keep;
         Post(new { type = "layout", root, keepRatios = keep });
+    }
+
+    // プロジェクトを開いたときだけ、見た目の「起動時の表示パネル」を当てる。
+    void ApplyStartupPanels()
+    {
+        AppAppearance.Load();
+        LayoutNode? root = null;
+        var keep = false;
+        if (AppAppearance.StartupPanels == PanelStartup.Restore)
+        {
+            if (string.IsNullOrEmpty(_projectFile) || !ProjectLayoutStore.TryLoad(ProjectLayoutStore.FilePath, _projectFile, out root, out keep))
+            {
+                root = null;
+                keep = false;
+            }
+        }
+        else if (AppAppearance.StartupPanels == PanelStartup.Template)
+        {
+            if (!TryTemplateLayout(AppAppearance.StartupTemplate, out root, out keep))
+            {
+                Post(new { type = "failed", message = "配置テンプレートがありません。" });
+                root = null;
+                keep = false;
+            }
+        }
+
+        root = EditorLayout.WithExplorer(EditorLayout.ReplaceRetired(root));
+        if (!EditorLayout.IsValid(root))
+            root = null;
+        _layoutRoot = root;
+        _keepRatios = keep;
+        _rememberLayout = false;
+        var generation = Interlocked.Increment(ref _layoutSave);
+        lock (_layoutSaveGate)
+        {
+            if (generation == Volatile.Read(ref _layoutSave))
+                EditorLayoutStore.Save(root, keep);
+        }
+
+        Post(new { type = "layout", root, keepRatios = keep, force = true });
+    }
+
+    void RememberProjectLayout()
+    {
+        if (string.IsNullOrEmpty(_projectFile))
+            return;
+        if (AppAppearance.StartupPanels != PanelStartup.Restore && !_rememberLayout)
+            return;
+        var project = _projectFile;
+        var root = _layoutRoot;
+        var keep = _keepRatios;
+        lock (_layoutSaveGate)
+            ProjectLayoutStore.Save(ProjectLayoutStore.FilePath, project, root, keep);
+    }
+
+    bool TryTemplateLayout(string? name, out LayoutNode? root, out bool keep)
+    {
+        root = null;
+        keep = false;
+        var found = LayoutTemplateStore.Load().FirstOrDefault(template => template.Name == name);
+        if (found != null)
+        {
+            root = EditorLayout.Clone(found.Root);
+            keep = found.KeepRatios;
+            return EditorLayout.IsValid(root);
+        }
+
+        if (name == LayoutTemplate.BuiltInName && LayoutTemplateStore.Catalog().Any(template => template.Name == name))
+        {
+            root = EditorLayout.CreateDefault();
+            return true;
+        }
+
+        if (name == LayoutTemplate.RecordingName && LayoutTemplateStore.Catalog().Any(template => template.Name == name))
+        {
+            root = EditorLayout.CreateRecording();
+            return true;
+        }
+
+        return false;
     }
 
     void EditPresetList(string? group, string? op, string? name, string? to)
@@ -679,38 +768,50 @@ sealed partial class HostSession : IDisposable
             };
             if (error != null)
                 Post(new { type = "failed", message = error });
+            else if (op is "rename" or "delete")
+                FollowStartupTemplate(op, name, to);
             PostTemplates();
             return;
         }
 
-        var found = LayoutTemplateStore.Load().FirstOrDefault(template => template.Name == name);
-        LayoutNode? root;
-        bool keep;
-        if (found != null)
-        {
-            root = EditorLayout.Clone(found.Root);
-            keep = found.KeepRatios;
-        }
-        else if (name == LayoutTemplate.BuiltInName && LayoutTemplateStore.Catalog().Any(template => template.Name == name))
-        {
-            root = EditorLayout.CreateDefault();
-            keep = false;
-        }
-        else if (name == LayoutTemplate.RecordingName && LayoutTemplateStore.Catalog().Any(template => template.Name == name))
-        {
-            root = EditorLayout.CreateRecording();
-            keep = false;
-        }
-        else
+        if (!TryTemplateLayout(name, out var root, out var keep))
         {
             Post(new { type = "failed", message = "配置テンプレートがありません。" });
             return;
         }
 
         root = EditorLayout.WithExplorer(root);
+        _layoutRoot = root;
         _keepRatios = keep;
-        EditorLayoutStore.Save(root, keep);
+        _rememberLayout = true;
+        var generation = Interlocked.Increment(ref _layoutSave);
+        RememberProjectLayout();
+        lock (_layoutSaveGate)
+        {
+            if (generation == Volatile.Read(ref _layoutSave))
+                EditorLayoutStore.Save(root, keep);
+        }
+
         Post(new { type = "layout", root, keepRatios = keep });
+    }
+
+    void FollowStartupTemplate(string op, string? name, string? to)
+    {
+        var current = AppAppearance.StartupTemplate;
+        var from = (name ?? "").Trim();
+        if (current.Length == 0 || current != from)
+            return;
+        var next = op == "rename" ? (to ?? "").Trim() : FallbackStartupTemplate(from);
+        AppAppearance.SaveStartup(AppAppearance.StartupPanels, next);
+        PostAppearance();
+    }
+
+    static string FallbackStartupTemplate(string removed)
+    {
+        var names = LayoutTemplateStore.Catalog().Select(item => item.Name).Where(item => !string.IsNullOrEmpty(item)).ToList();
+        if (names.Contains(LayoutTemplate.BuiltInName) && LayoutTemplate.BuiltInName != removed)
+            return LayoutTemplate.BuiltInName;
+        return names.FirstOrDefault(item => item != removed) ?? "";
     }
 
     string? EditTemplates(Func<List<LayoutTemplate>, List<string>, string?> edit)
@@ -776,6 +877,8 @@ sealed partial class HostSession : IDisposable
             accent = AppAppearance.Accent?.ToHex(),
             scale = AppAppearance.Scale,
             lockPanels = AppAppearance.LockPanels,
+            startupPanels = PanelStartupText.FileName(AppAppearance.StartupPanels),
+            startupTemplate = AppAppearance.StartupTemplate,
         });
     }
 
@@ -794,6 +897,11 @@ sealed partial class HostSession : IDisposable
             AppAppearance.SaveScale(value);
         if (root.TryGetProperty("lockPanels", out var locked) && locked.ValueKind is JsonValueKind.True or JsonValueKind.False)
             AppAppearance.SaveLockPanels(locked.ValueKind == JsonValueKind.True);
+        if (root.TryGetProperty("startupPanels", out var panels))
+        {
+            var template = root.TryGetProperty("startupTemplate", out var startupTemplate) ? startupTemplate.GetString() : AppAppearance.StartupTemplate;
+            AppAppearance.SaveStartup(PanelStartupText.Parse(panels.GetString()), template);
+        }
     }
 
     void StopEngines()

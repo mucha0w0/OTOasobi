@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
 import { IconButton, IconDown, IconPen, IconTrash, IconUp } from "./IconButton"
 import { paneTitles } from "./layout"
-import type { DeviceInfo } from "./protocol"
+import type { DeviceInfo, StartupPanels } from "./protocol"
 import type { ThemeChoice } from "./theme"
 
 export type SettingsTab = {
@@ -15,12 +15,22 @@ type LookModel = {
   accent: string
   scale: number
   lockPanels: boolean
+  startupPanels: StartupPanels
+  startupTemplate: string
+  templates: { name: string }[]
   onTheme: (theme: ThemeChoice) => void
   onAccent: (hex: string) => void
   onScale: (scale: number) => void
   onLockPanels: (locked: boolean) => void
+  onStartup: (mode: StartupPanels, template: string) => void
   onSystemAccent: () => void
 }
+
+const startupChoices: { id: StartupPanels; label: string }[] = [
+  { id: "none", label: "何も開かない" },
+  { id: "restore", label: "閉じたときのパネルを復元する" },
+  { id: "template", label: "配置テンプレートを開く" },
+]
 
 type IoModel = {
   inputs: DeviceInfo[]
@@ -126,7 +136,7 @@ export function Setting({ label, children }: { label: string; children: ReactNod
   )
 }
 
-function LookSettings({ theme, accent, scale, lockPanels, onTheme, onAccent, onScale, onLockPanels, onSystemAccent }: LookModel) {
+function LookSettings({ theme, accent, scale, lockPanels, startupPanels, startupTemplate, templates, onTheme, onAccent, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
   return (
     <div className="flex flex-col gap-4 text-sm">
       <Setting label="明暗">
@@ -159,6 +169,28 @@ function LookSettings({ theme, accent, scale, lockPanels, onTheme, onAccent, onS
           パネルを固定
         </label>
       </section>
+      <Setting label="起動時の表示パネル">
+        <fieldset className="grid gap-2">
+          {startupChoices.map((choice) => (
+            <div key={choice.id} className="grid gap-2">
+              <label className="flex items-center gap-1">
+                <input type="radio" name="startupPanels" checked={startupPanels === choice.id} onChange={() => onStartup(choice.id, startupTemplate)} />
+                {choice.label}
+              </label>
+              {choice.id === "template" && startupPanels === "template" && (
+                <select className="field ml-5" aria-label="配置テンプレート" value={startupTemplate} onChange={(event) => onStartup("template", event.target.value)}>
+                  {startupTemplate.length > 0 && !templates.some((item) => item.name === startupTemplate) && <option value={startupTemplate}>{startupTemplate}</option>}
+                  {templates.map((item) => (
+                    <option key={item.name} value={item.name}>
+                      {item.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          ))}
+        </fieldset>
+      </Setting>
     </div>
   )
 }

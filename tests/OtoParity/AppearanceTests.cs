@@ -83,6 +83,21 @@ public class AppearanceTests
             Assert.Null(loaded.Accent);
             Assert.Equal(1, loaded.Scale);
             Assert.False(loaded.LockPanels);
+            Assert.Equal(PanelStartup.None, loaded.StartupPanels);
+            Assert.Equal("", loaded.StartupTemplate);
+
+            AppAppearanceStore.Write(path, new AppAppearanceState(AppThemeChoice.System, null, 1, false, PanelStartup.Template, "録音"));
+            loaded = AppAppearanceStore.Read(path);
+            Assert.Equal(PanelStartup.Template, loaded.StartupPanels);
+            Assert.Equal("録音", loaded.StartupTemplate);
+
+            File.WriteAllText(path, """{ "theme": "light", "startupPanels": "restore", "startupTemplate": " 初期配置 " }""");
+            loaded = AppAppearanceStore.Read(path);
+            Assert.Equal(PanelStartup.Restore, loaded.StartupPanels);
+            Assert.Equal("初期配置", loaded.StartupTemplate);
+
+            File.WriteAllText(path, """{ "theme": "light", "startupPanels": "nope" }""");
+            Assert.Equal(PanelStartup.None, AppAppearanceStore.Read(path).StartupPanels);
 
             File.WriteAllText(path, """{ "theme": "light", "scale": 9 }""");
             Assert.Equal(2, AppAppearanceStore.Read(path).Scale);

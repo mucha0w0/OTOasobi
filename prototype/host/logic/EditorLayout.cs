@@ -453,3 +453,101 @@ static class LayoutTemplateStore
     public static void Save(IEnumerable<LayoutTemplate> templates) =>
         JsonFiles.Write(FilePath, templates.Where(template => !template.BuiltIn));
 }
+
+// プロジェクトファイルごとの最終パネル配置。パスは .otoasobi のフルパス。
+static class ProjectLayoutStore
+{
+    const int MaxProjects = 100;
+
+    public static string FilePath { get; } = NamedList.DataFile("project-layouts.json");
+
+    public static bool TryLoad(string filePath, string projectFile, out LayoutNode? root, out bool keepRatios)
+    {
+        root = null;
+        keepRatios = false;
+        if (!TryKey(projectFile, out var key))
+            return false;
+        var file = JsonFiles.Read<ProjectLayoutFile>(filePath);
+        var item = file?.Items?.FirstOrDefault(entry => SamePath(entry.Path, key));
+        if (item == null)
+            return false;
+        root = EditorLayout.WithExplorer(EditorLayout.ReplaceRetired(item.Root));
+        if (!EditorLayout.IsValid(root))
+        {
+            root = null;
+            return false;
+        }
+
+        keepRatios = item.KeepRatios;
+        return true;
+    }
+
+    public static void Save(string filePath, string projectFile, LayoutNode? root, bool keepRatios)
+    {
+        if (!TryKey(projectFile, out var key))
+            return;
+        var file = JsonFiles.Read<ProjectLayoutFile>(filePath) ?? new ProjectLayoutFile();
+        file.Items ??= [];
+        file.Items.RemoveAll(entry => SamePath(entry.Path, key));
+        file.Items.Add(new ProjectLayoutEntry
+        {
+            Path = key,
+            Root = EditorLayout.Clone(root),
+            KeepRatios = keepRatios,
+        });
+        if (file.Items.Count > MaxProjects)
+            file.Items.RemoveRange(0, file.Items.Count - MaxProjects);
+        try
+        {
+            JsonFiles.Write(filePath, file);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    static bool TryKey(string projectFile, out string key)
+    {
+        key = "";
+        if (string.IsNullOrWhiteSpace(projectFile))
+            return false;
+        try
+        {
+            key = Path.GetFullPath(projectFile);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+
+        return key.Length > 0;
+    }
+
+    static bool SamePath(string? left, string right)
+    {
+        if (string.IsNullOrWhiteSpace(left))
+            return false;
+        try
+        {
+            return string.Equals(Path.GetFullPath(left), right, StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
+    }
+
+    sealed class ProjectLayoutFile
+    {
+        public List<ProjectLayoutEntry>? Items { get; set; }
+    }
+
+    sealed class ProjectLayoutEntry
+    {
+        public string? Path { get; set; }
+
+        public LayoutNode? Root { get; set; }
+
+        public bool KeepRatios { get; set; }
+    }
+}

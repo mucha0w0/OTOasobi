@@ -86,6 +86,8 @@ sealed partial class HostSession
         _oto.FlushSession();
         _fileToken++;
         _fileGen++;
+        RememberProjectLayout();
+        _rememberLayout = false;
         _folder = null;
         _project = null;
         StopPrefixWatch();
@@ -357,6 +359,8 @@ sealed partial class HostSession
             throw new IOException("プロジェクトを開けませんでした。");
         if (!string.IsNullOrEmpty(_folder))
             PrepareToLeaveVoice();
+        RememberProjectLayout();
+        _rememberLayout = false;
         FolderState.Bind(projectFile);
         _projectFile = Path.GetFullPath(projectFile);
         _project = folder;
@@ -436,6 +440,8 @@ sealed partial class HostSession
         _listedNames = names;
         _wavPath = null;
         RetirePreview();
+        if (projectChanged)
+            ApplyStartupPanels();
         PostFiles();
         _oto.Open(full);
         _rec.OpenFolder(full);

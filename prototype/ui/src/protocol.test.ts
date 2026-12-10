@@ -345,8 +345,15 @@ describe("ホストのメッセージ", () => {
       accent: "#112233",
       scale: 1.3,
       lockPanels: true,
+      startupPanels: "none",
+      startupTemplate: "",
     })
-    expect(parseHostEvent({ type: "appearance", theme: "system", accent: null })).toMatchObject({ scale: 1, lockPanels: false })
+    expect(parseHostEvent({ type: "appearance", theme: "system", accent: null })).toMatchObject({ scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "" })
+    expect(parseHostEvent({ type: "appearance", theme: "light", accent: null, startupPanels: "template", startupTemplate: "録音" })).toMatchObject({
+      startupPanels: "template",
+      startupTemplate: "録音",
+    })
+    expect(parseHostEvent({ type: "layout", root: null, keepRatios: false, force: true })).toEqual({ type: "layout", root: null, keepRatios: false, force: true })
     expect(
       parseHostEvent({
         type: "plugins",

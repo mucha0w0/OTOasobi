@@ -20,6 +20,7 @@ import {
   type FrqViewEvent,
   type HostEvent,
   type LayoutTemplateItem,
+  type StartupPanels,
   type NoiseWaveEvent,
   type OtoMark,
   type OtoState,
@@ -119,6 +120,8 @@ export type HostApply = {
   setScale: Dispatch<SetStateAction<number>>
   applyPageScale: (scale: number) => void
   setLockPanels: Dispatch<SetStateAction<boolean>>
+  setStartupPanels: Dispatch<SetStateAction<StartupPanels>>
+  setStartupTemplate: Dispatch<SetStateAction<string>>
   applyPanelsLocked: (locked: boolean) => void
   accentCustom: { current: boolean }
   setAccent: Dispatch<SetStateAction<string | null>>
@@ -388,13 +391,22 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
     case "appearance":
       ctx.snapRef.current = {
         ...(ctx.snapRef.current ?? emptySnapshot()),
-        appearance: { theme: event.theme, accent: event.accent, scale: event.scale, lockPanels: event.lockPanels },
+        appearance: {
+          theme: event.theme,
+          accent: event.accent,
+          scale: event.scale,
+          lockPanels: event.lockPanels,
+          startupPanels: event.startupPanels,
+          startupTemplate: event.startupTemplate,
+        },
       }
       ctx.setTheme(event.theme)
       ctx.setScale(event.scale)
       ctx.applyPageScale(event.scale)
       ctx.setLockPanels(event.lockPanels)
       ctx.applyPanelsLocked(event.lockPanels)
+      ctx.setStartupPanels(event.startupPanels)
+      ctx.setStartupTemplate(event.startupTemplate)
       if (event.accent) {
         ctx.accentCustom.current = true
         ctx.setAccent(event.accent)
@@ -605,10 +617,11 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       ctx.setUseGuide(event.useGuide)
       break
     case "layout":
-      if (ctx.acceptLayout.current) ctx.acceptLayout.current = false
+      if (event.force) ctx.acceptLayout.current = false
+      else if (ctx.acceptLayout.current) ctx.acceptLayout.current = false
       else if (ctx.layoutTouched.current) break
       ctx.keepRatios.current = event.keepRatios
-      ctx.setLayout(event.root ?? createDefault())
+      ctx.setLayout(event.root ?? (event.force ? null : createDefault()))
       break
     case "plugins":
       registerPlugins(event.items.map((item) => ({ id: pluginPaneId(item.id), title: item.title })))

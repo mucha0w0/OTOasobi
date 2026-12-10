@@ -8,7 +8,7 @@ import { nextFileIndex } from "./fileStep"
 import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
 import { applySnapshot, clearsHistory, describeEdit, emptyHistory, emptySnapshot, frqStep, groupEdits, pushStep, redoHistory, textFieldOwnsUndo, undoHistory, type EditSnapshot, type FrqRadios, type History, type PendingEdit } from "./history"
 import { connectHost } from "./host"
-import { contains, createDefault, hidePane, idsOf, showPane, type LayoutNode, type PaneBox } from "./layout"
+import { contains, hidePane, idsOf, showPane, type LayoutNode, type PaneBox } from "./layout"
 import { panelWatch, sameWatch } from "./panelWatch"
 import { createLiveBus, type LiveBus } from "./live"
 import {
@@ -34,6 +34,7 @@ import {
   type PrefixEvent,
   type PreviewEvent,
   type RecListEvent,
+  type StartupPanels,
 } from "./protocol"
 import type { NoticeTone } from "./notice"
 import { createPointerBus } from "./ruler"
@@ -114,6 +115,8 @@ export function App() {
   const [theme, setTheme] = useState<ThemeChoice>("system")
   const [scale, setScale] = useState(() => uiScale(Number.parseFloat(document.documentElement.style.zoom)))
   const [lockPanels, setLockPanels] = useState(() => document.documentElement.dataset.panelsLocked === "1")
+  const [startupPanels, setStartupPanels] = useState<StartupPanels>("none")
+  const [startupTemplate, setStartupTemplate] = useState("")
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches)
   const [accent, setAccent] = useState<string | null>(null)
   const pointerState = useRef<ReturnType<typeof createPointerBus> | null>(null)
@@ -155,7 +158,7 @@ export function App() {
   const [notice, setNotice] = useState<{ message: string; tone: NoticeTone } | null>(null)
   const [sheetPulse, setSheetPulse] = useState(0)
   const [settings, setSettings] = useState(false)
-  const [layout, setLayout] = useState<LayoutNode | null>(() => createDefault())
+  const [layout, setLayout] = useState<LayoutNode | null>(null)
   const layoutRef = useRef(layout)
   const activeListRef = useRef<ListPane | null>(null)
   const autoSelect = useRef<ListPane | null>(null)
@@ -238,7 +241,7 @@ export function App() {
   if (!snapRef.current) {
     snapRef.current = {
       ...emptySnapshot(),
-      appearance: { theme, accent: null, scale, lockPanels },
+      appearance: { theme, accent: null, scale, lockPanels, startupPanels, startupTemplate },
       monitor,
       rec: { note, semitones, speed, volume, countBeats, countBeatsAfter, bpm, moras, moraBeats, advance, useGuide, recStartAfter, recEndBefore },
     }
@@ -772,8 +775,15 @@ export function App() {
     setTemplateOpen(true)
   }
 
-  function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels) {
-    sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock })
+  function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels, nextStartup = startupPanels, nextTemplate = startupTemplate) {
+    sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock, startupPanels: nextStartup, startupTemplate: nextTemplate })
+  }
+
+  function chooseStartup(mode: StartupPanels, template = startupTemplate) {
+    const nextTemplate = mode === "template" && template.length === 0 ? (templates?.[0]?.name ?? "") : template
+    setStartupPanels(mode)
+    setStartupTemplate(nextTemplate)
+    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, mode, nextTemplate)
   }
 
   function chooseTheme(choice: ThemeChoice) {
@@ -930,6 +940,8 @@ export function App() {
       applyPageScale(next.scale)
       setLockPanels(next.lockPanels)
       applyPanelsLocked(next.lockPanels)
+      setStartupPanels(next.startupPanels)
+      setStartupTemplate(next.startupTemplate)
       accentCustom.current = next.accent != null
       setAccent(next.accent)
     }
@@ -1087,6 +1099,8 @@ export function App() {
       applyPageScale,
       setLockPanels,
       applyPanelsLocked,
+      setStartupPanels,
+      setStartupTemplate,
       accentCustom,
       setAccent,
       setUpdatePrompt,
@@ -1273,6 +1287,9 @@ export function App() {
       scale={scale}
       bindPlugin={bindPlugin}
       lockPanels={lockPanels}
+      startupPanels={startupPanels}
+      startupTemplate={startupTemplate}
+      chooseStartup={chooseStartup}
       boxes={boxes}
       heldPane={heldPane}
       commitLayout={commitLayout}

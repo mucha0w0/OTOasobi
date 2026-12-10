@@ -1,7 +1,7 @@
 import { sameName } from "./filePick"
 import { otoField } from "./otoFields"
 import { applyCellEdits, withInsertedRow, withoutRows } from "./otoSheet"
-import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand, PrefixColor, PrefixEvent } from "./protocol"
+import type { BankEvent, BankLocale, BankRow, EffectsEvent, OtoMark, OtoState, PageCommand, PrefixColor, PrefixEvent, StartupPanels } from "./protocol"
 import type { PhoneSpan } from "./spans"
 import type { ThemeChoice } from "./theme"
 
@@ -53,6 +53,8 @@ export type AppearanceSnapshot = {
   accent: string | null
   scale: number
   lockPanels: boolean
+  startupPanels: StartupPanels
+  startupTemplate: string
 }
 
 export type FrqSnapshot = {
@@ -106,7 +108,7 @@ export function emptySnapshot(): EditSnapshot {
     effects: null,
     bank: null,
     prefix: [],
-    appearance: { theme: "system", accent: null, scale: 1, lockPanels: false },
+    appearance: { theme: "system", accent: null, scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "" },
     devices: { inputId: "", outputId: "" },
     monitor: false,
     rec: {
@@ -328,7 +330,7 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
     case "appearance":
       return {
         ...snapshot,
-        appearance: { theme: command.theme, accent: command.accent, scale: command.scale, lockPanels: command.lockPanels },
+        appearance: { theme: command.theme, accent: command.accent, scale: command.scale, lockPanels: command.lockPanels, startupPanels: command.startupPanels, startupTemplate: command.startupTemplate },
       }
     case "setDevices":
       return { ...snapshot, devices: { inputId: command.inputId, outputId: command.outputId } }
@@ -1009,7 +1011,14 @@ function describeBank(command: Extract<PageCommand, { type: "bank" }>, snapshot:
 
 function describeAppearance(command: Extract<PageCommand, { type: "appearance" }>, snapshot: EditSnapshot): PendingEdit | null {
   const current = snapshot.appearance
-  const changed = [command.theme !== current.theme ? "theme" : "", command.accent !== current.accent ? "accent" : "", near(command.scale, current.scale) ? "" : "scale", command.lockPanels !== current.lockPanels ? "lockPanels" : ""].filter((item) => item.length > 0)
+  const changed = [
+    command.theme !== current.theme ? "theme" : "",
+    command.accent !== current.accent ? "accent" : "",
+    near(command.scale, current.scale) ? "" : "scale",
+    command.lockPanels !== current.lockPanels ? "lockPanels" : "",
+    command.startupPanels !== current.startupPanels ? "startupPanels" : "",
+    command.startupTemplate !== current.startupTemplate ? "startupTemplate" : "",
+  ].filter((item) => item.length > 0)
   if (changed.length === 0) return null
   const key = changed.length === 1 ? `appearance.${changed[0]}` : `appearance.${changed.join("+")}`
   return edit(
@@ -1022,6 +1031,8 @@ function describeAppearance(command: Extract<PageCommand, { type: "appearance" }
         accent: current.accent,
         scale: current.scale,
         lockPanels: current.lockPanels,
+        startupPanels: current.startupPanels,
+        startupTemplate: current.startupTemplate,
       },
     ],
     [command],

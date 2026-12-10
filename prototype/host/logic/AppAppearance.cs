@@ -32,7 +32,38 @@ readonly record struct RgbColor(byte R, byte G, byte B)
     public string ToHex() => FormattableString.Invariant($"#{R:X2}{G:X2}{B:X2}");
 }
 
-readonly record struct AppAppearanceState(AppThemeChoice Theme, RgbColor? Accent, double Scale = 1, bool LockPanels = false);
+// プロジェクトを開いたときに出すパネル。既定は何も開かない。
+enum PanelStartup
+{
+    None,
+    Restore,
+    Template,
+}
+
+static class PanelStartupText
+{
+    public static PanelStartup Parse(string? text) => text?.Trim().ToLowerInvariant() switch
+    {
+        "restore" => PanelStartup.Restore,
+        "template" => PanelStartup.Template,
+        _ => PanelStartup.None,
+    };
+
+    public static string FileName(PanelStartup mode) => mode switch
+    {
+        PanelStartup.Restore => "restore",
+        PanelStartup.Template => "template",
+        _ => "none",
+    };
+}
+
+readonly record struct AppAppearanceState(
+    AppThemeChoice Theme,
+    RgbColor? Accent,
+    double Scale = 1,
+    bool LockPanels = false,
+    PanelStartup StartupPanels = PanelStartup.None,
+    string StartupTemplate = "");
 
 // 配布画面の全体倍率。50% から 200% まで、10% 刻み。
 static class UiScale
@@ -202,7 +233,13 @@ static class AppAppearanceStore
         var file = JsonFiles.Read<AppAppearanceFile>(path);
         RgbColor? accent = RgbColor.TryParse(file?.Accent, out var color) ? color : null;
         var scale = file?.Scale is double value ? UiScale.Clamp(value) : UiScale.Default;
-        return new AppAppearanceState(AppThemes.Parse(file?.Theme), accent, scale, file?.LockPanels == true);
+        return new AppAppearanceState(
+            AppThemes.Parse(file?.Theme),
+            accent,
+            scale,
+            file?.LockPanels == true,
+            PanelStartupText.Parse(file?.StartupPanels),
+            file?.StartupTemplate?.Trim() ?? "");
     }
 
     public static void Write(string path, AppAppearanceState state)
@@ -213,6 +250,8 @@ static class AppAppearanceStore
             Accent = state.Accent?.ToHex(),
             Scale = UiScale.Clamp(state.Scale),
             LockPanels = state.LockPanels,
+            StartupPanels = PanelStartupText.FileName(state.StartupPanels),
+            StartupTemplate = state.StartupTemplate,
         }, JsonFiles.OptionsIgnoringNull);
     }
 
@@ -225,6 +264,10 @@ static class AppAppearanceStore
         public double? Scale { get; set; }
 
         public bool LockPanels { get; set; }
+
+        public string? StartupPanels { get; set; }
+
+        public string? StartupTemplate { get; set; }
     }
 }
 
@@ -238,6 +281,10 @@ static class AppAppearance
 
     public static bool LockPanels { get; private set; }
 
+    public static PanelStartup StartupPanels { get; private set; } = PanelStartup.None;
+
+    public static string StartupTemplate { get; private set; } = "";
+
     public static event Action? Changed;
 
     public static void Load()
@@ -247,6 +294,8 @@ static class AppAppearance
         Accent = state.Accent;
         Scale = state.Scale;
         LockPanels = state.LockPanels;
+        StartupPanels = state.StartupPanels;
+        StartupTemplate = state.StartupTemplate;
     }
 
     public static void SaveTheme(AppThemeChoice theme)
@@ -282,7 +331,17 @@ static class AppAppearance
         AppAppearanceStore.Write(AppPaths.AppearanceFile, Current());
     }
 
-    static AppAppearanceState Current() => new(Theme, Accent, Scale, LockPanels);
+    public static void SaveStartup(PanelStartup panels, string? template)
+    {
+        template = (template ?? "").Trim();
+        if (StartupPanels == panels && StartupTemplate == template)
+            return;
+        StartupPanels = panels;
+        StartupTemplate = template;
+        AppAppearanceStore.Write(AppPaths.AppearanceFile, Current());
+    }
+
+    static AppAppearanceState Current() => new(Theme, Accent, Scale, LockPanels, StartupPanels, StartupTemplate);
 
     public static void RaiseChanged() => Changed?.Invoke();
 }

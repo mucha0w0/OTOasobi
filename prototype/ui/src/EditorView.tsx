@@ -17,7 +17,7 @@ import { OtoTable } from "./OtoTable"
 import { AnalyzePanel, OtoIni, OtoSettings } from "./OtoPanels"
 import { PluginFrame, type PluginContext } from "./PluginFrame"
 import type { PresetLists } from "./previewKeep"
-import type { BankEvent, EffectAudition, EffectsEvent, FrqSpecEvent, FrqViewEvent, LayoutTemplateItem, NoiseWaveEvent, OtoMark, OtoState, PageCommand, PluginItem, PluginReply, PrefixEvent, RecListEvent, RecLineInfo } from "./protocol"
+import type { BankEvent, EffectAudition, EffectsEvent, FrqSpecEvent, FrqViewEvent, LayoutTemplateItem, NoiseWaveEvent, OtoMark, OtoState, PageCommand, PluginItem, PluginReply, PrefixEvent, RecListEvent, RecLineInfo, StartupPanels } from "./protocol"
 import { RecListPanel, RecScriptPanel } from "./RecPanels"
 import { LogBar, ToneRow, type NoticeTone } from "./notice"
 import type { PointerBus } from "./ruler"
@@ -165,6 +165,9 @@ export type EditorProps = {
   scale: number
   bindPlugin: (id: string, send: ((reply: PluginReply) => void) | null) => void
   lockPanels: boolean
+  startupPanels: StartupPanels
+  startupTemplate: string
+  chooseStartup: (mode: StartupPanels, template?: string) => void
   boxes: { current: Record<string, PaneBox> }
   heldPane: { current: string | null }
   commitLayout: (next: LayoutNode | null, keep?: boolean) => void
@@ -350,6 +353,9 @@ export function EditorView(props: EditorProps) {
     scale,
     bindPlugin,
     lockPanels,
+    startupPanels,
+    startupTemplate,
+    chooseStartup,
     boxes,
     heldPane,
     commitLayout,
@@ -1042,10 +1048,14 @@ export function EditorView(props: EditorProps) {
               accent: accent ?? defaultAccent(resolved),
               scale,
               lockPanels,
+              startupPanels,
+              startupTemplate,
+              templates: layoutTemplates,
               onTheme: chooseTheme,
               onAccent: chooseAccent,
               onScale: chooseScale,
               onLockPanels: chooseLock,
+              onStartup: chooseStartup,
               onSystemAccent: () => {
                 accentCustom.current = false
                 setAccent(null)
