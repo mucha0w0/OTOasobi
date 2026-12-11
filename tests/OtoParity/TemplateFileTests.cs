@@ -17,21 +17,19 @@ public class TemplateFileTests
                 LayoutTemplateStore.Factory(LayoutTemplate.BuiltInName),
             ],
             Cvvc = [new CvvcPreset { Name = "やわらか", Consonant = 0.4, VcOverlap = 40 }],
-            RecLists = [@"C:\lists\台本.txt"],
+            Oto = [new OtoPreset { Name = "やわらか", Offset = 0.04 }],
         };
 
         Assert.Null(TemplateFile.TryParse(TemplateFile.ToJson(document), out var parsed));
         Assert.NotNull(parsed);
         Assert.Equal(TemplateFile.KindId, parsed.Kind);
-        Assert.Null(parsed.Oto);
         Assert.Null(parsed.Effects);
-        Assert.Null(parsed.Guides);
         Assert.NotNull(parsed.Layout);
         Assert.NotNull(parsed.Cvvc);
-        Assert.NotNull(parsed.RecLists);
+        Assert.NotNull(parsed.Oto);
         Assert.Equal(2, parsed.Layout.Count);
         Assert.Single(parsed.Cvvc);
-        Assert.Equal(@"C:\lists\台本.txt", parsed.RecLists[0]);
+        Assert.Equal(0.04, parsed.Oto[0].Offset);
     }
 
     [Fact]
@@ -98,18 +96,32 @@ public class TemplateFileTests
     }
 
     [Fact]
-    public void MergePathsPutsTheLoadedFilesFirstAndKeepsTwenty()
+    public void CopyKeepsRecordingListsAsTxtAndGuidesAsWav()
     {
-        var existing = Enumerable.Range(0, 20).Select(index => $@"C:\lists\{index}.txt").ToList();
-        var merged = TemplateFile.MergePaths(existing, [@"C:\lists\new.txt", @"C:\lists\0.txt"], wavOnly: false);
-        Assert.Equal(20, merged.Count);
-        Assert.EndsWith("new.txt", merged[0]);
-        Assert.EndsWith("0.txt", merged[1]);
-        Assert.EndsWith("18.txt", merged[19]);
+        var root = Path.Combine(Path.GetTempPath(), "oto-export-" + Guid.NewGuid().ToString("N"));
+        var left = Path.Combine(root, "a");
+        var right = Path.Combine(root, "b");
+        Directory.CreateDirectory(left);
+        Directory.CreateDirectory(right);
+        File.WriteAllText(Path.Combine(left, "台本.txt"), "あ");
+        File.WriteAllText(Path.Combine(right, "台本.txt"), "い");
+        var lists = Path.Combine(root, "lists");
+        Assert.Null(RecFileExport.Copy("recLists", lists, [Path.Combine(left, "台本.txt"), Path.Combine(right, "台本.txt"), Path.Combine(left, "skip.wav")]));
+        Assert.Equal("あ", File.ReadAllText(Path.Combine(lists, "台本.txt")));
+        Assert.Equal("い", File.ReadAllText(Path.Combine(lists, "台本 (b).txt")));
+        Assert.False(File.Exists(Path.Combine(lists, "skip.wav")));
 
-        var guides = TemplateFile.MergePaths([@"C:\guides\a.wav"], [@"C:\guides\note.txt", @"C:\guides\b.wav"], wavOnly: true);
-        Assert.Equal(2, guides.Count);
-        Assert.EndsWith("b.wav", guides[0]);
-        Assert.EndsWith("a.wav", guides[1]);
+        var guides = Path.Combine(root, "guides");
+        Directory.CreateDirectory(guides);
+        var wav = Path.Combine(guides, "click.wav");
+        File.WriteAllBytes(wav, [1, 2, 3]);
+        File.WriteAllText(RecFolderStore.GuideTextPath(wav), "録音開始");
+        var copied = Path.Combine(root, "copied");
+        Assert.Null(RecFileExport.Copy("guides", copied, [wav, Path.Combine(guides, "note.txt")]));
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(copied, "click.wav")));
+        Assert.Equal("録音開始", File.ReadAllText(Path.Combine(copied, "click.txt")));
+        Assert.False(File.Exists(Path.Combine(copied, "note.txt")));
+        Assert.Equal("保存するファイルがありません。", RecFileExport.Copy("guides", Path.Combine(root, "empty"), []));
+        Directory.Delete(root, true);
     }
 }

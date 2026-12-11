@@ -2,8 +2,9 @@ using System.Text.Json;
 
 namespace OTOcetera;
 
-// 配置、プリセット、録音リスト、ガイド BGM を 1 つの .oct に書く。
+// 配置とプリセットを 1 つの .oct に書く。
 // 見出しごとに 1 種類を書き、読み込みはファイルに入っている種類をすべて足す。
+// 録音リストとガイド BGM は、txt と wav をそのままコピーする。
 static class TemplateFile
 {
     public const string Extension = ".oct";
@@ -27,10 +28,6 @@ static class TemplateFile
         public List<CvvcPreset>? Cvvc { get; set; }
 
         public List<EffectRackPreset>? Effects { get; set; }
-
-        public List<string>? RecLists { get; set; }
-
-        public List<string>? Guides { get; set; }
     }
 
     public static string SuggestedName(string group) => group switch
@@ -39,8 +36,6 @@ static class TemplateFile
         "oto" => "単独音",
         "cvvc" => "CVVC",
         "effects" => "エフェクター",
-        "recLists" => "録音リスト",
-        "guides" => "ガイドBGM",
         _ => "テンプレート",
     };
 
@@ -60,12 +55,6 @@ static class TemplateFile
                 break;
             case "effects":
                 document.Effects = ExportEffects();
-                break;
-            case "recLists":
-                document.RecLists = RecListHistory.Load().ToList();
-                break;
-            case "guides":
-                document.Guides = RecGuideHistory.Load().ToList();
                 break;
         }
 
@@ -108,7 +97,7 @@ static class TemplateFile
 
         if (parsed == null || parsed.Kind != KindId || parsed.Version != CurrentVersion)
             return "テンプレートを読めません。";
-        if (parsed.Layout == null && parsed.Oto == null && parsed.Cvvc == null && parsed.Effects == null && parsed.RecLists == null && parsed.Guides == null)
+        if (parsed.Layout == null && parsed.Oto == null && parsed.Cvvc == null && parsed.Effects == null)
             return "テンプレートがありません。";
         document = parsed;
         return null;
@@ -138,13 +127,7 @@ static class TemplateFile
         if (error != null)
             return error;
         error = ApplyNamed(document.Effects, EffectRackPresetStore.Commit, MergeEffects);
-        if (error != null)
-            return error;
-        if (document.RecLists != null && !RecListHistory.Replace(MergePaths(RecListHistory.Load(), document.RecLists, wavOnly: false)))
-            return "保存に失敗しました。";
-        if (document.Guides != null && !RecGuideHistory.Replace(MergePaths(RecGuideHistory.Load(), document.Guides, wavOnly: true)))
-            return "保存に失敗しました。";
-        return null;
+        return error;
     }
 
     public static void MergeLayout(List<LayoutTemplate> stored, List<string> order, IEnumerable<LayoutTemplate>? incoming)
@@ -177,24 +160,6 @@ static class TemplateFile
             return;
         foreach (var item in EffectRackPresetStore.Normalize(incoming))
             Place(stored, order, item, preset => preset.Name, IsFactoryEffect);
-    }
-
-    public static List<string> MergePaths(IReadOnlyList<string> existing, IEnumerable<string>? incoming, bool wavOnly)
-    {
-        if (incoming == null)
-            return existing.ToList();
-        var added = new List<string>();
-        foreach (var path in incoming)
-        {
-            if (wavOnly && !RecFolderStore.IsGuideWav(path))
-                continue;
-            added.Add(path);
-        }
-
-        IReadOnlyList<string> next = existing;
-        for (var i = added.Count - 1; i >= 0; i--)
-            next = RecListHistory.Merge(added[i], next);
-        return next.ToList();
     }
 
     static List<LayoutTemplate> ExportLayout()

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react"
-import { IconButton, IconDown, IconPen, IconTrash, IconUp } from "./IconButton"
+import { IconButton, IconDown, IconLoad, IconPen, IconSave, IconTrash, IconUp } from "./IconButton"
 import { paneTitles } from "./layout"
 import { explorerFileKinds, type DeviceInfo, type ExplorerFileKind, type StartupPanels, type WavConvert } from "./protocol"
 import { specPaletteGradient, specPaletteLabel, specPalettes } from "./specTone"
@@ -278,12 +278,12 @@ function TemplateSettings({ groups, onRename, onDelete, onMove, onSave, onLoad }
           label={group.title}
           actions={
             <div className="flex shrink-0 gap-1">
-              <button type="button" className="ghost-button text-sm" aria-label={`${group.title}を保存`} onClick={() => onSave(group.id)}>
-                保存
-              </button>
-              <button type="button" className="ghost-button text-sm" aria-label={`${group.title}を読み込む`} onClick={() => onLoad(group.id)}>
-                読み込む
-              </button>
+              <IconButton label={`${group.title}を保存`} onClick={() => onSave(group.id)}>
+                <IconSave />
+              </IconButton>
+              <IconButton label={`${group.title}を読み込む`} onClick={() => onLoad(group.id)}>
+                <IconLoad />
+              </IconButton>
             </div>
           }
         >

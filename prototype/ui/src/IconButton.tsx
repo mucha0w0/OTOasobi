@@ -96,6 +96,24 @@ export function IconCursor() {
   )
 }
 
+export function IconSave() {
+  return (
+    <Glyph>
+      <path d="M3 2.5 H10.2 L13.5 5.8 V13.5 H3 Z" {...stroke} />
+      <path d="M5.5 2.5 V6 H10 V2.5" {...stroke} />
+      <path d="M5.5 13.5 V9.5 H10.5 V13.5" {...stroke} />
+    </Glyph>
+  )
+}
+
+export function IconLoad() {
+  return (
+    <Glyph>
+      <path d="M2.5 6.2 L4.6 4 H7.4 L8.6 5.2 H13.5 V13 H2.5 Z" {...stroke} />
+    </Glyph>
+  )
+}
+
 export function IconPen() {
   return (
     <Glyph>

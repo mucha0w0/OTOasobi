@@ -17,7 +17,14 @@ sealed partial class HostSession
         _templateFile = true;
         try
         {
-            if (op == "save")
+            if (group is "recLists" or "guides")
+            {
+                if (op == "save")
+                    await SaveKeptFilesAsync(group);
+                else
+                    await LoadKeptFilesAsync(group);
+            }
+            else if (op == "save")
                 await SaveTemplateFileAsync(group);
             else
                 await LoadTemplateFileAsync();
@@ -114,7 +121,80 @@ sealed partial class HostSession
             PostPresetLists();
         if (document.Effects != null)
             PostEffects(false);
-        if (document.RecLists != null || document.Guides != null)
-            PostKeptFiles();
+    }
+
+    async Task SaveKeptFilesAsync(string group)
+    {
+        var sources = group == "guides" ? RecGuideHistory.Load() : RecListHistory.Load();
+        if (!sources.Any(path => RecFileExport.Include(group, path) && File.Exists(path)))
+        {
+            Post(new { type = "failed", message = "保存するファイルがありません。" });
+            return;
+        }
+
+        string? folder;
+        try
+        {
+            folder = await WavPicker.PickAsync(WindowNative.GetWindowHandle(_window), group == "guides" ? "ガイドBGMの保存先" : "録音リストの保存先");
+        }
+        catch (Exception ex)
+        {
+            Post(new { type = "failed", message = ex.Message });
+            return;
+        }
+
+        if (string.IsNullOrEmpty(folder) || _disposed)
+            return;
+        var error = await Task.Run(() => RecFileExport.Copy(group, folder, sources));
+        if (_disposed)
+            return;
+        if (error != null)
+            Post(new { type = "failed", message = error });
+        else
+            Post(new { type = "notice", message = "保存しました。" });
+    }
+
+    async Task LoadKeptFilesAsync(string group)
+    {
+        var guides = group == "guides";
+        var picker = new FileOpenPicker();
+        InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(_window));
+        picker.FileTypeFilter.Add(guides ? ".wav" : ".txt");
+        IReadOnlyList<Windows.Storage.StorageFile> files;
+        try
+        {
+            files = await picker.PickMultipleFilesAsync();
+        }
+        catch (Exception ex)
+        {
+            Post(new { type = "failed", message = ex.Message });
+            return;
+        }
+
+        if (files == null || files.Count == 0 || _disposed)
+            return;
+        var paths = files.Select(file => file.Path).ToList();
+        var saved = await Task.Run(() =>
+        {
+            IReadOnlyList<string> next = guides ? RecGuideHistory.Load() : RecListHistory.Load();
+            for (var i = paths.Count - 1; i >= 0; i--)
+            {
+                if (!RecFileExport.Include(group, paths[i]))
+                    continue;
+                next = RecListHistory.Merge(paths[i], next);
+            }
+
+            return guides ? RecGuideHistory.Replace(next) : RecListHistory.Replace(next);
+        });
+        if (_disposed)
+            return;
+        if (!saved)
+        {
+            Post(new { type = "failed", message = "保存に失敗しました。" });
+            return;
+        }
+
+        PostKeptFiles();
+        Post(new { type = "notice", message = "読み込みました。" });
     }
 }
