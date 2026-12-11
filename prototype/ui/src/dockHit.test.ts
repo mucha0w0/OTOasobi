@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { aimKey, armBox, halfBox, hitDrop, hostToView, previewBox, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
+import { aimKey, armBox, foreignPreview, halfBox, hitDrop, hostToView, previewBox, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
 
 const leaf: HitLeaf = { id: "wave", rect: { x: 0, y: 0, width: 400, height: 300 } }
 const outer: HitRegion = { ids: ["wave", "spec"], rect: { x: 0, y: 0, width: 400, height: 300 } }
@@ -73,5 +73,29 @@ describe("ドロップ先", () => {
     const aim = hitDrop([leaf], [outer], "file", 200, 150)
     expect(aim?.edge).toBeNull()
     expect(aim?.arms).toEqual(leaf.rect)
+  })
+})
+
+describe("別窓の予告", () => {
+  it("中央は印だけで、緑の四角は出さない", () => {
+    const aim = foreignPreview(hitDrop([leaf], [outer], "file", 200, 150))
+    expect(aim?.edge).toBeNull()
+    expect(aim?.arms).toEqual(leaf.rect)
+    expect(aim?.highlight).toBeNull()
+  })
+
+  it("端の帯は緑の予告を出す", () => {
+    const aim = foreignPreview(hitDrop([leaf], [inner, outer], "file", 10, 150))
+    expect(aim?.edge).toBe("left")
+    expect(aim?.highlight).not.toBeNull()
+  })
+
+  it("印の上は印と緑の四角を出す", () => {
+    const mark = armBox(leaf.rect, "left")
+    const aim = foreignPreview(hitDrop([leaf], [outer, inner], "file", mark.x + mark.width / 2, mark.y + mark.height / 2))
+    expect(aim?.edge).toBe("left")
+    expect(aim?.hot).toBe(true)
+    expect(aim?.arms).toEqual(leaf.rect)
+    expect(aim?.highlight).not.toBeNull()
   })
 })

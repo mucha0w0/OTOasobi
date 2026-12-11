@@ -383,6 +383,14 @@ describe("ホストのメッセージ", () => {
       type: "plugins",
       items: [{ id: "sample", title: "見本", origin: "https://sample.plugins.otocetera.assets", entry: "index.html" }],
     })
+    expect(parseHostEvent({ type: "paneDrag", op: "release", gen: 3, from: "main" })).toEqual({
+      type: "paneDrag",
+      op: "release",
+      x: 0,
+      y: 0,
+      gen: 3,
+      from: "main",
+    })
     expect(parseHostEvent({ type: "plugin", id: "sample", request: "1", ok: false, error: "フォルダを開いていません。" })).toEqual({
       type: "plugin",
       id: "sample",

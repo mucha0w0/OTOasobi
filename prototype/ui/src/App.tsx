@@ -931,7 +931,9 @@ export function App() {
 
   function onPaneDrop(event: { window: string; x: number; y: number; pane: string; width: number; height: number; from: string; gen: number }) {
     setIncoming(null)
-    if (event.gen > 0 && event.gen <= dragEndedAt(event.from)) return
+    const stale = event.gen > 0 && event.gen <= dragEndedAt(event.from)
+    if (event.gen > 0) dragEnded.current.set(event.from, event.gen)
+    if (stale) return
     const reply = (op: "cancel" | "placed") => sendRef.current({ type: "paneDrag", op, gen: event.gen, window: page.id })
     if (event.window !== page.id || event.from === page.id) {
       reply("cancel")
@@ -953,7 +955,11 @@ export function App() {
     reply("placed")
   }
 
-  function onPaneSignal(event: { op: "cancel" | "done" | "drop"; x?: number; y?: number; gen: number; from: string }) {
+  function onPaneSignal(event: { op: "cancel" | "done" | "drop" | "release"; x?: number; y?: number; gen: number; from: string }) {
+    if (event.op === "release") {
+      if (event.from === page.id && dragOpen(dragGate.current, event.gen)) dockApi.current?.release()
+      return
+    }
     if (event.from && event.gen > 0 && event.gen <= dragEndedAt(event.from)) return
     const mine = event.from === page.id && dragOpen(dragGate.current, event.gen)
     if (event.from && event.gen > 0) dragEnded.current.set(event.from, event.gen)

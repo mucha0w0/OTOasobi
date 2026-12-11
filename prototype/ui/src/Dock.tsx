@@ -1,5 +1,5 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
-import { aimKey, armBox, hitDrop, type DropAim, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
+import { aimKey, armBox, foreignPreview, hitDrop, type DropAim, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
 import { pickTitleResize, type TitleEdge } from "./dockSplit"
 import { commitMove, idsOf, insertedForeignRect, insertedRect, layoutHits, liftPane, paneTitle, type DockEdge, type LayoutNode, type PaneBox, type PaneRect } from "./layout"
 import { IconDown, IconNext, IconPrev, IconUp } from "./IconButton"
@@ -13,6 +13,7 @@ export type DockApi = {
   span: () => { width: number; height: number } | null
   finishAt: (x: number, y: number) => void
   end: (restore: boolean) => void
+  release: () => void
 }
 
 type IncomingDrag = { pane: string; x: number; y: number; width: number; height: number }
@@ -54,6 +55,8 @@ type DragSession = {
   aimKey: string
   drop: DropAim | null
   rects: Map<string, PaneRect>
+  quiet: boolean
+  stop: (() => void) | null
 }
 
 type Gesture = {
@@ -71,7 +74,10 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
   const dragRef = useRef<DragSession | null>(null)
   const gesture = useRef<Gesture>({ splitter: false, frame: null, live: null })
   const slots = usePaneSlots()
-  const [aim, setAim] = useState<DropAim | null>(null)
+  const awayRef = useRef(away)
+  awayRef.current = away
+  const [localAim, setLocalAim] = useState<DropAim | null>(null)
+  const [foreignAim, setForeignAim] = useState<DropAim | null>(null)
 
   useLayoutEffect(() => {
     const current = gesture.current
@@ -102,6 +108,8 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
       aimKey: "",
       drop: null,
       rects: new Map(),
+      quiet: false,
+      stop: null,
     }
     dragRef.current = session
     const title = event.currentTarget
@@ -109,11 +117,12 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     title.setPointerCapture(pointerId)
     let point: { x: number; y: number } | null = null
     let frameId = 0
+    let stopListen = () => {}
     const flush = () => {
       frameId = 0
       const current = dragRef.current
       const at = point
-      if (!current || !at) return
+      if (!current || !at || current.quiet) return
       if (!current.moving) {
         const dx = at.x - current.startX
         const dy = at.y - current.startY
@@ -133,6 +142,15 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
         onChange(lifted, false)
         onDragStart?.(current.id, boxes.current[current.id] ?? { width: 160, height: 160 })
       }
+      if (awayRef.current) {
+        hideGhost(ghostRef.current)
+        if (current.aimKey !== "") {
+          current.aimKey = ""
+          current.drop = null
+          setLocalAim(null)
+        }
+        return
+      }
       placeGhost(ghostRef.current, at.x, at.y, current.title)
       const hit = current.hits ? hitDrop(...current.hits, current.id, at.x, at.y) : null
       const shown = hit ? withInsert(current, hit) : null
@@ -140,21 +158,19 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
       const key = aimKey(shown)
       if (key === current.aimKey) return
       current.aimKey = key
-      setAim(shown)
+      setLocalAim(shown)
     }
     const move = (ev: PointerEvent) => {
       point = { x: ev.clientX, y: ev.clientY }
       if (frameId === 0) frameId = window.requestAnimationFrame(flush)
     }
     const up = (ev: PointerEvent) => {
-      window.removeEventListener("pointermove", move)
-      window.removeEventListener("pointerup", up)
-      if (title.hasPointerCapture(pointerId)) title.releasePointerCapture(pointerId)
-      if (frameId !== 0) window.cancelAnimationFrame(frameId)
+      stopListen()
       point = { x: ev.clientX, y: ev.clientY }
       flush()
       const current = dragRef.current
       clearChrome()
+      if (current?.quiet) return
       if (hostDragRef.current && current?.moving) return
       dragRef.current = null
       if (!current?.moving) {
@@ -169,6 +185,14 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
       onChange(next, true)
       window.requestAnimationFrame(() => window.requestAnimationFrame(() => onResizing(false)))
     }
+    stopListen = () => {
+      window.removeEventListener("pointermove", move)
+      window.removeEventListener("pointerup", up)
+      if (title.hasPointerCapture(pointerId)) title.releasePointerCapture(pointerId)
+      if (frameId !== 0) window.cancelAnimationFrame(frameId)
+      frameId = 0
+    }
+    session.stop = () => stopListen()
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
   }
@@ -176,11 +200,12 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
   function clearChrome() {
     document.documentElement.classList.remove("dragging")
     hideGhost(ghostRef.current)
-    setAim(null)
+    setLocalAim(null)
   }
 
   function end(restore: boolean) {
     const current = dragRef.current
+    current?.stop?.()
     dragRef.current = null
     clearChrome()
     heldPane.current = null
@@ -188,8 +213,16 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     if (restore && current?.moving) onChange(current.origin, false)
   }
 
+  function release() {
+    const current = dragRef.current
+    if (current) current.quiet = true
+    current?.stop?.()
+    clearChrome()
+  }
+
   function finishAt(x: number, y: number) {
     const current = dragRef.current
+    current?.stop?.()
     dragRef.current = null
     clearChrome()
     if (!current?.moving) {
@@ -224,15 +257,11 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     return { edge: hit.edge, targetIds: hit.targetIds, fill: false }
   }
 
-  if (apiRef) apiRef.current = { aimForeign, span, finishAt, end }
+  if (apiRef) apiRef.current = { aimForeign, span, finishAt, end, release }
 
   useEffect(() => {
-    if (away) {
-      setAim(null)
-      return
-    }
-    if (!incoming) {
-      if (!dragRef.current) setAim(null)
+    if (away || !incoming) {
+      setForeignAim(null)
       return
     }
     const dock = rootRef.current?.getBoundingClientRect()
@@ -240,20 +269,21 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     originRef.current = dock
     if (!layout) {
       const inside = incoming.x >= dock.left && incoming.y >= dock.top && incoming.x <= dock.right && incoming.y <= dock.bottom
-      setAim(inside ? { edge: null, targetIds: [], highlight: { x: dock.left, y: dock.top, width: dock.width, height: dock.height }, arms: null, hot: true } : null)
+      setForeignAim(inside ? { edge: null, targetIds: [], highlight: { x: dock.left, y: dock.top, width: dock.width, height: dock.height }, arms: null, hot: true } : null)
       return
     }
     const hits = filledHits(layout, dock)
-    const hit = hitDrop(hits[0], hits[1], incoming.pane, incoming.x, incoming.y)
-    if (!hit?.edge || hit.targetIds.length === 0) {
-      setAim(null)
+    const hit = foreignPreview(hitDrop(hits[0], hits[1], incoming.pane, incoming.x, incoming.y))
+    if (!hit?.edge) {
+      setForeignAim(hit)
       return
     }
     const rect = insertedForeignRect(layout, incoming.pane, hit.targetIds, hit.edge, { width: dock.width, height: dock.height }, { width: incoming.width, height: incoming.height })
     const highlight = rect ? { x: dock.left + rect.x, y: dock.top + rect.y, width: rect.width, height: rect.height } : hit.highlight
-    setAim({ ...hit, highlight })
+    setForeignAim({ ...hit, highlight })
   }, [incoming, away, layout])
 
+  const preview = away ? null : incoming ? foreignAim : localAim
   const origin = originRef.current
   return (
     <div ref={rootRef} data-dock-root="" className="relative h-full min-h-0 min-w-0 overflow-hidden bg-[var(--bg)]">
@@ -262,8 +292,8 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
       ) : (
         <p className="pointer-events-none absolute inset-0 grid place-items-center text-xs text-[var(--muted)]">パネルが表示されていません</p>
       )}
-      {aim?.highlight && origin && <Shade box={aim.highlight} origin={origin} />}
-      {aim?.arms && origin && <Arms rect={aim.arms} hot={aim.hot ? aim.edge : null} origin={origin} />}
+      {preview?.highlight && origin && <Shade box={preview.highlight} origin={origin} />}
+      {preview?.arms && origin && <Arms rect={preview.arms} hot={preview.hot ? preview.edge : null} origin={origin} />}
       <Ghost ghostRef={ghostRef} />
     </div>
   )

@@ -61,6 +61,12 @@ export function halfBox(target: ScreenBox, edge: DockEdge): ScreenBox {
   return { x: target.x, y: target.y + target.height / 2, width: target.width, height: target.height / 2 }
 }
 
+// 別窓の予告は同じ当たり。中央は印だけ、端の帯と印の上は緑の四角も出す。
+export function foreignPreview(hit: DropAim | null): DropAim | null {
+  if (!hit?.edge && !hit?.arms) return null
+  return hit
+}
+
 export function hitDrop(leaves: HitLeaf[], regions: HitRegion[], draggedId: string, x: number, y: number): DropAim | null {
   const leaf = leaves.find((item) => item.id !== draggedId && contains(item.rect, x, y))
   if (leaf) {

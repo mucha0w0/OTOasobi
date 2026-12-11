@@ -617,13 +617,22 @@ sealed partial class HostSession
             var width = drag.Width;
             var height = drag.Height;
             var gen = drag.Gen;
-            StopDrag();
             if (over == from)
+            {
+                StopDrag();
                 PostDragEnd("drop", gen, x, y, from);
+            }
             else if (over.Length == 0 || !IsLivePage(over))
+            {
+                StopDrag();
                 PostDragEnd("cancel", gen, 0, 0, from);
+            }
             else
+            {
+                _dragTimer?.Stop();
+                Post(new { type = "paneDrag", op = "release", x = 0, y = 0, gen, from });
                 Post(new { type = "paneDrop", window = over, x, y, pane, width, height, from, gen }, target: over);
+            }
             return;
         }
 
