@@ -8,7 +8,9 @@ import { nextFileIndex } from "./fileStep"
 import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
 import { applySnapshot, clearsHistory, describeEdit, emptyHistory, emptySnapshot, frqStep, groupEdits, pushStep, redoHistory, textFieldOwnsUndo, undoHistory, type EditSnapshot, type FrqRadios, type History, type PendingEdit } from "./history"
 import { connectHost } from "./host"
-import { contains, hidePane, idsOf, showPane, type LayoutNode, type PaneBox } from "./layout"
+import { contains, emptyForest, forestContains, forestHasPanes, hideInForest, idsOf, localRoot, moveAcross, previewOwner, showPane, withLocalRoot, type LayoutForest, type LayoutNode, type PaneBox } from "./layout"
+import { pageWindow } from "./pageWindow"
+import type { DockApi } from "./Dock"
 import { panelWatch, sameWatch } from "./panelWatch"
 import { createLiveBus, type LiveBus } from "./live"
 import {
@@ -117,9 +119,9 @@ export function App() {
   const [theme, setTheme] = useState<ThemeChoice>("system")
   const [scale, setScale] = useState(() => uiScale(Number.parseFloat(document.documentElement.style.zoom)))
   const [lockPanels, setLockPanels] = useState(() => document.documentElement.dataset.panelsLocked === "1")
+  const [explorerFiles, setExplorerFiles] = useState<ExplorerFileKind[]>(["wav"])
   const [startupPanels, setStartupPanels] = useState<StartupPanels>("none")
   const [startupTemplate, setStartupTemplate] = useState("")
-  const [explorerFiles, setExplorerFiles] = useState<ExplorerFileKind[]>(["wav"])
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches)
   const [accent, setAccent] = useState<string | null>(null)
   const pointerState = useRef<ReturnType<typeof createPointerBus> | null>(null)
@@ -163,8 +165,17 @@ export function App() {
   const [notice, setNotice] = useState<{ message: string; tone: NoticeTone } | null>(null)
   const [sheetPulse, setSheetPulse] = useState(0)
   const [settings, setSettings] = useState(false)
-  const [layout, setLayout] = useState<LayoutNode | null>(null)
+  const page = pageWindow()
+  const [forest, setForestState] = useState<LayoutForest>(emptyForest())
+  const forestRef = useRef(forest)
+  const layout = localRoot(forest, page.id)
   const layoutRef = useRef(layout)
+  const applyingView = useRef(false)
+  const viewQueued = useRef(0)
+  const dockApi = useRef<DockApi | null>(null)
+  const dragging = useRef(false)
+  const [dragAway, setDragAway] = useState(false)
+  const [incoming, setIncoming] = useState<{ pane: string; x: number; y: number; width: number; height: number } | null>(null)
   const activeListRef = useRef<ListPane | null>(null)
   const autoSelect = useRef<ListPane | null>(null)
   const [oto, setOto] = useState<OtoState | null>(null)
@@ -261,6 +272,7 @@ export function App() {
   voiceRef.current = voice
   namesRef.current = names
   layoutRef.current = layout
+  forestRef.current = forest
   recListRef.current = recList
   recIndexRef.current = recIndex
   advanceRef.current = advance
@@ -335,7 +347,7 @@ export function App() {
         replayRef.current(event.key.toLowerCase() === "z" ? "undo" : "redo")
         return
       }
-      if (event.ctrlKey && event.key.toLowerCase() === "o") {
+      if (page.role === "main" && event.ctrlKey && event.key.toLowerCase() === "o") {
         event.preventDefault()
         sendRef.current({ type: "openFolder" })
       }
@@ -427,9 +439,11 @@ export function App() {
     setFocusIndex(index)
     modelRef.current = viewModel()
     redraw()
+    queueView()
   }
 
   function sendPreview(range: Range) {
+    if (previewOwner(forestRef.current) !== page.id) return
     if (!fileNameRef.current || missingRef.current) return
     const spec = [...bands.current].find((band) => band.kind === "spec")
     const measured = spec?.pixelSize() ?? { columns: 800, rows: 256 }
@@ -455,6 +469,7 @@ export function App() {
     rangeRef.current = range
     modelRef.current = viewModel()
     redraw()
+    queueView()
     if (!requestsPreviewAfter(commit ? "pan" : "zoom")) return
     if (commit) {
       window.clearTimeout(previewTimer.current)
@@ -528,9 +543,29 @@ export function App() {
     redraw()
   }
 
+  function queueView() {
+    if (applyingView.current) return
+    window.clearTimeout(viewQueued.current)
+    viewQueued.current = window.setTimeout(() => {
+      if (applyingView.current) return
+      const pickNow = pickRef.current
+      const rangeNow = rangeRef.current
+      sendRef.current({ type: "view", selected: pickNow.selected, active: pickNow.active, anchor: pickNow.anchor, focus: focusRef.current, pinnedAlias: pinnedAliasRef.current, t0: rangeNow.t0, t1: rangeNow.t1 })
+    }, 0)
+  }
+
+  function setLayout(next: LayoutNode | null | ((current: LayoutNode | null) => LayoutNode | null)) {
+    setForestState((current) => {
+      const prev = localRoot(current, page.id)
+      const resolved = typeof next === "function" ? next(prev) : next
+      return withLocalRoot(current, page.id, resolved)
+    })
+  }
+
   function commitPick(next: FilePick) {
     pickRef.current = next
     setPick(next)
+    queueView()
   }
 
   function armFile(name: string) {
@@ -569,6 +604,7 @@ export function App() {
   function pinAlias(id: string) {
     pinnedAliasRef.current = id
     setPinnedAlias(id)
+    queueView()
   }
 
   function openExplorerFile(voiceName: string, file: string) {
@@ -747,8 +783,18 @@ export function App() {
   function commitLayout(next: LayoutNode | null, keep = keepRatios.current) {
     layoutTouched.current = true
     keepRatios.current = keep
-    setLayout(next)
+    const updated = withLocalRoot(forestRef.current, page.id, next)
+    forestRef.current = updated
+    setForestState(updated)
     sendRef.current({ type: "layout", root: next, keepRatios: keep })
+  }
+
+  function commitForest(next: LayoutForest, keep = keepRatios.current) {
+    layoutTouched.current = true
+    keepRatios.current = keep
+    forestRef.current = next
+    setForestState(next)
+    sendRef.current({ type: "layout", root: next.root, windows: next.windows, keepRatios: keep, forest: true })
   }
 
   function sendCatalog(group: string, command: { op: "rename"; name: string; to: string } | { op: "delete"; name: string } | { op: "move"; name: string; to: "up" | "down" }) {
@@ -783,11 +829,6 @@ export function App() {
     sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock, startupPanels: nextStartup, startupTemplate: nextTemplate, explorerFiles: nextFiles })
   }
 
-  function chooseExplorerFiles(next: ExplorerFileKind[]) {
-    setExplorerFiles(next)
-    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, next)
-  }
-
   function chooseStartup(mode: StartupPanels, template = startupTemplate) {
     const nextTemplate = mode === "template" && template.length === 0 ? (templates?.[0]?.name ?? "") : template
     setStartupPanels(mode)
@@ -819,8 +860,60 @@ export function App() {
     sendAppearance(theme, accentCustom.current ? accent : null, scale, value)
   }
 
+  function chooseExplorerFiles(next: ExplorerFileKind[]) {
+    setExplorerFiles(next)
+    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, next)
+  }
+
   function togglePane(id: string) {
-    commitLayout(contains(layout, id) ? hidePane(layout, id) : showPane(layout, id, boxes.current))
+    const current = forestRef.current
+    if (forestContains(current, id)) commitForest(hideInForest(current, id))
+    else commitLayout(showPane(current.root, id, boxes.current))
+  }
+
+  function onDragStart(pane: string, size: PaneBox) {
+    dragging.current = true
+    sendRef.current({ type: "paneDrag", op: "start", pane, width: size.width, height: size.height })
+  }
+
+  function onPaneHover(event: { window: string; x: number; y: number; pane: string; width: number; height: number; from: string }) {
+    if (event.from === page.id && dragging.current) {
+      setDragAway(event.window !== page.id && event.window !== "")
+      setIncoming(null)
+      return
+    }
+    if (event.window === page.id && event.from !== page.id) {
+      setIncoming({ pane: event.pane, x: event.x, y: event.y, width: event.width, height: event.height })
+      setDragAway(false)
+      return
+    }
+    setIncoming(null)
+  }
+
+  function onPaneDrop(event: { window: string; x: number; y: number; pane: string; width: number; height: number; from: string }) {
+    setIncoming(null)
+    if (event.window !== page.id || event.from === page.id) return
+    const aim = dockApi.current?.aimForeign(event.pane, event.x, event.y)
+    const span = dockApi.current?.span() ?? undefined
+    if (!aim || (!aim.fill && (aim.edge == null || aim.targetIds.length === 0))) {
+      sendRef.current({ type: "paneDrag", op: "cancel" })
+      return
+    }
+    const next = moveAcross(forestRef.current, event.from, page.id, event.pane, aim.targetIds, aim.edge, span, { width: event.width, height: event.height }, aim.fill)
+    if (!next) {
+      sendRef.current({ type: "paneDrag", op: "cancel" })
+      return
+    }
+    commitForest(next)
+    sendRef.current({ type: "paneDrag", op: "placed" })
+  }
+
+  function onPaneSignal(event: { op: "cancel" | "done" | "drop"; x?: number; y?: number }) {
+    if (event.op === "drop") dockApi.current?.finishAt(event.x ?? 0, event.y ?? 0)
+    else dockApi.current?.end(event.op === "cancel")
+    dragging.current = false
+    setDragAway(false)
+    setIncoming(null)
   }
 
   function touchRec<T>(apply: (value: T) => void) {
@@ -949,9 +1042,9 @@ export function App() {
       applyPageScale(next.scale)
       setLockPanels(next.lockPanels)
       applyPanelsLocked(next.lockPanels)
+      setExplorerFiles(next.explorerFiles)
       setStartupPanels(next.startupPanels)
       setStartupTemplate(next.startupTemplate)
-      setExplorerFiles(next.explorerFiles)
       accentCustom.current = next.accent != null
       setAccent(next.accent)
     }
@@ -1070,7 +1163,12 @@ export function App() {
       setTree,
       setNames,
       namesRef,
-      commitPick,
+      commitPick: (next) => {
+        const echoing = applyingView.current
+        applyingView.current = true
+        commitPick(next)
+        applyingView.current = echoing
+      },
       pickRef,
       fileStepTimer,
       wheeling,
@@ -1122,10 +1220,10 @@ export function App() {
       setScale,
       applyPageScale,
       setLockPanels,
+      setExplorerFiles,
       applyPanelsLocked,
       setStartupPanels,
       setStartupTemplate,
-      setExplorerFiles,
       accentCustom,
       setAccent,
       setUpdatePrompt,
@@ -1173,7 +1271,19 @@ export function App() {
       acceptLayout,
       layoutTouched,
       keepRatios,
-      setLayout,
+      setForest: (next) => {
+        forestRef.current = next
+        setForestState(next)
+      },
+      forestRef,
+      applyingView,
+      pinAlias,
+      setFocus,
+      schedulePreview,
+      ownsPreview: () => previewOwner(forestRef.current) === page.id,
+      onPaneHover,
+      onPaneDrop,
+      onPaneSignal,
       setPlugins,
       pluginPorts,
     })
@@ -1203,6 +1313,19 @@ export function App() {
   return (
     <EditorView
       layout={layout}
+      menu={page.role === "main"}
+      paneOpen={(id) => forestContains(forest, id)}
+      hasPanes={forestHasPanes(forest)}
+      onOpenSub={() => sendRef.current({ type: "openSub" })}
+      onClosePanes={() => {
+        if (!forestHasPanes(forestRef.current)) return
+        commitForest({ root: null, windows: forestRef.current.windows.map((item) => ({ id: item.id, root: null })) })
+      }}
+      dockApi={dockApi}
+      hostDrag={connected}
+      dragAway={dragAway}
+      incoming={incoming}
+      onDragStart={onDragStart}
       folder={folder}
       oto={oto}
       sendRef={sendRef}
@@ -1314,10 +1437,10 @@ export function App() {
       scale={scale}
       bindPlugin={bindPlugin}
       lockPanels={lockPanels}
-      startupPanels={startupPanels}
-      startupTemplate={startupTemplate}
       explorerFiles={explorerFiles}
       chooseExplorerFiles={chooseExplorerFiles}
+      startupPanels={startupPanels}
+      startupTemplate={startupTemplate}
       chooseStartup={chooseStartup}
       boxes={boxes}
       heldPane={heldPane}

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { BankPanel } from "./BankPanel"
 import { MapPanel } from "./MapPanel"
 import { PackPanel } from "./PackPanel"
-import { Dock } from "./Dock"
+import { Dock, type DockApi } from "./Dock"
 import { EffectsPanel } from "./EffectsPanel"
 import { Explorer, type VoiceTree } from "./Explorer"
 import { AliasList, FileList, type FileListHandle } from "./FileList"
@@ -166,14 +166,23 @@ export type EditorProps = {
   scale: number
   bindPlugin: (id: string, send: ((reply: PluginReply) => void) | null) => void
   lockPanels: boolean
+  explorerFiles: ExplorerFileKind[]
   startupPanels: StartupPanels
   startupTemplate: string
-  explorerFiles: ExplorerFileKind[]
-  chooseExplorerFiles: (next: ExplorerFileKind[]) => void
   chooseStartup: (mode: StartupPanels, template?: string) => void
   boxes: { current: Record<string, PaneBox> }
   heldPane: { current: string | null }
   commitLayout: (next: LayoutNode | null, keep?: boolean) => void
+  menu: boolean
+  paneOpen: (id: string) => boolean
+  hasPanes: boolean
+  onOpenSub: () => void
+  onClosePanes: () => void
+  dockApi: { current: DockApi | null }
+  hostDrag: boolean
+  dragAway: boolean
+  incoming: { pane: string; x: number; y: number; width: number; height: number } | null
+  onDragStart: (id: string, size: PaneBox) => void
   setLayout: Dispatch<SetStateAction<LayoutNode | null>>
   bands: { current: Set<BandHandle> }
   sendPreview: (range: Range) => void
@@ -222,6 +231,7 @@ export type EditorProps = {
   chooseAccent: (value: string) => void
   chooseScale: (value: number) => void
   chooseLock: (value: boolean) => void
+  chooseExplorerFiles: (next: ExplorerFileKind[]) => void
   accentCustom: { current: boolean }
   sendAppearance: (nextTheme: ThemeChoice, nextAccent: string | null, nextScale?: number, nextLock?: boolean) => void
   inputs: import("./protocol").DeviceInfo[]
@@ -355,14 +365,23 @@ export function EditorView(props: EditorProps) {
     scale,
     bindPlugin,
     lockPanels,
+    explorerFiles,
     startupPanels,
     startupTemplate,
-    explorerFiles,
-    chooseExplorerFiles,
     chooseStartup,
     boxes,
     heldPane,
     commitLayout,
+    menu,
+    paneOpen,
+    hasPanes,
+    onOpenSub,
+    onClosePanes,
+    dockApi,
+    hostDrag,
+    dragAway,
+    incoming,
+    onDragStart,
     setLayout,
     bands,
     sendPreview,
@@ -411,6 +430,7 @@ export function EditorView(props: EditorProps) {
     chooseAccent,
     chooseScale,
     chooseLock,
+    chooseExplorerFiles,
     accentCustom,
     sendAppearance,
     inputs,
@@ -452,31 +472,33 @@ export function EditorView(props: EditorProps) {
   }
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)] text-[var(--text)]">
-      <MenuBar
-        layout={layout}
-        canEdit={folder.length > 0}
-        onOpenFolder={() => sendRef.current({ type: "openFolder" })}
-        onLeaveFolder={() => sendRef.current({ type: "leaveFolder" })}
-        onRevealFolder={() => sendRef.current({ type: "revealFolder" })}
-        canUndo={canUndo}
-        canRedo={canRedo}
-        onUndo={() => replay("undo")}
-        onRedo={() => replay("redo")}
-        onSettings={() => setSettings(true)}
-        onClose={() => sendRef.current({ type: "close" })}
-        onToggle={togglePane}
-        templates={layoutTemplates}
-        onTemplate={applyTemplate}
-        onSaveTemplate={saveTemplate}
-        onClosePanes={() => {
-          if (layout) commitLayout(null)
-        }}
-        onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
-        onAbout={() => sendRef.current({ type: "about" })}
-        onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}
-        plugins={plugins}
-      />
-      {folder ? (
+      {menu && (
+        <MenuBar
+          paneOpen={paneOpen}
+          hasPanes={hasPanes}
+          onOpenSub={onOpenSub}
+          canEdit={folder.length > 0}
+          onOpenFolder={() => sendRef.current({ type: "openFolder" })}
+          onLeaveFolder={() => sendRef.current({ type: "leaveFolder" })}
+          onRevealFolder={() => sendRef.current({ type: "revealFolder" })}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={() => replay("undo")}
+          onRedo={() => replay("redo")}
+          onSettings={() => setSettings(true)}
+          onClose={() => sendRef.current({ type: "close" })}
+          onToggle={togglePane}
+          templates={layoutTemplates}
+          onTemplate={applyTemplate}
+          onSaveTemplate={saveTemplate}
+          onClosePanes={onClosePanes}
+          onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
+          onAbout={() => sendRef.current({ type: "about" })}
+          onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}
+          plugins={plugins}
+        />
+      )}
+      {folder || !menu ? (
         <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
           <PaneSlots
             ids={openPaneIds(layout ? idsOf(layout) : [], heldPane.current)}
@@ -661,6 +683,11 @@ export function EditorView(props: EditorProps) {
               locked={lockPanels}
               boxes={boxes}
               heldPane={heldPane}
+              hostDrag={hostDrag}
+              away={dragAway}
+              incoming={incoming}
+              onDragStart={onDragStart}
+              apiRef={dockApi}
               onChange={(next, persist) => {
                 if (persist) commitLayout(next)
                 else setLayout(next)

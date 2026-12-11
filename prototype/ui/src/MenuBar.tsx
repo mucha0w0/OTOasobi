@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { contains, paneTitles, viewFolders, type LayoutNode } from "./layout"
+import { paneTitles, viewFolders } from "./layout"
 import type { LayoutTemplateItem } from "./protocol"
 
 type Props = {
-  layout: LayoutNode | null
+  paneOpen: (id: string) => boolean
+  hasPanes: boolean
+  onOpenSub: () => void
   canEdit: boolean
   onOpenFolder: () => void
   onLeaveFolder: () => void
@@ -25,7 +27,7 @@ type Props = {
   plugins: { id: string; title: string }[]
 }
 
-export function MenuBar({ layout, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onClosePanes, onCheckUpdate, onAbout, onLoadEngine, plugins }: Props) {
+export function MenuBar({ paneOpen, hasPanes, onOpenSub, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onClosePanes, onCheckUpdate, onAbout, onLoadEngine, plugins }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
   const barRef = useRef<HTMLElement>(null)
@@ -79,7 +81,7 @@ export function MenuBar({ layout, canEdit, onOpenFolder, onLeaveFolder, onReveal
             {viewFolders.map((group) => (
               <Flyout key={group.title} title={group.title} open={folder === group.title} onOpen={() => setFolder(group.title)}>
                 {group.ids.map((id) => (
-                  <Item key={id} checked={contains(layout, id)} onClick={() => onToggle(id)}>
+                  <Item key={id} checked={paneOpen(id)} onClick={() => onToggle(id)}>
                     {paneTitles[id]}
                   </Item>
                 ))}
@@ -88,7 +90,7 @@ export function MenuBar({ layout, canEdit, onOpenFolder, onLeaveFolder, onReveal
             {plugins.length > 0 && (
               <Flyout title="プラグイン" open={folder === "プラグイン"} onOpen={() => setFolder("プラグイン")}>
                 {plugins.map((item) => (
-                  <Item key={item.id} checked={contains(layout, `plugin.${item.id}`)} onClick={() => onToggle(`plugin.${item.id}`)}>
+                  <Item key={item.id} checked={paneOpen(`plugin.${item.id}`)} onClick={() => onToggle(`plugin.${item.id}`)}>
                     {item.title}
                   </Item>
                 ))}
@@ -103,7 +105,8 @@ export function MenuBar({ layout, canEdit, onOpenFolder, onLeaveFolder, onReveal
               ))}
               <Item onClick={onSaveTemplate}>この配置をテンプレートとして保存</Item>
               <div className="my-1 border-t border-[var(--line)]" />
-              <Item disabled={!layout} onClick={onClosePanes}>
+              <Item onClick={onOpenSub}>サブウィンドウを開く</Item>
+              <Item disabled={!hasPanes} onClick={onClosePanes}>
                 すべてのパネルを閉じる
               </Item>
             </div>

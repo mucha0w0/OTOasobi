@@ -1,4 +1,4 @@
-import { isPluginFolderId, parseLayout, type LayoutNode } from "./layout"
+import { isPluginFolderId, parseForest, type LayoutNode, type LayoutWindow } from "./layout"
 import { decodeBase64 } from "./specTone"
 import type { PhoneSpan } from "./spans"
 
@@ -87,7 +87,11 @@ export type PageCommand =
   | { type: "watchPanels"; frq: boolean; oto: boolean }
   | { type: "close" }
   | { type: "caption"; theme: "light" | "dark" }
-  | { type: "layout"; root: LayoutNode | null; keepRatios?: boolean }
+  | { type: "layout"; root: LayoutNode | null; windows?: LayoutWindow[]; keepRatios?: boolean; forest?: boolean }
+  | { type: "openSub" }
+  | { type: "view"; selected: string[]; active: string; anchor: string; focus: number; pinnedAlias: string; t0: number; t1: number }
+  | { type: "paneDrag"; op: "start"; pane: string; width: number; height: number }
+  | { type: "paneDrag"; op: "cancel" | "placed" }
   | { type: "guideFile"; manual?: boolean; path?: string; pick?: boolean }
   | { type: "take"; op: "play" | "stop" | "wave"; name?: string }
   | { type: "openRecent"; path: string }
@@ -217,7 +221,11 @@ export type HostEvent =
   | { type: "failed"; message: string }
   | { type: "sheet" }
   | { type: "notice"; message: string }
-  | { type: "layout"; root: LayoutNode | null; keepRatios: boolean; force?: boolean }
+  | { type: "layout"; root: LayoutNode | null; windows: LayoutWindow[]; keepRatios: boolean; force?: boolean }
+  | { type: "view"; selected: string[]; active: string; anchor: string; focus: number; pinnedAlias: string; t0: number; t1: number }
+  | { type: "paneHover"; window: string; x: number; y: number; pane: string; width: number; height: number; from: string }
+  | { type: "paneDrop"; window: string; x: number; y: number; pane: string; width: number; height: number; from: string }
+  | { type: "paneDrag"; op: "cancel" | "done" | "drop"; x?: number; y?: number }
   | { type: "plugins"; items: PluginItem[] }
   | { type: "plugin"; id: string; request: string; ok: boolean; result: unknown; error: string | null }
   | OtoState
@@ -628,10 +636,28 @@ export function parseHostEvent(value: unknown): HostEvent | null {
     case "layout": {
       const keepRatios = value.keepRatios === true
       const force = value.force === true
-      if (value.root === null) return { type: "layout", root: null, keepRatios, force }
-      const root = parseLayout(value.root)
-      return root ? { type: "layout", root, keepRatios, force } : null
+      const forest = parseForest(value.root ?? null, value.windows ?? [])
+      if (!forest) return null
+      return { type: "layout", root: forest.root, windows: forest.windows, keepRatios, force }
     }
+    case "view":
+      return {
+        type: "view",
+        selected: Array.isArray(value.selected) ? value.selected.filter((item): item is string => typeof item === "string") : [],
+        active: typeof value.active === "string" ? value.active : "",
+        anchor: typeof value.anchor === "string" ? value.anchor : "",
+        focus: numberOr(value.focus, -1),
+        pinnedAlias: typeof value.pinnedAlias === "string" ? value.pinnedAlias : "",
+        t0: numberOr(value.t0, 0),
+        t1: numberOr(value.t1, 0),
+      }
+    case "paneHover":
+    case "paneDrop":
+      if (typeof value.pane !== "string" || typeof value.window !== "string" || typeof value.from !== "string") return null
+      return { type: value.type, window: value.window, x: numberOr(value.x, 0), y: numberOr(value.y, 0), pane: value.pane, width: numberOr(value.width, 0), height: numberOr(value.height, 0), from: value.from }
+    case "paneDrag":
+      if (value.op !== "cancel" && value.op !== "done" && value.op !== "drop") return null
+      return { type: "paneDrag", op: value.op, x: numberOr(value.x, 0), y: numberOr(value.y, 0) }
     case "plugins":
       return Array.isArray(value.items) ? { type: "plugins", items: value.items.flatMap(parsePluginItem) } : null
     case "plugin":

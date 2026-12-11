@@ -1,0 +1,94 @@
+using OTOcetera;
+
+namespace OtoParity;
+
+public class LayoutForestTests
+{
+    [Fact]
+    public void AllowsAnEmptySubwindow()
+    {
+        var windows = new List<LayoutWindow> { new() { Id = "s1", Root = null } };
+        Assert.True(EditorLayout.IsValidForest(new LayoutNode { Id = "file" }, windows));
+        Assert.True(EditorLayout.IsValidForest(null, windows));
+    }
+
+    [Fact]
+    public void RejectsTheSamePaneInTwoWindows()
+    {
+        var windows = new List<LayoutWindow> { new() { Id = "s1", Root = new LayoutNode { Id = "file" } } };
+        Assert.False(EditorLayout.IsValidForest(new LayoutNode { Id = "file" }, windows));
+        Assert.False(EditorLayout.IsSubId("s0"));
+        Assert.False(EditorLayout.IsSubId("main"));
+        Assert.True(EditorLayout.IsSubId("s12"));
+    }
+
+    [Fact]
+    public void ReadsALayoutFileThatHasNoWindows()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "oto-forest-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "project-layouts.json");
+            var project = Path.Combine(directory, "one.ocp");
+            ProjectLayoutStore.Save(path, project, new LayoutNode { Id = "wave" }, keepRatios: true);
+            Assert.True(ProjectLayoutStore.TryLoad(path, project, out var root, out var keep, out var windows));
+            Assert.Equal("wave", root?.Id);
+            Assert.True(keep);
+            Assert.Empty(windows);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void RoundTripsSubwindows()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "oto-forest-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, "project-layouts.json");
+            var project = Path.Combine(directory, "one.ocp");
+            var windows = new List<LayoutWindow> { new() { Id = "s1", Root = new LayoutNode { Id = "spec" } } };
+            ProjectLayoutStore.Save(path, project, new LayoutNode { Id = "wave" }, keepRatios: false, windows);
+            Assert.True(ProjectLayoutStore.TryLoad(path, project, out var root, out _, out var loaded));
+            Assert.Equal("wave", root?.Id);
+            Assert.Equal("s1", loaded[0].Id);
+            Assert.Equal("spec", loaded[0].Root?.Id);
+
+            var duplicate = new List<LayoutWindow> { new() { Id = "s1", Root = new LayoutNode { Id = "file" } } };
+            ProjectLayoutStore.Save(path, project, new LayoutNode { Id = "file" }, false, duplicate);
+            Assert.False(ProjectLayoutStore.TryLoad(path, project, out _, out _, out _));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void TemplatePanesLeaveTheSubwindow()
+    {
+        var windows = new List<LayoutWindow>
+        {
+            new()
+            {
+                Id = "s1",
+                Root = new LayoutNode
+                {
+                    Axis = "h",
+                    Ratio = 0.5,
+                    First = new LayoutNode { Id = "file" },
+                    Second = new LayoutNode { Id = "wave" },
+                },
+            },
+        };
+        var ids = new HashSet<string>(StringComparer.Ordinal) { "file" };
+        var stripped = EditorLayout.WithoutPanes(windows, ids);
+        Assert.Equal("wave", stripped[0].Root?.Id);
+        Assert.Equal("s1", stripped[0].Id);
+    }
+}

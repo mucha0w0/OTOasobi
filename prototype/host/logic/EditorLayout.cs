@@ -20,12 +20,22 @@ public sealed class LayoutNode
     public bool IsLeaf => !string.IsNullOrEmpty(Id);
 }
 
+public sealed class LayoutWindow
+{
+    public string? Id { get; set; }
+
+    public LayoutNode? Root { get; set; }
+}
+
 public sealed class LayoutFile
 {
     public LayoutNode? Root { get; set; }
 
     // true のときは、160px 未満の面を残した比率をレイアウトのたびに広げない。
     public bool KeepRatios { get; set; }
+
+    // サブウィンドウ。無いファイルはメインの木だけ。
+    public List<LayoutWindow>? Windows { get; set; }
 }
 
 static class EditorLayout
@@ -153,6 +163,137 @@ static class EditorLayout
         return ValidNode(root, seen, 0) && seen.Count > 0;
     }
 
+    // 葉の id は森全体で 1 枚。空のサブウィンドウは root が null。深さは木ごと、48 枚は森全体。
+    public static bool IsValidForest(LayoutNode? root, IReadOnlyList<LayoutWindow>? windows)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        if (!ValidTree(root, seen))
+            return false;
+        if (windows == null)
+            return true;
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var window in windows)
+        {
+            if (string.IsNullOrEmpty(window.Id) || !IsSubId(window.Id) || !ids.Add(window.Id))
+                return false;
+            if (!ValidTree(window.Root, seen))
+                return false;
+        }
+
+        return true;
+    }
+
+    public static bool IsSubId(string id)
+    {
+        if (id.Length < 2 || id[0] != 's' || id[1] == '0')
+            return false;
+        for (var i = 1; i < id.Length; i++)
+        {
+            if (id[i] < '0' || id[i] > '9')
+                return false;
+        }
+
+        return true;
+    }
+
+    public static LayoutForestParts NormalizeForest(LayoutNode? root, List<LayoutWindow>? windows)
+    {
+        var next = new List<LayoutWindow>();
+        if (windows != null)
+        {
+            foreach (var window in windows)
+            {
+                next.Add(new LayoutWindow
+                {
+                    Id = window.Id,
+                    Root = WithExplorer(ReplaceRetired(window.Root)),
+                });
+            }
+        }
+
+        return new LayoutForestParts(WithExplorer(ReplaceRetired(root)), next);
+    }
+
+    public static List<LayoutWindow> CloneWindows(IReadOnlyList<LayoutWindow>? windows)
+    {
+        var next = new List<LayoutWindow>();
+        if (windows == null)
+            return next;
+        foreach (var window in windows)
+        {
+            next.Add(new LayoutWindow
+            {
+                Id = window.Id,
+                Root = Clone(window.Root),
+            });
+        }
+
+        return next;
+    }
+
+    public static void CollectIds(LayoutNode? node, ISet<string> ids)
+    {
+        if (node == null)
+            return;
+        if (node.IsLeaf)
+        {
+            if (!string.IsNullOrEmpty(node.Id))
+                ids.Add(node.Id);
+            return;
+        }
+
+        CollectIds(node.First, ids);
+        CollectIds(node.Second, ids);
+    }
+
+    public static LayoutNode? RemoveIds(LayoutNode? node, ISet<string> ids)
+    {
+        if (node == null)
+            return null;
+        if (node.IsLeaf)
+            return node.Id != null && ids.Contains(node.Id) ? null : node;
+        var first = RemoveIds(node.First, ids);
+        var second = RemoveIds(node.Second, ids);
+        if (first == null)
+            return second;
+        if (second == null)
+            return first;
+        if (ReferenceEquals(first, node.First) && ReferenceEquals(second, node.Second))
+            return node;
+        return new LayoutNode
+        {
+            Axis = node.Axis,
+            Ratio = node.Ratio,
+            First = first,
+            Second = second,
+        };
+    }
+
+    public static List<LayoutWindow> WithoutPanes(IReadOnlyList<LayoutWindow>? windows, ISet<string> ids)
+    {
+        var next = new List<LayoutWindow>();
+        if (windows == null)
+            return next;
+        foreach (var window in windows)
+        {
+            next.Add(new LayoutWindow
+            {
+                Id = window.Id,
+                Root = RemoveIds(window.Root, ids),
+            });
+        }
+
+        return next;
+    }
+
+    static bool ValidTree(LayoutNode? node, HashSet<string> seen)
+    {
+        if (node == null)
+            return true;
+        var before = seen.Count;
+        return ValidNode(node, seen, 0) && seen.Count > before;
+    }
+
     static bool ValidNode(LayoutNode node, HashSet<string> seen, int depth)
     {
         // 本体のパネルに、外部パネルを足しても保存できる。
@@ -196,32 +337,39 @@ static class EditorLayout
         new() { Axis = "v", Ratio = ratio, First = first, Second = second };
 }
 
+readonly record struct LayoutForestParts(LayoutNode? Root, List<LayoutWindow> Windows);
+
 static class EditorLayoutStore
 {
     public static string FilePath { get; } = NamedList.DataFile("editor-layout.json");
 
-    public static bool TryLoad(out LayoutNode? root, out bool keepRatios)
+    public static bool TryLoad(out LayoutNode? root, out bool keepRatios) =>
+        TryLoad(out root, out keepRatios, out _);
+
+    public static bool TryLoad(out LayoutNode? root, out bool keepRatios, out List<LayoutWindow> windows)
     {
         root = null;
         keepRatios = false;
+        windows = [];
         if (!File.Exists(FilePath))
             return false;
         var file = JsonFiles.Read<LayoutFile>(FilePath);
         if (file == null)
             return false;
-        file.Root = EditorLayout.WithExplorer(EditorLayout.ReplaceRetired(file.Root));
-        if (!EditorLayout.IsValid(file.Root))
+        var forest = EditorLayout.NormalizeForest(file.Root, file.Windows);
+        if (!EditorLayout.IsValidForest(forest.Root, forest.Windows))
             return false;
-        root = file.Root;
+        root = forest.Root;
+        windows = forest.Windows;
         keepRatios = file.KeepRatios;
         return true;
     }
 
-    public static void Save(LayoutNode? root, bool keepRatios)
+    public static void Save(LayoutNode? root, bool keepRatios, IReadOnlyList<LayoutWindow>? windows = null)
     {
         try
         {
-            JsonFiles.Write(FilePath, new LayoutFile { Root = root, KeepRatios = keepRatios });
+            JsonFiles.Write(FilePath, new LayoutFile { Root = root, KeepRatios = keepRatios, Windows = windows == null ? null : windows.ToList() });
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -461,28 +609,34 @@ static class ProjectLayoutStore
 
     public static string FilePath { get; } = NamedList.DataFile("project-layouts.json");
 
-    public static bool TryLoad(string filePath, string projectFile, out LayoutNode? root, out bool keepRatios)
+    public static bool TryLoad(string filePath, string projectFile, out LayoutNode? root, out bool keepRatios) =>
+        TryLoad(filePath, projectFile, out root, out keepRatios, out _);
+
+    public static bool TryLoad(string filePath, string projectFile, out LayoutNode? root, out bool keepRatios, out List<LayoutWindow> windows)
     {
         root = null;
         keepRatios = false;
+        windows = [];
         if (!TryKey(projectFile, out var key))
             return false;
         var file = JsonFiles.Read<ProjectLayoutFile>(filePath);
         var item = file?.Items?.FirstOrDefault(entry => SamePath(entry.Path, key));
         if (item == null)
             return false;
-        root = EditorLayout.WithExplorer(EditorLayout.ReplaceRetired(item.Root));
-        if (!EditorLayout.IsValid(root))
+        var forest = EditorLayout.NormalizeForest(item.Root, item.Windows);
+        if (!EditorLayout.IsValidForest(forest.Root, forest.Windows))
         {
             root = null;
             return false;
         }
 
+        root = forest.Root;
+        windows = forest.Windows;
         keepRatios = item.KeepRatios;
         return true;
     }
 
-    public static void Save(string filePath, string projectFile, LayoutNode? root, bool keepRatios)
+    public static void Save(string filePath, string projectFile, LayoutNode? root, bool keepRatios, IReadOnlyList<LayoutWindow>? windows = null)
     {
         if (!TryKey(projectFile, out var key))
             return;
@@ -494,6 +648,7 @@ static class ProjectLayoutStore
             Path = key,
             Root = EditorLayout.Clone(root),
             KeepRatios = keepRatios,
+            Windows = windows == null ? null : EditorLayout.CloneWindows(windows),
         });
         if (file.Items.Count > MaxProjects)
             file.Items.RemoveRange(0, file.Items.Count - MaxProjects);
@@ -573,5 +728,7 @@ static class ProjectLayoutStore
         public LayoutNode? Root { get; set; }
 
         public bool KeepRatios { get; set; }
+
+        public List<LayoutWindow>? Windows { get; set; }
     }
 }

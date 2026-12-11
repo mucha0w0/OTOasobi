@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { commitMove, contains, createDefault, createRecording, hidePane, liftPane, movePane, paneTitle, paneTitles, parseLayout, registerPlugins, showPane, viewFolders, type LayoutNode, type PaneBox } from "./layout"
+import { commitMove, contains, createDefault, createRecording, forestContains, forestHasPanes, hideInForest, hidePane, insertPane, liftPane, moveAcross, movePane, paneTitle, paneTitles, parseForest, parseLayout, previewOwner, registerPlugins, showPane, viewFolders, type LayoutNode, type PaneBox } from "./layout"
 
 describe("表示メニュー", () => {
   it("フォルダは既知のパネルだけで、どのパネルも一度は出る", () => {
@@ -295,6 +295,49 @@ describe("パネルの移動", () => {
     } finally {
       registerPlugins([])
     }
+  })
+})
+
+describe("サブウィンドウの配置", () => {
+  it("古い木は窓の無い森として読む", () => {
+    const forest = parseForest({ id: "file" }, undefined)
+    expect(forest).toEqual({ root: { id: "file" }, windows: [] })
+    expect(forestContains(forest!, "file")).toBe(true)
+    expect(forestHasPanes(forest!)).toBe(true)
+  })
+
+  it("同じパネルを2つの窓に置かない", () => {
+    expect(parseForest({ id: "file" }, [{ id: "s1", root: { id: "file" } }])).toBeNull()
+    expect(parseForest({ id: "file" }, [{ id: "s0", root: null }])).toBeNull()
+    expect(parseForest({ id: "file" }, [{ id: "s1", root: null }])).toEqual({ root: { id: "file" }, windows: [{ id: "s1", root: null }] })
+  })
+
+  it("閉じた窓のパネルは森から外れる", () => {
+    const next = hideInForest({ root: { id: "wave" }, windows: [{ id: "s1", root: { id: "file" } }] }, "file")
+    expect(next.windows[0]?.root).toBeNull()
+    expect(forestContains(next, "file")).toBe(false)
+    expect(forestContains(next, "wave")).toBe(true)
+  })
+
+  it("空の窓へ入れるとそのパネルだけになる", () => {
+    const next = moveAcross({ root: { id: "file" }, windows: [{ id: "s1", root: null }] }, "main", "s1", "file", [], null, undefined, undefined, true)
+    expect(next).toEqual({ root: null, windows: [{ id: "s1", root: { id: "file" } }] })
+  })
+
+  it("別の木の端へ入れると元の半分を超えない", () => {
+    const placed = insertPane({ id: "wave" }, "file", ["wave"], "left", { width: 400, height: 200 }, { width: 300, height: 200 })
+    expect(placed).toEqual({ axis: "h", ratio: 0.5, first: { id: "file" }, second: { id: "wave" } })
+    const next = moveAcross({ root: { id: "file" }, windows: [{ id: "s1", root: { id: "wave" } }] }, "main", "s1", "file", ["wave"], "left", { width: 400, height: 200 }, { width: 120, height: 200 })
+    expect(contains(next?.root ?? null, "file")).toBe(false)
+    expect(contains(next?.windows[0]?.root ?? null, "file")).toBe(true)
+    expect(contains(next?.windows[0]?.root ?? null, "wave")).toBe(true)
+  })
+
+  it("プレビューはスペクトログラムのある窓が送る", () => {
+    const forest = { root: { id: "wave" }, windows: [{ id: "s1", root: { id: "spec" } }] }
+    expect(previewOwner(forest)).toBe("s1")
+    expect(previewOwner({ root: { id: "loud" }, windows: [] })).toBe("main")
+    expect(previewOwner({ root: null, windows: [] })).toBeNull()
   })
 })
 

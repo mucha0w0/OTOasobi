@@ -1,10 +1,21 @@
-import { memo, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
+import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
 import { aimKey, armBox, hitDrop, type DropAim, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
 import { pickTitleResize, type TitleEdge } from "./dockSplit"
-import { commitMove, hidePane, idsOf, insertedRect, layoutHits, liftPane, paneTitle, type LayoutNode, type PaneBox, type PaneRect } from "./layout"
+import { commitMove, hidePane, idsOf, insertedForeignRect, insertedRect, layoutHits, liftPane, paneTitle, type DockEdge, type LayoutNode, type PaneBox, type PaneRect } from "./layout"
 import { IconDown, IconNext, IconPrev, IconUp } from "./IconButton"
 import { PaneHost, usePaneSlots } from "./paneSlots"
 import { measureFloors, measureSplitters, moveSplitter } from "./splitter"
+
+export type ForeignAim = { edge: DockEdge | null; targetIds: string[]; fill: boolean }
+
+export type DockApi = {
+  aimForeign: (pane: string, x: number, y: number) => ForeignAim | null
+  span: () => { width: number; height: number } | null
+  finishAt: (x: number, y: number) => void
+  end: (restore: boolean) => void
+}
+
+type IncomingDrag = { pane: string; x: number; y: number; width: number; height: number }
 
 type Props = {
   layout: LayoutNode | null
@@ -14,6 +25,11 @@ type Props = {
   onChange: (next: LayoutNode | null, persist: boolean) => void
   onRatio: (next: LayoutNode) => void
   onResizing: (holding: boolean) => void
+  hostDrag?: boolean
+  away?: boolean
+  incoming?: IncomingDrag | null
+  onDragStart?: (id: string, size: PaneBox) => void
+  apiRef?: { current: DockApi | null }
 }
 
 type NodeProps = Omit<Props, "layout" | "onChange" | "heldPane" | "boxes"> & {
@@ -45,7 +61,7 @@ type Gesture = {
   live: LayoutNode | null
 }
 
-export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onResizing }: Props) {
+export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onResizing, hostDrag, away, incoming, onDragStart, apiRef }: Props) {
   const rootRef = useRef<HTMLDivElement>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
   const originRef = useRef<DOMRect | null>(null)
@@ -109,6 +125,7 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
         document.documentElement.classList.add("dragging")
         onResizing(true)
         onChange(lifted, false)
+        onDragStart?.(current.id, boxes.current[current.id] ?? { width: 160, height: 160 })
       }
       placeGhost(ghostRef.current, at.x, at.y, current.title)
       const hit = current.hits ? hitDrop(...current.hits, current.id, at.x, at.y) : null
@@ -129,6 +146,7 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
       if (frameId !== 0) window.cancelAnimationFrame(frameId)
       point = { x: ev.clientX, y: ev.clientY }
       flush()
+      if (hostDrag) return
       const current = dragRef.current
       dragRef.current = null
       document.documentElement.classList.remove("dragging")
@@ -148,6 +166,85 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     window.addEventListener("pointermove", move)
     window.addEventListener("pointerup", up)
   }
+
+  function end(restore: boolean) {
+    const current = dragRef.current
+    dragRef.current = null
+    document.documentElement.classList.remove("dragging")
+    hideGhost(ghostRef.current)
+    setAim(null)
+    heldPane.current = null
+    onResizing(false)
+    if (restore && current?.moving) onChange(current.origin, false)
+  }
+
+  function finishAt(x: number, y: number) {
+    const current = dragRef.current
+    dragRef.current = null
+    document.documentElement.classList.remove("dragging")
+    hideGhost(ghostRef.current)
+    setAim(null)
+    if (!current?.moving) {
+      heldPane.current = null
+      onResizing(false)
+      return
+    }
+    const hit = current.hits ? hitDrop(...current.hits, current.id, x, y) : null
+    const shown = hit ? withInsert(current, hit) : null
+    const span = current.dock && current.dock.width >= 1 && current.dock.height >= 1 ? { width: current.dock.width, height: current.dock.height } : undefined
+    const next = commitMove(current.origin, current.id, shown?.edge && shown.targetIds.length ? shown.targetIds : null, shown?.edge ?? null, span)
+    heldPane.current = null
+    onChange(next, true)
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => onResizing(false)))
+  }
+
+  function span() {
+    const dock = rootRef.current?.getBoundingClientRect()
+    if (!dock || dock.width < 1 || dock.height < 1) return null
+    return { width: dock.width, height: dock.height }
+  }
+
+  function aimForeign(pane: string, x: number, y: number): ForeignAim | null {
+    const dock = rootRef.current?.getBoundingClientRect()
+    if (!dock) return null
+    const inside = x >= dock.left && y >= dock.top && x <= dock.right && y <= dock.bottom
+    if (!inside) return null
+    if (!layout) return { edge: null, targetIds: [], fill: true }
+    const hits = filledHits(layout, dock)
+    const hit = hitDrop(hits[0], hits[1], pane, x, y)
+    if (!hit?.edge || hit.targetIds.length === 0) return null
+    return { edge: hit.edge, targetIds: hit.targetIds, fill: false }
+  }
+
+  if (apiRef) apiRef.current = { aimForeign, span, finishAt, end }
+
+  useEffect(() => {
+    if (away) {
+      setAim(null)
+      return
+    }
+    if (!incoming) {
+      if (!dragRef.current) setAim(null)
+      return
+    }
+    const dock = rootRef.current?.getBoundingClientRect()
+    if (!dock) return
+    originRef.current = dock
+    if (!layout) {
+      const inside = incoming.x >= dock.left && incoming.y >= dock.top && incoming.x <= dock.right && incoming.y <= dock.bottom
+      setAim(inside ? { edge: null, targetIds: [], highlight: { x: dock.left, y: dock.top, width: dock.width, height: dock.height }, arms: null, hot: true } : null)
+      return
+    }
+    const hits = filledHits(layout, dock)
+    const hit = hitDrop(hits[0], hits[1], incoming.pane, incoming.x, incoming.y)
+    if (!hit?.edge || hit.targetIds.length === 0) {
+      setAim(null)
+      return
+    }
+    const rect = insertedForeignRect(layout, incoming.pane, hit.targetIds, hit.edge, { width: dock.width, height: dock.height }, { width: incoming.width, height: incoming.height })
+    const highlight = rect ? { x: dock.left + rect.x, y: dock.top + rect.y, width: rect.width, height: rect.height } : hit.highlight
+    setAim({ ...hit, highlight })
+  }, [incoming, away, layout])
 
   const origin = originRef.current
   return (

@@ -159,15 +159,17 @@ sealed partial class HostSession : IDisposable
         _prefixReload.Interval = TimeSpan.FromMilliseconds(200);
         _prefixReload.IsRepeating = false;
         _prefixReload.Tick += (_, _) => ReloadPrefixFromDisk();
+        RegisterMain();
     }
 
-    sealed class Outbound(object payload, int? previewGen, int? otoGen, int? otoRowGen, int? otoPatchGen)
+    sealed class Outbound(object payload, int? previewGen, int? otoGen, int? otoRowGen, int? otoPatchGen, string? target)
     {
         public object Payload { get; } = payload;
         public int? PreviewGen { get; } = previewGen;
         public int? OtoGen { get; } = otoGen;
         public int? OtoRowGen { get; } = otoRowGen;
         public int? OtoPatchGen { get; } = otoPatchGen;
+        public string? Target { get; } = target;
     }
 
     sealed class PreviewJob
@@ -185,10 +187,9 @@ sealed partial class HostSession : IDisposable
     {
         try
         {
-            var folder = Path.Combine(AppPaths.DataRoot, "probe-webview");
-            Directory.CreateDirectory(folder);
-            var environment = await CoreWebView2Environment.CreateWithOptionsAsync(null, folder, null);
-            await _view.EnsureCoreWebView2Async(environment);
+            _plugins = PluginCatalog.Load(Path.Combine(AppPaths.DataRoot, "plugins"));
+            if (!await PrepareView(_view))
+                return;
         }
         catch (Exception ex)
         {
@@ -203,38 +204,20 @@ sealed partial class HostSession : IDisposable
         if (_disposed || _view.CoreWebView2 == null)
             return;
 
-        _view.CoreWebView2.Settings.IsStatusBarEnabled = false;
-        // Ctrl+ホイールや Ctrl+± では画面全体の倍率を変えない。倍率は見た目のスライダー。
-        _view.CoreWebView2.Settings.IsZoomControlEnabled = false;
-        AppAppearance.Load();
-        await _view.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(
-            "document.documentElement.style.zoom='" + AppAppearance.Scale.ToString(CultureInfo.InvariantCulture) + "';" +
-            "document.documentElement.dataset.panelsLocked='" + (AppAppearance.LockPanels ? "1" : "") + "';");
-        _view.CoreWebView2.WebMessageReceived += OnMessage;
         var owner = WindowNative.GetWindowHandle(_window);
         _drop = FileDrop.Attach(owner, path => _ = InstallDroppedAsync(path));
         _view.CoreWebView2.NavigationCompleted += (_, _) => _drop?.Register(owner);
-        MapPlugins();
-        var url = Environment.GetEnvironmentVariable("OTOCETERA_UI_URL");
-        if (!string.IsNullOrWhiteSpace(url))
-        {
-            _view.Source = new Uri(url);
-            return;
-        }
-
-        var ui = Path.Combine(AppContext.BaseDirectory, "ui");
-        _view.CoreWebView2.SetVirtualHostNameToFolderMapping(
-            "otocetera.assets",
-            ui,
-            CoreWebView2HostResourceAccessKind.Deny);
-        _view.Source = new Uri("https://otocetera.assets/index.html");
+        _view.Source = UiUri(null);
     }
 
     public void Dispose()
     {
         if (_disposed)
             return;
+        _shuttingDown = true;
         RememberProjectLayout();
+        HideSubs();
+        _dragTimer?.Stop();
         _disposed = true;
         StopPrefixWatch();
         _drop?.Dispose();
@@ -274,10 +257,14 @@ sealed partial class HostSession : IDisposable
         {
             var root = doc.RootElement;
             var type = root.TryGetProperty("type", out var typeValue) ? typeValue.GetString() : null;
+            var viewId = ViewIdOf(sender);
             switch (type)
             {
                 case "hello":
-                    _ = HelloAsync();
+                    if (!_ready)
+                        _ = HelloAsync();
+                    else
+                        PushView(viewId);
                     break;
                 case "openFolder":
                     _ = OpenFolderAsync();
@@ -391,10 +378,11 @@ sealed partial class HostSession : IDisposable
                     HandleEffects(root);
                     break;
                 case "watchMic":
-                    _ = WatchMicAsync(root.TryGetProperty("on", out var watchValue) && watchValue.ValueKind == JsonValueKind.True);
+                    NoteMic(viewId, root.TryGetProperty("on", out var watchValue) && watchValue.ValueKind == JsonValueKind.True);
                     break;
                 case "watchPanels":
-                    WatchPanels(
+                    NotePanels(
+                        viewId,
                         root.TryGetProperty("frq", out var frqOpen) && frqOpen.ValueKind == JsonValueKind.True,
                         root.TryGetProperty("oto", out var otoOpen) && otoOpen.ValueKind == JsonValueKind.True);
                     break;
@@ -402,10 +390,19 @@ sealed partial class HostSession : IDisposable
                     _window.Close();
                     break;
                 case "caption":
-                    _window.PaintCaption(Text(root, "theme") == "dark");
+                    PaintAll(Text(root, "theme") == "dark");
                     break;
                 case "layout":
-                    SaveLayout(root);
+                    SaveLayout(root, viewId);
+                    break;
+                case "openSub":
+                    OpenSub();
+                    break;
+                case "view":
+                    RelayView(root, viewId);
+                    break;
+                case "paneDrag":
+                    HandlePaneDrag(root, viewId);
                     break;
                 case "openRecent":
                     _ = OpenRecentAsync(Text(root, "path"));
@@ -438,14 +435,11 @@ sealed partial class HostSession : IDisposable
         }
     }
 
-    void MapPlugins()
+    void MapPlugins(CoreWebView2 core)
     {
-        if (_view.CoreWebView2 == null)
-            return;
-        _plugins = PluginCatalog.Load(Path.Combine(AppPaths.DataRoot, "plugins"));
         foreach (var item in _plugins.Items)
         {
-            _view.CoreWebView2.SetVirtualHostNameToFolderMapping(
+            core.SetVirtualHostNameToFolderMapping(
                 item.Host,
                 item.Directory,
                 CoreWebView2HostResourceAccessKind.Deny);
@@ -573,53 +567,82 @@ sealed partial class HostSession : IDisposable
     int _layoutSave;
     readonly object _layoutSaveGate = new();
 
-    void SaveLayout(JsonElement message)
+    void SaveLayout(JsonElement message, string viewId)
     {
-        if (!message.TryGetProperty("root", out var body))
-            return;
-        LayoutNode? root = null;
-        if (body.ValueKind is not JsonValueKind.Null and not JsonValueKind.Undefined)
+        if (!TryReadNode(message, "root", out var root))
         {
-            try
+            Post(ForestPayload(true), target: viewId);
+            return;
+        }
+
+        var whole = message.TryGetProperty("forest", out var forestFlag) && forestFlag.ValueKind == JsonValueKind.True;
+        LayoutNode? main;
+        List<LayoutWindow> windows;
+        if (whole)
+        {
+            if (!TryReadWindows(message, out windows))
             {
-                root = JsonSerializer.Deserialize<LayoutNode>(body.GetRawText(), JsonFiles.Options);
+                Post(ForestPayload(true), target: viewId);
+                return;
             }
-            catch (JsonException)
+
+            main = root;
+        }
+        else if (viewId == "main")
+        {
+            main = root;
+            windows = _layoutWindows;
+        }
+        else
+        {
+            main = _layoutRoot;
+            windows = EditorLayout.CloneWindows(_layoutWindows);
+            var found = false;
+            foreach (var window in windows)
             {
+                if (window.Id != viewId)
+                    continue;
+                window.Root = root;
+                found = true;
+            }
+
+            if (!found)
+            {
+                Post(ForestPayload(true), target: viewId);
                 return;
             }
         }
 
-        root = EditorLayout.ReplaceRetired(root);
-        if (root != null && !EditorLayout.IsValid(root))
-            return;
-        _keepRatios = message.TryGetProperty("keepRatios", out var keep) && keep.ValueKind == JsonValueKind.True;
-        _layoutRoot = root;
-        _rememberLayout = true;
-        var generation = Interlocked.Increment(ref _layoutSave);
-        var snapshot = root;
-        var keepRatios = _keepRatios;
-        var project = _projectFile;
-        _ = Task.Run(() =>
+        var normalized = EditorLayout.NormalizeForest(main, windows);
+        if (!EditorLayout.IsValidForest(normalized.Root, normalized.Windows))
         {
-            lock (_layoutSaveGate)
-            {
-                if (generation != Volatile.Read(ref _layoutSave))
-                    return;
-                EditorLayoutStore.Save(snapshot, keepRatios);
-                if (!string.IsNullOrEmpty(project))
-                    ProjectLayoutStore.Save(ProjectLayoutStore.FilePath, project, snapshot, keepRatios);
-            }
-        });
+            Post(ForestPayload(true), target: viewId);
+            return;
+        }
+
+        _keepRatios = message.TryGetProperty("keepRatios", out var keep) && keep.ValueKind == JsonValueKind.True;
+        _layoutRoot = normalized.Root;
+        _layoutWindows = normalized.Windows;
+        _layoutLoaded = true;
+        _rememberLayout = true;
+        PersistForest();
+        PostOthers(viewId, ForestPayload(true));
+        SyncSubWindows();
     }
 
     void PostLayout()
     {
-        if (!EditorLayoutStore.TryLoad(out var root, out var keep))
-            return;
-        _layoutRoot = root;
-        _keepRatios = keep;
-        Post(new { type = "layout", root, keepRatios = keep });
+        if (!_layoutLoaded)
+        {
+            _layoutLoaded = true;
+            if (!EditorLayoutStore.TryLoad(out var root, out var keep, out var windows))
+                return;
+            _layoutRoot = root;
+            _keepRatios = keep;
+            _layoutWindows = windows;
+        }
+
+        Post(ForestPayload(false));
     }
 
     // プロジェクトを開いたときだけ、見た目の「起動時の表示パネル」を当てる。
@@ -628,11 +651,13 @@ sealed partial class HostSession : IDisposable
         AppAppearance.Load();
         LayoutNode? root = null;
         var keep = false;
+        List<LayoutWindow> restored = [];
         if (AppAppearance.StartupPanels == PanelStartup.Restore)
         {
-            if (string.IsNullOrEmpty(_projectFile) || !ProjectLayoutStore.TryLoad(ProjectLayoutStore.FilePath, _projectFile, out root, out keep))
+            if (string.IsNullOrEmpty(_projectFile) || !ProjectLayoutStore.TryLoad(ProjectLayoutStore.FilePath, _projectFile, out root, out keep, out restored))
             {
                 root = null;
+                restored = [];
                 keep = false;
             }
         }
@@ -649,17 +674,41 @@ sealed partial class HostSession : IDisposable
         root = EditorLayout.WithExplorer(EditorLayout.ReplaceRetired(root));
         if (!EditorLayout.IsValid(root))
             root = null;
-        _layoutRoot = root;
+        List<LayoutWindow> windows;
+        if (AppAppearance.StartupPanels == PanelStartup.None)
+            windows = [];
+        else if (AppAppearance.StartupPanels == PanelStartup.Restore)
+            windows = restored;
+        else
+        {
+            var ids = new HashSet<string>(StringComparer.Ordinal);
+            EditorLayout.CollectIds(root, ids);
+            windows = EditorLayout.WithoutPanes(_layoutWindows, ids);
+        }
+
+        var normalized = EditorLayout.NormalizeForest(root, windows);
+        if (!EditorLayout.IsValidForest(normalized.Root, normalized.Windows))
+        {
+            normalized = new LayoutForestParts(null, []);
+            keep = false;
+        }
+
+        _layoutRoot = normalized.Root;
+        _layoutWindows = normalized.Windows;
+        _layoutLoaded = true;
         _keepRatios = keep;
         _rememberLayout = false;
         var generation = Interlocked.Increment(ref _layoutSave);
+        var snapshot = EditorLayout.Clone(_layoutRoot);
+        var savedWindows = EditorLayout.CloneWindows(_layoutWindows);
         lock (_layoutSaveGate)
         {
             if (generation == Volatile.Read(ref _layoutSave))
-                EditorLayoutStore.Save(root, keep);
+                EditorLayoutStore.Save(snapshot, keep, savedWindows);
         }
 
-        Post(new { type = "layout", root, keepRatios = keep, force = true });
+        Post(ForestPayload(true));
+        SyncSubWindows();
     }
 
     void RememberProjectLayout()
@@ -669,10 +718,11 @@ sealed partial class HostSession : IDisposable
         if (AppAppearance.StartupPanels != PanelStartup.Restore && !_rememberLayout)
             return;
         var project = _projectFile;
-        var root = _layoutRoot;
+        var root = EditorLayout.Clone(_layoutRoot);
+        var windows = EditorLayout.CloneWindows(_layoutWindows);
         var keep = _keepRatios;
         lock (_layoutSaveGate)
-            ProjectLayoutStore.Save(ProjectLayoutStore.FilePath, project, root, keep);
+            ProjectLayoutStore.Save(ProjectLayoutStore.FilePath, project, root, keep, windows);
     }
 
     bool TryTemplateLayout(string? name, out LayoutNode? root, out bool keep)
@@ -805,18 +855,24 @@ sealed partial class HostSession : IDisposable
         }
 
         root = EditorLayout.WithExplorer(root);
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        EditorLayout.CollectIds(root, ids);
         _layoutRoot = root;
+        _layoutWindows = EditorLayout.WithoutPanes(_layoutWindows, ids);
         _keepRatios = keep;
         _rememberLayout = true;
-        var generation = Interlocked.Increment(ref _layoutSave);
         RememberProjectLayout();
+        var generation = Interlocked.Increment(ref _layoutSave);
+        var snapshot = EditorLayout.Clone(_layoutRoot);
+        var savedWindows = EditorLayout.CloneWindows(_layoutWindows);
         lock (_layoutSaveGate)
         {
             if (generation == Volatile.Read(ref _layoutSave))
-                EditorLayoutStore.Save(root, keep);
+                EditorLayoutStore.Save(snapshot, keep, savedWindows);
         }
 
-        Post(new { type = "layout", root, keepRatios = keep });
+        Post(ForestPayload(true));
+        SyncSubWindows();
     }
 
     void FollowStartupTemplate(string op, string? name, string? to)
@@ -948,14 +1004,15 @@ sealed partial class HostSession : IDisposable
         _analysis = null;
     }
 
-    void Post(object payload, int? previewGen = null, int? otoGen = null, int? otoRowGen = null, int? otoPatchGen = null)
+    void Post(object payload, int? previewGen = null, int? otoGen = null, int? otoRowGen = null, int? otoPatchGen = null, string? target = null)
     {
         if (_disposed)
             return;
+        var only = target ?? _postOnly;
         var start = false;
         lock (_postGate)
         {
-            _outbound.Enqueue(new Outbound(payload, previewGen, otoGen, otoRowGen, otoPatchGen));
+            _outbound.Enqueue(new Outbound(payload, previewGen, otoGen, otoRowGen, otoPatchGen, only));
             if (_draining == 0)
             {
                 _draining = 1;
@@ -997,7 +1054,7 @@ sealed partial class HostSession : IDisposable
 
             if (_disposed || Stale(item))
                 continue;
-            _queue.TryEnqueue(() => Deliver(json));
+            _queue.TryEnqueue(() => Deliver(json, item.Target));
         }
     }
 
@@ -1014,11 +1071,18 @@ sealed partial class HostSession : IDisposable
         return false;
     }
 
-    void Deliver(string json)
+    void Deliver(string json, string? target)
     {
-        if (_disposed || !_ready || _view.CoreWebView2 == null)
+        if (_disposed || !_ready)
             return;
-        _view.CoreWebView2.PostWebMessageAsJson(json);
+        foreach (var page in _pages)
+        {
+            if (target != null && page.Id != target)
+                continue;
+            if (page.View.CoreWebView2 == null)
+                continue;
+            page.View.CoreWebView2.PostWebMessageAsJson(json);
+        }
     }
 
     static double Number(JsonElement root, string name) =>

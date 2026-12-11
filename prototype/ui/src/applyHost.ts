@@ -5,7 +5,7 @@ import type { FileListHandle } from "./FileList"
 import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
 import { absorbBank, absorbEffects, absorbOto, absorbPrefix, emptyHistory, emptySnapshot, pushStep, type EditSnapshot, type History, type PendingEdit } from "./history"
 import { insertSheetRow, withoutRows } from "./otoSheet"
-import { createDefault, parseLayout, pluginPaneId, registerPlugins, type LayoutNode } from "./layout"
+import { createDefault, parseLayout, pluginPaneId, registerPlugins, type LayoutForest } from "./layout"
 import { firstRecRow, type ListPane } from "./listSelect"
 import type { LiveBus } from "./live"
 import { noticeTone, type NoticeTone } from "./notice"
@@ -123,9 +123,9 @@ export type HostApply = {
   setScale: Dispatch<SetStateAction<number>>
   applyPageScale: (scale: number) => void
   setLockPanels: Dispatch<SetStateAction<boolean>>
+  setExplorerFiles: Dispatch<SetStateAction<ExplorerFileKind[]>>
   setStartupPanels: Dispatch<SetStateAction<StartupPanels>>
   setStartupTemplate: Dispatch<SetStateAction<string>>
-  setExplorerFiles: Dispatch<SetStateAction<ExplorerFileKind[]>>
   applyPanelsLocked: (locked: boolean) => void
   accentCustom: { current: boolean }
   setAccent: Dispatch<SetStateAction<string | null>>
@@ -174,9 +174,25 @@ export type HostApply = {
   acceptLayout: { current: boolean }
   layoutTouched: { current: boolean }
   keepRatios: { current: boolean }
-  setLayout: Dispatch<SetStateAction<LayoutNode | null>>
+  setForest: (next: LayoutForest) => void
+  forestRef: { current: LayoutForest }
+  applyingView: { current: boolean }
+  pinAlias: (id: string) => void
+  setFocus: (index: number) => void
+  schedulePreview: () => void
+  ownsPreview: () => boolean
+  onPaneHover: (event: Extract<HostEvent, { type: "paneHover" }>) => void
+  onPaneDrop: (event: Extract<HostEvent, { type: "paneDrop" }>) => void
+  onPaneSignal: (event: Extract<HostEvent, { type: "paneDrag" }>) => void
   setPlugins: Dispatch<SetStateAction<PluginItem[]>>
   pluginPorts: { current: Map<string, (reply: PluginReply) => void> }
+}
+
+function reparseForest(forest: LayoutForest): LayoutForest {
+  return {
+    root: forest.root ? (parseLayout(forest.root) ?? forest.root) : null,
+    windows: forest.windows.map((item) => ({ id: item.id, root: item.root ? (parseLayout(item.root) ?? item.root) : null })),
+  }
 }
 
 export function applyHost(event: HostEvent, ctx: HostApply) {
@@ -422,9 +438,9 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       ctx.applyPageScale(event.scale)
       ctx.setLockPanels(event.lockPanels)
       ctx.applyPanelsLocked(event.lockPanels)
+      ctx.setExplorerFiles(event.explorerFiles)
       ctx.setStartupPanels(event.startupPanels)
       ctx.setStartupTemplate(event.startupTemplate)
-      ctx.setExplorerFiles(event.explorerFiles)
       if (event.accent) {
         ctx.accentCustom.current = true
         ctx.setAccent(event.accent)
@@ -644,12 +660,34 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       else if (ctx.acceptLayout.current) ctx.acceptLayout.current = false
       else if (ctx.layoutTouched.current) break
       ctx.keepRatios.current = event.keepRatios
-      ctx.setLayout(event.root ?? (event.force ? null : createDefault()))
+      ctx.setForest({ root: event.root ?? (event.force || event.windows.length > 0 ? null : createDefault()), windows: event.windows })
+      break
+    case "view":
+      ctx.applyingView.current = true
+      ctx.commitPick({ selected: event.selected, active: event.active, anchor: event.anchor })
+      ctx.pinAlias(event.pinnedAlias)
+      ctx.setFocus(event.focus)
+      if (event.t1 > event.t0) {
+        ctx.rangeRef.current = { t0: event.t0, t1: event.t1 }
+        ctx.modelRef.current = ctx.viewModel()
+        ctx.redraw()
+      }
+      ctx.applyingView.current = false
+      if (ctx.ownsPreview()) ctx.schedulePreview()
+      break
+    case "paneHover":
+      ctx.onPaneHover(event)
+      break
+    case "paneDrop":
+      ctx.onPaneDrop(event)
+      break
+    case "paneDrag":
+      ctx.onPaneSignal(event)
       break
     case "plugins":
       registerPlugins(event.items.map((item) => ({ id: pluginPaneId(item.id), title: item.title })))
       ctx.setPlugins(event.items)
-      ctx.setLayout((current) => (current ? (parseLayout(current) ?? current) : current))
+      ctx.setForest(reparseForest(ctx.forestRef.current))
       break
     case "plugin":
       ctx.pluginPorts.current.get(event.id)?.(event)

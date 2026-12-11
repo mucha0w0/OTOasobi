@@ -90,6 +90,7 @@ sealed partial class HostSession
         _fileGen++;
         RememberProjectLayout();
         _rememberLayout = false;
+        HideSubs();
         _folder = null;
         _project = null;
         StopPrefixWatch();

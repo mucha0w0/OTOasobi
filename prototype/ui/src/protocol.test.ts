@@ -365,7 +365,7 @@ describe("ホストのメッセージ", () => {
       startupPanels: "template",
       startupTemplate: "録音",
     })
-    expect(parseHostEvent({ type: "layout", root: null, keepRatios: false, force: true })).toEqual({ type: "layout", root: null, keepRatios: false, force: true })
+    expect(parseHostEvent({ type: "layout", root: null, keepRatios: false, force: true })).toEqual({ type: "layout", root: null, windows: [], keepRatios: false, force: true })
     expect(
       parseHostEvent({
         type: "plugins",

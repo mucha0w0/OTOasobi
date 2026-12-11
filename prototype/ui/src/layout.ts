@@ -2,6 +2,10 @@ import { axisFloor } from "./paneMin"
 
 export type LayoutNode = { id: string } | { axis: "h" | "v"; ratio: number; first: LayoutNode; second: LayoutNode }
 
+export type LayoutWindow = { id: string; root: LayoutNode | null }
+
+export type LayoutForest = { root: LayoutNode | null; windows: LayoutWindow[] }
+
 export type DockSpan = { width: number; height: number }
 
 export type PaneBox = { width: number; height: number }
@@ -113,6 +117,55 @@ export function hidePane(root: LayoutNode | null, id: string): LayoutNode | null
   return remove(root, id)
 }
 
+const subWindowId = /^s[1-9][0-9]*$/
+
+export function isSubWindowId(id: string): boolean {
+  return subWindowId.test(id)
+}
+
+export function emptyForest(): LayoutForest {
+  return { root: null, windows: [] }
+}
+
+export function forestContains(forest: LayoutForest, id: string): boolean {
+  if (contains(forest.root, id)) return true
+  return forest.windows.some((item) => contains(item.root, id))
+}
+
+export function forestHasPanes(forest: LayoutForest): boolean {
+  if (forest.root) return true
+  return forest.windows.some((item) => item.root != null)
+}
+
+export function localRoot(forest: LayoutForest, windowId: string): LayoutNode | null {
+  if (windowId === "main") return forest.root
+  return forest.windows.find((item) => item.id === windowId)?.root ?? null
+}
+
+export function withLocalRoot(forest: LayoutForest, windowId: string, root: LayoutNode | null): LayoutForest {
+  if (windowId === "main") return { root, windows: forest.windows }
+  return { root: forest.root, windows: forest.windows.map((item) => (item.id === windowId ? { id: item.id, root } : item)) }
+}
+
+export function hideInForest(forest: LayoutForest, id: string): LayoutForest {
+  return {
+    root: hidePane(forest.root, id),
+    windows: forest.windows.map((item) => ({ id: item.id, root: hidePane(item.root, id) })),
+  }
+}
+
+const previewPanes = ["spec", "wave", "loud", "otoBand"] as const
+
+// プレビューを送るウィンドウ。開いている面の優先はスペクトログラム、音素推定、音量、oto設定。
+export function previewOwner(forest: LayoutForest): string | null {
+  for (const pane of previewPanes) {
+    if (contains(forest.root, pane)) return "main"
+    const found = forest.windows.find((item) => contains(item.root, pane))
+    if (found) return found.id
+  }
+  return null
+}
+
 // 持ち上げで空いた領域は、接していた側だけが広げる。接していないパネルの幅と高さはそのままにする。
 // 下限より狭いパネルだけは、空いた側から下限まで受け取ってよい。
 export function liftPane(root: LayoutNode | null, id: string, span?: DockSpan): LayoutNode | null {
@@ -183,6 +236,52 @@ export function commitMove(origin: LayoutNode | null, draggedId: string | null, 
   const moved = movePane(origin, draggedId, targetIds, edge, span)
   if (moved && contains(moved, draggedId)) return moved
   return origin
+}
+
+// 木にまだ無い葉を端へ入れる。入れたパネルは元の幅と高さより大きくせず、対象の半分も超えない。
+export function insertPane(root: LayoutNode | null, draggedId: string, targetIds: string[], edge: DockEdge, span?: DockSpan, draggedSize?: PaneBox): LayoutNode {
+  const dragged = leaf(draggedId)
+  if (!root) return dragged
+  const stay = targetIds.filter((id) => id !== draggedId && contains(root, id))
+  if (stay.length === 0) return root
+  const host = smallestContaining(root, stay) ?? root
+  if (!span || span.width < 1 || span.height < 1) return replaceNode(root, host, splitEdge(edge, 0.5, dragged, host))
+  const slice = edgeSubtree(host, edge)
+  const rects = measureRects(root, span.width, span.height)
+  const sliceRect = unionRect(rects, idsOf(slice))
+  const horizontal = edge === "left" || edge === "right"
+  const hostMain = sliceRect ? (horizontal ? sliceRect.width : sliceRect.height) : horizontal ? span.width : span.height
+  const originalMain = draggedSize ? (horizontal ? draggedSize.width : draggedSize.height) : hostMain / 2
+  if (!(hostMain > 1)) return root
+  const floor = Math.min(axisFloor(draggedId, horizontal ? "h" : "v", hostMain), hostMain / 2)
+  const size = Math.min(Math.max(Math.min(originalMain, hostMain / 2), floor), hostMain - floor)
+  const share = size / hostMain
+  const ratio = Math.min(1 - 1e-4, Math.max(1e-4, edge === "left" || edge === "top" ? share : 1 - share))
+  return replaceNode(root, slice, splitEdge(edge, ratio, dragged, slice))
+}
+
+export function moveAcross(forest: LayoutForest, fromId: string, toId: string, paneId: string, targetIds: string[], edge: DockEdge | null, span?: DockSpan, draggedSize?: PaneBox, fill = false): LayoutForest | null {
+  const source = localRoot(forest, fromId)
+  if (!source || !contains(source, paneId)) return null
+  const target = localRoot(forest, toId)
+  let inserted: LayoutNode
+  if (!target) {
+    if (!fill) return null
+    inserted = leaf(paneId)
+  } else if (edge && targetIds.length > 0) {
+    inserted = insertPane(target, paneId, targetIds, edge, span, draggedSize)
+    if (!contains(inserted, paneId)) return null
+  } else {
+    return null
+  }
+  return withLocalRoot(withLocalRoot(forest, fromId, hidePane(source, paneId)), toId, inserted)
+}
+
+function splitEdge(edge: DockEdge, ratio: number, dragged: LayoutNode, host: LayoutNode): LayoutNode {
+  if (edge === "left") return h(ratio, dragged, host)
+  if (edge === "right") return h(ratio, host, dragged)
+  if (edge === "top") return v(ratio, dragged, host)
+  return v(ratio, host, dragged)
 }
 
 function preserveWidths(placed: LayoutNode, origin: LayoutNode, draggedId: string, target: LayoutNode, edge: DockEdge, span: DockSpan): LayoutNode {
@@ -447,6 +546,35 @@ function readNode(value: unknown, seen: Set<string>): ReadResult {
   return { ok: true, node: { axis: record.axis, ratio: record.ratio, first: first.node, second: second.node } }
 }
 
+export function parseForest(rootValue: unknown, windowsValue: unknown): LayoutForest | null {
+  const seen = new Set<string>()
+  let root: LayoutNode | null = null
+  if (rootValue != null) {
+    const read = readNode(rootValue, seen)
+    if (!read.ok || !read.node) return null
+    root = read.node
+  }
+  const windows: LayoutWindow[] = []
+  if (windowsValue == null) return seen.size > 48 ? null : { root, windows }
+  if (!Array.isArray(windowsValue)) return null
+  const ids = new Set<string>()
+  for (const item of windowsValue) {
+    if (typeof item !== "object" || item === null) return null
+    const record = item as Record<string, unknown>
+    if (typeof record.id !== "string" || !isSubWindowId(record.id) || ids.has(record.id)) return null
+    ids.add(record.id)
+    let pane: LayoutNode | null = null
+    if (record.root != null) {
+      const read = readNode(record.root, seen)
+      if (!read.ok || !read.node) return null
+      pane = read.node
+    }
+    windows.push({ id: record.id, root: pane })
+  }
+  if (seen.size > 48) return null
+  return { root, windows }
+}
+
 function h(ratio: number, first: LayoutNode, second: LayoutNode): LayoutNode {
   return { axis: "h", ratio, first, second }
 }
@@ -458,6 +586,11 @@ function v(ratio: number, first: LayoutNode, second: LayoutNode): LayoutNode {
 function findPane(node: LayoutNode, id: string): LayoutNode | null {
   if ("id" in node) return node.id === id ? node : null
   return findPane(node.first, id) ?? findPane(node.second, id)
+}
+
+export function insertedForeignRect(root: LayoutNode | null, draggedId: string, targetIds: string[], edge: DockEdge, span: DockSpan, draggedSize?: PaneBox): PaneRect | null {
+  const moved = insertPane(root, draggedId, targetIds, edge, span, draggedSize)
+  return measureRects(moved, span.width, span.height).get(draggedId) ?? null
 }
 
 export function insertedRect(root: LayoutNode | null, draggedId: string, targetIds: string[], edge: DockEdge, span?: DockSpan): PaneRect | null {
