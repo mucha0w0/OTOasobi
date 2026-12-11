@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
 import { aimKey, armBox, foreignPreview, hitDrop, type DropAim, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
 import { pickTitleResize, type TitleEdge } from "./dockSplit"
-import { commitMove, idsOf, insertedForeignRect, insertedRect, layoutHits, liftPane, paneTitle, type DockEdge, type LayoutNode, type PaneBox, type PaneRect } from "./layout"
+import { commitMove, dragSize, idsOf, insertedForeignRect, insertedRect, layoutHits, liftPane, noteDockBoxes, paneTitle, type DockEdge, type LayoutNode, type PaneBox, type PaneRect } from "./layout"
 import { IconDown, IconNext, IconPrev, IconUp } from "./IconButton"
 import { PaneHost, usePaneSlots } from "./paneSlots"
 import { measureFloors, measureSplitters, moveSplitter } from "./splitter"
@@ -93,13 +93,18 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     if (current.splitter) return
     const root = rootRef.current
     if (!root) return
+    const seen: Record<string, PaneBox> = {}
     for (const section of root.querySelectorAll<HTMLElement>("[data-pane]")) {
       const id = section.dataset.pane
       if (!id) continue
-      boxes.current[id] = { width: section.clientWidth, height: section.clientHeight }
+      const box = { width: section.clientWidth, height: section.clientHeight }
+      boxes.current[id] = box
+      seen[id] = box
       const host = section.querySelector<HTMLElement>("[data-pane-host]")
       if (host) slots?.remember(id, host.clientWidth, host.clientHeight)
     }
+    const dock = root.getBoundingClientRect()
+    if (!heldPane.current && dock.width >= 1 && dock.height >= 1) noteDockBoxes(seen, { width: dock.width, height: dock.height })
   })
 
   function onTitleDown(event: ReactPointerEvent<HTMLDivElement>, id: string) {
@@ -148,7 +153,9 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
         document.documentElement.classList.add("dragging")
         onResizing(true)
         onChange(lifted, false)
-        onDragStart?.(current.id, boxes.current[current.id] ?? { width: 160, height: 160 })
+        const box = boxes.current[current.id] ?? { width: 160, height: 160 }
+        const dockBox = current.dock
+        onDragStart?.(current.id, dockBox && dockBox.width >= 1 && dockBox.height >= 1 ? dragSize(current.id, box, { width: dockBox.width, height: dockBox.height }) : box)
       }
       paintAt(current, at)
     }

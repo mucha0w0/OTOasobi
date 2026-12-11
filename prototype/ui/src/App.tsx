@@ -10,7 +10,7 @@ import { applySnapshot, clearsHistory, describeEdit, emptyHistory, emptySnapshot
 import { closeDrag, dragOpen, openDrag, type DragGate } from "./dragGate"
 import { hostToView } from "./dockHit"
 import { connectHost } from "./host"
-import { contains, emptyForest, forestContains, forestHasPanes, hideInForest, idsOf, localRoot, moveAcross, previewOwner, togglePaneIn, withLocalRoot, type LayoutForest, type LayoutNode, type PaneBox } from "./layout"
+import { contains, emptyForest, forestContains, forestHasPanes, hideInForest, idsOf, localRoot, moveAcross, noteDragSize, previewOwner, togglePaneIn, withLocalRoot, type LayoutForest, type LayoutNode, type PaneBox } from "./layout"
 import { pageWindow } from "./pageWindow"
 import type { DockApi } from "./Dock"
 import { panelWatch, sameWatch } from "./panelWatch"
@@ -950,6 +950,7 @@ export function App() {
       reply("cancel")
       return
     }
+    if (span) noteDragSize(event.pane, { width: event.width, height: event.height }, span)
     const next = moveAcross(forestRef.current, event.from, page.id, event.pane, aim.targetIds, aim.edge, span, { width: event.width, height: event.height }, aim.fill)
     if (!next) {
       reply("cancel")

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest"
 import {
+  clearSpanBeforeFull,
   commitMove,
   contains,
   createDefault,
   createRecording,
+  dragSize,
   forestContains,
   forestHasPanes,
   hideInForest,
@@ -14,6 +16,7 @@ import {
   liftPane,
   moveAcross,
   movePane,
+  noteDockBoxes,
   paneTitle,
   paneTitles,
   parseForest,
@@ -265,6 +268,57 @@ describe("パネルの移動", () => {
     expect(after.spec.width).toBeCloseTo(before.spec.width, 3)
     expect(after.file.width).toBeCloseTo(before.spec.width, 3)
     expect(after.wave.width).toBeCloseTo(before.wave.width + before.file.width, 3)
+  })
+
+  it("全幅になる前の幅で、次の割り込みを決める", () => {
+    clearSpanBeforeFull()
+    noteDockBoxes({ file: { width: 200, height: 400 } }, { width: 1000, height: 800 })
+    noteDockBoxes({ file: { width: 1000, height: 400 } }, { width: 1000, height: 800 })
+    const tree = v(0.5, leaf("file"), leaf("wave"))
+    const moved = movePane(tree, "file", ["wave"], "left", { width: 1000, height: 800 })
+    const after = boxes(moved!, 1000, 800)
+    expect(after.file.width).toBeCloseTo(200, 0)
+    clearSpanBeforeFull()
+  })
+
+  it("全幅の前の値が無いときは、左右を半分に割る", () => {
+    clearSpanBeforeFull()
+    const tree = v(0.5, leaf("file"), leaf("wave"))
+    const moved = movePane(tree, "file", ["wave"], "left", { width: 1000, height: 800 })
+    const after = boxes(moved!, 1000, 800)
+    expect(after.file.width).toBeCloseTo(500, 0)
+    expect(after.wave.width).toBeCloseTo(500, 0)
+  })
+
+  it("全高になる前の高さで、複数パネルの上への割り込みを決める", () => {
+    clearSpanBeforeFull()
+    noteDockBoxes({ spec: { width: 250, height: 180 } }, { width: 1000, height: 800 })
+    const tree = h(0.25, leaf("spec"), h(0.5, leaf("wave"), leaf("loud")))
+    const moved = movePane(tree, "spec", ["wave", "loud"], "top", { width: 1000, height: 800 })
+    const after = boxes(moved!, 1000, 800)
+    expect(after.spec.height).toBeCloseTo(180, 0)
+    clearSpanBeforeFull()
+  })
+
+  it("全高の前の値が無いときは、上下を半分に割る", () => {
+    clearSpanBeforeFull()
+    const tree = h(0.25, leaf("spec"), h(0.5, leaf("wave"), leaf("loud")))
+    const moved = movePane(tree, "spec", ["wave", "loud"], "top", { width: 1000, height: 800 })
+    const after = boxes(moved!, 1000, 800)
+    expect(after.spec.height).toBeCloseTo(400, 0)
+  })
+
+  it("別の窓へ渡す寸法も、全幅の前の値を使う", () => {
+    clearSpanBeforeFull()
+    noteDockBoxes({ file: { width: 200, height: 400 } }, { width: 1000, height: 800 })
+    const carried = dragSize("file", { width: 1000, height: 400 }, { width: 1000, height: 800 })
+    expect(carried).toEqual({ width: 200, height: 400 })
+    const placed = insertPane({ id: "wave" }, "file", ["wave"], "left", { width: 1000, height: 800 }, carried)
+    expect(boxes(placed, 1000, 800).file.width).toBeCloseTo(200, 0)
+    const fresh = dragSize("wave", { width: 1000, height: 800 }, { width: 1000, height: 800 })
+    expect(fresh.width).toBeGreaterThan(1e8)
+    expect(fresh.height).toBeGreaterThan(1e8)
+    clearSpanBeforeFull()
   })
 
   it("離したあとも、接していないパネルの大きさを保つ", () => {

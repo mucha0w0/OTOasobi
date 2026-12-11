@@ -10,6 +10,66 @@ export type DockSpan = { width: number; height: number }
 
 export type PaneBox = { width: number; height: number }
 
+// ウィンドウいっぱいに広がる前の幅と高さ。割り込みでは、いまいっぱいの軸にこの値を使う。
+const spanBeforeFull = new Map<string, { width?: number; height?: number }>()
+const halfSentinel = 1e9
+
+function fillsSpan(size: number, dock: number) {
+  return dock > 1 && size >= dock - 1
+}
+
+export function clearSpanBeforeFull() {
+  spanBeforeFull.clear()
+}
+
+export function noteDockBoxes(boxes: Record<string, PaneBox>, span: DockSpan) {
+  if (!(span.width > 1) || !(span.height > 1)) return
+  for (const [id, box] of Object.entries(boxes)) keepSpan(id, box, span)
+}
+
+// 別の窓へ渡した寸法。送り先が全幅・全高になっても、次の割り込みが前の値を使える。
+export function noteDragSize(id: string, box: PaneBox, span: DockSpan) {
+  if (!(span.width > 1) || !(span.height > 1)) return
+  const prior = spanBeforeFull.get(id) ?? {}
+  const next = {
+    width: box.width > 1 && box.width < halfSentinel / 10 && !fillsSpan(box.width, span.width) ? box.width : prior.width,
+    height: box.height > 1 && box.height < halfSentinel / 10 && !fillsSpan(box.height, span.height) ? box.height : prior.height,
+  }
+  if (next.width == null && next.height == null) spanBeforeFull.delete(id)
+  else spanBeforeFull.set(id, next)
+}
+
+function keepSpan(id: string, box: PaneBox, span: DockSpan) {
+  const prior = spanBeforeFull.get(id) ?? {}
+  const next = {
+    width: fillsSpan(box.width, span.width) ? prior.width : box.width > 1 ? box.width : prior.width,
+    height: fillsSpan(box.height, span.height) ? prior.height : box.height > 1 ? box.height : prior.height,
+  }
+  if (next.width == null && next.height == null) spanBeforeFull.delete(id)
+  else spanBeforeFull.set(id, next)
+}
+
+// いまの寸法が窓いっぱいなら、いっぱいになる前の値を渡す。前が無い軸は、受け側で半分になる大きさにする。
+export function dragSize(id: string, box: PaneBox, span: DockSpan): PaneBox {
+  return {
+    width: carriedSpan(id, "h", box.width, span.width),
+    height: carriedSpan(id, "v", box.height, span.height),
+  }
+}
+
+function carriedSpan(id: string, axis: "h" | "v", current: number, dock: number) {
+  const kept = sizeBeforeFull(id, axis, current, dock)
+  return kept ?? halfSentinel
+}
+
+// いっぱいでなければ今の寸法。いっぱいなら前の値。前が無いときは null。
+function sizeBeforeFull(id: string, axis: "h" | "v", current: number, dock: number): number | null {
+  if (!fillsSpan(current, dock)) return current
+  const prior = spanBeforeFull.get(id)
+  const kept = axis === "h" ? prior?.width : prior?.height
+  return kept != null && kept > 1 ? kept : null
+}
+
 export const paneTitles: Record<string, string> = {
   explorer: "エクスプローラー",
   file: "ファイルリスト",
@@ -204,6 +264,7 @@ export function movePane(root: LayoutNode | null, draggedId: string, targetIds: 
 }
 
 // 複数パネルを割るとき、入れたパネルは元の幅と高さより大きくせず、対象の半分も超えない。
+// その幅か高さが窓いっぱいのときは、いっぱいになる前の値を使う。前が無いときは半分にする。
 // 割る範囲は、空白を埋めたあとの配置だけから決める。
 function fitGroupInsert(lifted: LayoutNode, dragged: LayoutNode, stay: string[], edge: DockEdge, span: DockSpan, origin: LayoutNode): LayoutNode {
   if (!("id" in dragged)) return lifted
@@ -215,7 +276,9 @@ function fitGroupInsert(lifted: LayoutNode, dragged: LayoutNode, stay: string[],
   if (!sliceRect || !drag) return lifted
   const horizontal = edge === "left" || edge === "right"
   const hostMain = horizontal ? sliceRect.width : sliceRect.height
-  const originalMain = horizontal ? drag.width : drag.height
+  const currentMain = horizontal ? drag.width : drag.height
+  const dockMain = horizontal ? span.width : span.height
+  const originalMain = sizeBeforeFull(dragged.id, horizontal ? "h" : "v", currentMain, dockMain) ?? hostMain / 2
   if (!(hostMain > 1)) return lifted
   const floor = Math.min(axisFloor(dragged.id, horizontal ? "h" : "v", hostMain), hostMain / 2)
   const size = Math.min(Math.max(Math.min(originalMain, hostMain / 2), floor), hostMain - floor)
@@ -295,6 +358,14 @@ function splitEdge(edge: DockEdge, ratio: number, dragged: LayoutNode, host: Lay
   return v(ratio, host, dragged)
 }
 
+// 左右へ割るとき、今の幅が窓いっぱいなら、いっぱいになる前の幅を使う。前が無いときは対象の半分。
+function widthToKeep(id: string, width: number, target: LayoutNode, filled: Map<string, PaneRect>, edge: DockEdge, span: DockSpan): number {
+  if (edge !== "left" && edge !== "right") return width
+  const host = unionRect(filled, idsOf(target))
+  const half = (host?.width ?? span.width) / 2
+  return sizeBeforeFull(id, "h", width, span.width) ?? half
+}
+
 function preserveWidths(placed: LayoutNode, origin: LayoutNode, draggedId: string, target: LayoutNode, edge: DockEdge, span: DockSpan): LayoutNode {
   const lifted = liftPane(origin, draggedId, span)
   const filled = lifted ? measureRects(lifted, span.width, span.height) : new Map<string, PaneRect>()
@@ -302,7 +373,7 @@ function preserveWidths(placed: LayoutNode, origin: LayoutNode, draggedId: strin
   const desired = new Map<string, number>()
   for (const [id, rect] of filled) desired.set(id, rect.width)
   const dragged = previous.get(draggedId)
-  if (dragged) desired.set(draggedId, dragged.width)
+  if (dragged) desired.set(draggedId, widthToKeep(draggedId, dragged.width, target, filled, edge, span))
   const flex = new Set<string>()
   if (edge === "left" || edge === "right") {
     flex.add(draggedId)
