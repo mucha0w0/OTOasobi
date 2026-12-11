@@ -279,18 +279,11 @@ function TemplateSettings({ groups, onRename, onDelete, onMove, onSave, onLoad }
           label={group.title}
           actions={
             <div className="flex shrink-0 gap-1">
-              <IconButton
-                label={`${group.title}を保存`}
-                onClick={() => {
-                  if (!templateFileGroup(group.id)) {
-                    onSave(group.id)
-                    return
-                  }
-                  setSaving({ group: group.id, names: group.items.map((item) => item.name), fileName: templateFileName(group.id) })
-                }}
-              >
-                <IconSave />
-              </IconButton>
+              {templateFileGroup(group.id) && (
+                <IconButton label={`${group.title}を保存`} onClick={() => setSaving({ group: group.id, names: group.items.map((item) => item.name), fileName: templateFileName(group.id) })}>
+                  <IconSave />
+                </IconButton>
+              )}
               <IconButton label={`${group.title}を読み込む`} onClick={() => onLoad(group.id)}>
                 <IconLoad />
               </IconButton>

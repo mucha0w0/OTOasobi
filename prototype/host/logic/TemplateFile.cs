@@ -5,7 +5,7 @@ namespace OTOcetera;
 // 配置とプリセットを 1 つの .oct に書く。
 // 見出しごとに 1 種類を書く。渡した名前だけを入れ、省略したときはその見出しをすべて書く。
 // 読み込みはファイルに入っている種類をすべて足す。
-// 録音リストとガイド BGM は、txt と wav をそのままコピーする。
+// 録音リストとガイド BGM は、このファイルには入れない。
 static class TemplateFile
 {
     public const string Extension = ".oct";

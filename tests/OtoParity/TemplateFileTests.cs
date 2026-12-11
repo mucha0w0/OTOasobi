@@ -116,32 +116,11 @@ public class TemplateFileTests
     }
 
     [Fact]
-    public void CopyKeepsRecordingListsAsTxtAndGuidesAsWav()
+    public void KeptFilesAcceptTxtListsAndWavGuides()
     {
-        var root = Path.Combine(Path.GetTempPath(), "oto-export-" + Guid.NewGuid().ToString("N"));
-        var left = Path.Combine(root, "a");
-        var right = Path.Combine(root, "b");
-        Directory.CreateDirectory(left);
-        Directory.CreateDirectory(right);
-        File.WriteAllText(Path.Combine(left, "台本.txt"), "あ");
-        File.WriteAllText(Path.Combine(right, "台本.txt"), "い");
-        var lists = Path.Combine(root, "lists");
-        Assert.Null(RecFileExport.Copy("recLists", lists, [Path.Combine(left, "台本.txt"), Path.Combine(right, "台本.txt"), Path.Combine(left, "skip.wav")]));
-        Assert.Equal("あ", File.ReadAllText(Path.Combine(lists, "台本.txt")));
-        Assert.Equal("い", File.ReadAllText(Path.Combine(lists, "台本 (b).txt")));
-        Assert.False(File.Exists(Path.Combine(lists, "skip.wav")));
-
-        var guides = Path.Combine(root, "guides");
-        Directory.CreateDirectory(guides);
-        var wav = Path.Combine(guides, "click.wav");
-        File.WriteAllBytes(wav, [1, 2, 3]);
-        File.WriteAllText(RecFolderStore.GuideTextPath(wav), "録音開始");
-        var copied = Path.Combine(root, "copied");
-        Assert.Null(RecFileExport.Copy("guides", copied, [wav, Path.Combine(guides, "note.txt")]));
-        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(Path.Combine(copied, "click.wav")));
-        Assert.Equal("録音開始", File.ReadAllText(Path.Combine(copied, "click.txt")));
-        Assert.False(File.Exists(Path.Combine(copied, "note.txt")));
-        Assert.Equal("保存するファイルがありません。", RecFileExport.Copy("guides", Path.Combine(root, "empty"), []));
-        Directory.Delete(root, true);
+        Assert.True(RecFileExport.Include("recLists", "台本.txt"));
+        Assert.False(RecFileExport.Include("recLists", "skip.wav"));
+        Assert.True(RecFileExport.Include("guides", "click.wav"));
+        Assert.False(RecFileExport.Include("guides", "note.txt"));
     }
 }
