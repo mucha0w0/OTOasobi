@@ -9,6 +9,7 @@ import { xForTime, type PointerBus } from "./ruler"
 import { takeWheelSteps } from "./fileStep"
 import { clearHoldFrame, pinHoldFrame, scaleHoldFrame } from "./holdFrame"
 import { imagePlacement, loudnessLevel, loudnessX, panRange, zoomRange, type Range } from "./viewport"
+import { MissingFile } from "./MissingFile"
 
 export type BandKind = "wave" | "spec" | "loud" | "oto"
 
@@ -48,13 +49,15 @@ type Props = {
   onLive?: (live: LiveTune | null) => void
   onDraft?: (spans: PhoneSpan[] | null) => void
   onSpans?: (spans: PhoneSpan[]) => void
+  iniMissing?: boolean
+  onCreateFile?: () => void
   pointerBus: PointerBus
 }
 
 const markColors = ["--mark-offset", "--mark-overlap", "--mark-preutter", "--mark-consonant", "--mark-blank"]
 const markLabels = ["フ", "オ", "先", "子", "ブ"]
 
-export function GraphBand({ kind, model, held, appearance, register, onRange, onFileStep, onTune, onFocus, onLive, onDraft, onSpans, pointerBus }: Props) {
+export function GraphBand({ kind, model, held, appearance, register, onRange, onFileStep, onTune, onFocus, onLive, onDraft, onSpans, iniMissing, onCreateFile, pointerBus }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const pictureRef = useRef<HTMLCanvasElement>(null)
   const paintedRef = useRef<PreviewEvent | null>(null)
@@ -335,7 +338,6 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
     }
     if (kind === "oto") {
       drawMarks(ctx, placed, source, shown, height, current.focus, current.live)
-      if (current.otoIniMissing && shown.length === 0) drawNote(ctx, width, height, "oto.iniがありません")
     }
   }
 
@@ -488,6 +490,11 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
           onPointerUp={() => endPointer()}
           onLostPointerCapture={() => endPointer()}
         />
+        {kind === "oto" && iniMissing && onCreateFile && (
+          <div className="absolute inset-0 z-10 bg-[var(--canvas)]">
+            <MissingFile name="oto.ini" onCreate={onCreateFile} />
+          </div>
+        )}
         {held && <div className="analysis-veil">解析中です</div>}
       </div>
     </div>

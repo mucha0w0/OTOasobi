@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { mapCellText, mapColumns, mapCommitCommands, mapCopyText, mapPasteCommands } from "./mapSheet"
+import { MissingFile } from "./MissingFile"
 import { clampPos, edgeCell, isBlock, moveCell, normalizeRect, rectContains, tabCell, type CellPos } from "./otoSheet"
 import type { PageCommand, PrefixEvent, PrefixRow } from "./protocol"
 
@@ -112,11 +113,8 @@ export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (comman
 
   if (map?.missing) {
     return (
-      <div className="map-editor items-center justify-center gap-3">
-        <p className="text-sm text-[var(--muted)]">prefix.mapが存在しません</p>
-        <button type="button" className="accent-button" onClick={() => send({ type: "prefix", op: "create" })}>
-          prefix.mapを生成
-        </button>
+      <div className="map-editor">
+        <MissingFile name="prefix.map" onCreate={() => send({ type: "prefix", op: "create" })} />
       </div>
     )
   }

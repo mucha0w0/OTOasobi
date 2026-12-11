@@ -67,6 +67,25 @@ sealed partial class HostSession
             case "write":
                 _ = WriteOtoAsync();
                 break;
+            case "create":
+                if (string.IsNullOrEmpty(_folder))
+                {
+                    Post(new { type = "failed", message = "フォルダを開いてください。" });
+                    break;
+                }
+
+                try
+                {
+                    OtoIniFile.CreateEmpty(_folder);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Post(new { type = "failed", message = ex.Message });
+                    break;
+                }
+
+                PostOto();
+                break;
             case "tune":
             {
                 var tuneFile = Text(root, "file");

@@ -85,6 +85,28 @@ public class NamedListTests
     }
 
     [Fact]
+    public void FreeNameNumbersATakenNameAndKeepsAFreeOne()
+    {
+        var taken = new HashSet<string> { "配置", "配置(1)", "初期値" };
+        Assert.Equal("新しい", PresetUi.FreeName("新しい", taken.Contains));
+        Assert.Equal("配置(2)", PresetUi.FreeName("配置", taken.Contains));
+        Assert.Equal("初期値(1)", PresetUi.FreeName("初期値", taken.Contains));
+        Assert.Equal("配置(1)(1)", PresetUi.FreeName("配置(1)", taken.Contains));
+    }
+
+    [Fact]
+    public void FreeNameShortensAFullNameSoTheNumberFits()
+    {
+        var full = new string('あ', NamedList.MaxNameLength);
+        var taken = new HashSet<string> { full };
+        var numbered = PresetUi.FreeName(full, taken.Contains);
+        Assert.NotNull(numbered);
+        Assert.EndsWith("(1)", numbered);
+        Assert.True(numbered.Length <= NamedList.MaxNameLength);
+        Assert.DoesNotContain(numbered, taken);
+    }
+
+    [Fact]
     public void DataFileSitsUnderTheAppDataRoot()
     {
         Assert.Equal(

@@ -59,6 +59,12 @@ public class OtoIniFileTests
             Assert.Equal("い", OtoIniFile.MarksForFile(folder, "b.wav")[0].Alias);
             Assert.True(OtoIniFile.TryInsertLine(folder, "a.wav", 0, false, null, "あ", blank));
             Assert.Equal("あ", OtoIniFile.MarksForFile(folder, "a.wav")[0].Alias);
+            File.Delete(path);
+            OtoIniFile.CreateEmpty(folder);
+            Assert.Empty(File.ReadAllBytes(path));
+            File.WriteAllText(path, "a.wav=あ,0,0,0,0,0\r\n", new System.Text.UTF8Encoding(false));
+            OtoIniFile.CreateEmpty(folder);
+            Assert.Equal("あ", OtoIniFile.MarksForFile(folder, "a.wav")[0].Alias);
         }
         finally
         {

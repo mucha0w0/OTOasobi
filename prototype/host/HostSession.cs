@@ -952,17 +952,15 @@ sealed partial class HostSession : IDisposable
 
         return EditTemplates((stored, order) =>
         {
-            var index = stored.FindIndex(template => template.Name == trimmed);
-            var next = new LayoutTemplate { Name = trimmed, Root = root, KeepRatios = keep };
-            if (index >= 0)
-                stored[index] = next;
-            else
-            {
-                stored.Add(next);
-                if (!order.Contains(trimmed))
-                    order.Add(trimmed);
-            }
-
+            var taken = new HashSet<string>(order);
+            foreach (var template in stored)
+                taken.Add(template.Name);
+            var unique = PresetUi.FreeName(trimmed, taken.Contains);
+            if (unique == null)
+                return "その名前は既にあります。";
+            stored.Add(new LayoutTemplate { Name = unique, Root = root, KeepRatios = keep });
+            if (!order.Contains(unique))
+                order.Add(unique);
             return null;
         });
     }

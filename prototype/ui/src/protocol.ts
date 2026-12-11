@@ -145,6 +145,7 @@ export type PageCommand =
   | { type: "oto"; op: "otoSpans" }
   | { type: "oto"; op: "otoSpansFile"; names: string[] }
   | { type: "oto"; op: "write" }
+  | { type: "oto"; op: "create" }
   | { type: "oto"; op: "tune"; file: string; index: number; point: number; time: number }
   | { type: "oto"; op: "spans"; file: string; spans: { start: number; end: number }[] }
   | { type: "oto"; op: "fields"; file: string; index: number; alias: string; mode?: string; offset: number; overlap: number; preutter: number; consonant: number; blank: number }

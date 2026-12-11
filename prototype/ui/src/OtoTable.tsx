@@ -3,12 +3,13 @@ import { createPortal } from "react-dom"
 import { listScrollTop, listWindow } from "./listWindow"
 import { cellStar, cellText, clampPos, clearCommands, commitCommands, copyText, edgeCell, freshAlias, isBlock, moveCell, normalizeRect, packSheet, pasteColumnIssue, pasteCommands, rectContains, sheetColAt, sheetColumns, sheetRowAt, sheetRowHeight, tabCell, type CellPos, type CellRect } from "./otoSheet"
 import { sameName } from "./filePick"
+import { MissingFile } from "./MissingFile"
 import type { OtoMark, PageCommand } from "./protocol"
 
 type SheetMenu = { x: number; y: number; row: number }
 
 export const OtoTable = memo(
-  function OtoTable({ rows, lockedFile, pulse, warn, send }: { rows: OtoMark[]; lockedFile: string; pulse: number; warn: (message: string) => void; send: (command: PageCommand) => void }) {
+  function OtoTable({ rows, lockedFile, pulse, missing, warn, send }: { rows: OtoMark[]; lockedFile: string; pulse: number; missing: boolean; warn: (message: string) => void; send: (command: PageCommand) => void }) {
     const [active, setActive] = useState<CellPos>({ row: 0, col: 0 })
     const [extent, setExtent] = useState<CellPos>({ row: 0, col: 0 })
     const [editAt, setEditAt] = useState<"cell" | null>(null)
@@ -342,6 +343,8 @@ export const OtoTable = memo(
         return before.start === after.start && before.end === after.end ? prev : next
       })
     }
+
+    if (missing) return <MissingFile name="oto.ini" onCreate={() => send({ type: "oto", op: "create" })} />
 
     return (
       <div

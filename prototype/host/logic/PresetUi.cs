@@ -27,4 +27,24 @@ static class PresetUi
             return reservedMessage;
         return null;
     }
+
+    // 同じ名前があるときは、うしろに (1)、(2) を付けて空いている名前を返す。40文字を超える分は手前を削る。
+    public static string? FreeName(string name, Func<string, bool> taken)
+    {
+        if (!taken(name))
+            return name;
+        for (var n = 1; n <= 9999; n++)
+        {
+            var suffix = $"({n})";
+            var room = NamedList.MaxNameLength - suffix.Length;
+            var stem = name.Length <= room ? name : name[..room].TrimEnd();
+            if (stem.Length == 0)
+                continue;
+            var candidate = stem + suffix;
+            if (!taken(candidate))
+                return candidate;
+        }
+
+        return null;
+    }
 }

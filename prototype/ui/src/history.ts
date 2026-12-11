@@ -510,7 +510,7 @@ function presetName(oto: OtoState, target: string) {
 
 function describeOto(command: Extract<PageCommand, { type: "oto" }>, snapshot: EditSnapshot): PendingEdit | null {
   const oto = snapshot.oto
-  if (!oto || command.op === "analyze" || command.op === "analyzeFile" || command.op === "otoSpans" || command.op === "otoSpansFile" || command.op === "write" || command.op === "savePreset") return null
+  if (!oto || command.op === "analyze" || command.op === "analyzeFile" || command.op === "otoSpans" || command.op === "otoSpansFile" || command.op === "write" || command.op === "create" || command.op === "savePreset") return null
   switch (command.op) {
     case "mode":
       return command.mode === oto.mode ? null : edit("oto.mode", false, [{ type: "oto", op: "mode", mode: oto.mode }], [command])

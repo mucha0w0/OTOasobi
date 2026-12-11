@@ -261,16 +261,15 @@ sealed class OtoBridge
             var error = PresetUi.BasicNameError(raw ?? "");
             if (error != null)
                 return error;
-            var name = (raw ?? "").Trim();
-            var existing = _presets.FirstOrDefault(preset => preset.Name == name);
-            if (existing == null)
-            {
-                existing = new OtoPreset { Name = name };
-                _presets.Add(existing);
-            }
-
+            var name = FreePresetName((raw ?? "").Trim(), _presets.Select(preset => preset.Name), _otoOrder);
+            if (name == null)
+                return "その名前は既にあります。";
+            var existing = new OtoPreset { Name = name };
+            _presets.Add(existing);
             CopyMono(existing);
             _preset = name;
+            if (!_otoOrder.Contains(name))
+                _otoOrder.Add(name);
             OtoPresetStore.Save(_presets);
             return null;
         }
@@ -1475,18 +1474,25 @@ sealed class OtoBridge
         var error = PresetUi.BasicNameError(raw ?? "");
         if (error != null)
             return error;
-        var name = (raw ?? "").Trim();
-        var existing = _cvvcPresets.FirstOrDefault(preset => preset.Name == name);
-        if (existing == null)
-        {
-            existing = new CvvcPreset { Name = name };
-            _cvvcPresets.Add(existing);
-        }
-
+        var name = FreePresetName((raw ?? "").Trim(), _cvvcPresets.Select(preset => preset.Name), _cvvcOrder);
+        if (name == null)
+            return "その名前は既にあります。";
+        var existing = new CvvcPreset { Name = name };
+        _cvvcPresets.Add(existing);
         CopyCvvc(existing);
         _cvvcName = name;
+        if (!_cvvcOrder.Contains(name))
+            _cvvcOrder.Add(name);
         CvvcPresetStore.Save(_cvvcPresets);
         return null;
+    }
+
+    static string? FreePresetName(string requested, IEnumerable<string> stored, IEnumerable<string> order)
+    {
+        var taken = new HashSet<string>(order);
+        foreach (var name in stored)
+            taken.Add(name);
+        return PresetUi.FreeName(requested, taken.Contains);
     }
 
     bool MonoDirty()

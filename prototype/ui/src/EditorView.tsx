@@ -546,6 +546,8 @@ export function EditorView(props: EditorProps) {
                       modelRef.current = viewModel()
                       redraw()
                     }}
+                    iniMissing={id === "otoBand" && oto != null && !oto.hasIni}
+                    onCreateFile={() => sendRef.current({ type: "oto", op: "create" })}
                     onSpans={(spans) => {
                       if (analyzingFile && sameName(analyzingFile, fileNameRef.current)) return
                       spansRef.current = spans
@@ -650,7 +652,7 @@ export function EditorView(props: EditorProps) {
                   />
                 )
               if (id === "frqEdit") return <FrqEditor view={frqView} spec={frqSpec} fileName={fileName} folder={folder} appearance={appearance} send={(command) => sendRef.current(command)} />
-              if (id === "otoParams") return <OtoTable rows={oto?.rows ?? []} lockedFile={analyzingFile} pulse={sheetPulse} warn={onWarn} send={(command) => sendRef.current(command)} />
+              if (id === "otoParams") return <OtoTable rows={oto?.rows ?? []} lockedFile={analyzingFile} pulse={sheetPulse} missing={oto != null && !oto.hasIni} warn={onWarn} send={(command) => sendRef.current(command)} />
               if (id === "level") return <LevelPanel bus={bus} />
               if (id === "monitor")
                 return (

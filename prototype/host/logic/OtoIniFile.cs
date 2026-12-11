@@ -17,6 +17,18 @@ static class OtoIniFile
     public static bool Exists(string? folder) =>
         !string.IsNullOrEmpty(folder) && File.Exists(Path.Combine(folder, "oto.ini"));
 
+    public static void CreateEmpty(string folder)
+    {
+        var path = Path.Combine(folder, "oto.ini");
+        if (File.Exists(path))
+            return;
+        lock (CacheGate)
+        {
+            File.WriteAllBytes(path, []);
+            ClearCache();
+        }
+    }
+
     // 中身は読まない。更新時刻と長さが同じなら、行は変わっていない。
     public static FileStamp Probe(string? folder)
     {
