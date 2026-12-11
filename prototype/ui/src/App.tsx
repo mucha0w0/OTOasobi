@@ -1379,8 +1379,11 @@ export function App() {
   installSpecPalette(specPalette)
   const appearance = `${resolved}-${accentPaint.fill}-${scale}-${specPalette}`
   const layoutTemplates = templates ?? [
-    { name: "初期配置", builtIn: true },
     { name: "録音", builtIn: true },
+    { name: "原音設定の推定", builtIn: true },
+    { name: "原音設定", builtIn: true },
+    { name: "frq修正", builtIn: true },
+    { name: "詳細設定と出力", builtIn: true },
   ]
 
   return (

@@ -45,39 +45,49 @@ static class EditorLayout
 
     public static readonly string[] PaneIds = ["explorer", "file", "aliasList", "wave", "spec", "loud", "otoBand", "source", "oto", "otoParams", "otoIni", "frq", "frqEdit", "bank", "map", "pack", "analyze", "recList", "recScript", "rec", "guide", "level", "monitor"];
 
-    // 1540px 幅でファイル約 280、oto推定設定約 320。グラフの高さ比は、以前の 1 枚キャンバスの帯に合わせる。
-    public static LayoutNode CreateDefault() =>
-        H(0.182,
-            V(0.34, Leaf("explorer"), Leaf("file")),
-            H(0.746,
-                V(0.30,
+    // 付属の配置。比率は狭い面を残すため、レイアウトのたびに広げない。
+    public static LayoutNode CreateRecording() =>
+        H(0.194140625,
+            V(0.1568926123381569, Leaf("explorer"), Leaf("recList")),
+            V(0.6717440974866717,
+                H(0.6354823073194377,
+                    V(0.5975056689342404,
+                        Leaf("recScript"),
+                        H(0.04145232646834481, Leaf("level"), Leaf("rec"))),
+                    Leaf("guide")),
+                Leaf("monitor")));
+
+    public static LayoutNode CreateEstimate() =>
+        H(0.300390625,
+            H(0.4096228868660598,
+                V(0.17136329017517135, Leaf("explorer"), Leaf("file")),
+                Leaf("source")),
+            H(0.6789503070910106,
+                V(0.32292460015232294,
                     Leaf("wave"),
-                    V(0.457,
-                        Leaf("spec"),
-                        V(0.368,
-                            Leaf("loud"),
-                            Leaf("otoBand")))),
-                V(0.78,
-                    Leaf("oto"),
+                    V(0.6456692913385826, Leaf("spec"), Leaf("loud"))),
+                V(0.7897943640517898,
+                    V(0.1880424300867888, Leaf("analyze"), Leaf("oto")),
                     Leaf("otoIni"))));
 
-    // 録音の作業配置。初期配置には入れない。左がリスト。中央上が読み上げと録音コントローラ、右がガイド。下にレベルメーター、波形モニター、エクスプローラー、ファイル、音素推定。
-    public static LayoutNode CreateRecording() =>
-        H(0.22,
-            Leaf("recList"),
-            V(0.52,
-                H(0.58,
-                    V(0.58,
-                        Leaf("recScript"),
-                        Leaf("rec")),
-                    Leaf("guide")),
-                V(0.50,
-                    H(0.28,
-                        Leaf("level"),
-                        Leaf("monitor")),
-                    H(0.36,
-                        V(0.34, Leaf("explorer"), Leaf("file")),
-                        Leaf("wave")))));
+    public static LayoutNode CreateOto() =>
+        H(0.16171875,
+            V(0.2162985529322163, Leaf("explorer"), Leaf("aliasList")),
+            V(0.555978674790556,
+                V(0.5465753424657535, Leaf("otoBand"), Leaf("spec")),
+                V(0.3567753001715266, Leaf("loud"), Leaf("otoParams"))));
+
+    public static LayoutNode CreateFrq() =>
+        H(0.163671875,
+            V(0.20335110434120335, Leaf("explorer"), Leaf("file")),
+            H(0.7865483418963102,
+                V(0.7098248286367098, Leaf("frqEdit"), Leaf("monitor")),
+                Leaf("frq")));
+
+    public static LayoutNode CreateDetail() =>
+        H(0.22421875,
+            Leaf("explorer"),
+            H(0.7004028197381672, Leaf("bank"), Leaf("pack")));
 
     // 以前のマイクモニターは、レベルメーターと波形モニターに分ける。
     public static LayoutNode? ReplaceRetired(LayoutNode? node)
@@ -426,11 +436,16 @@ static class EditorLayoutStore
     }
 }
 
-// 表示中のパネルと分割位置。初期配置は常にあり、それ以外は LocalAppData に残す。
+// 表示中のパネルと分割位置。付属の 5 配置はコードにあり、それ以外は LocalAppData に残す。
 sealed class LayoutTemplate : INamedPreset
 {
-    public const string BuiltInName = "初期配置";
     public const string RecordingName = "録音";
+    public const string EstimateName = "原音設定の推定";
+    public const string OtoName = "原音設定";
+    public const string FrqName = "frq修正";
+    public const string DetailName = "詳細設定と出力";
+
+    public static readonly string[] BuiltInNames = [RecordingName, EstimateName, OtoName, FrqName, DetailName];
 
     public string Name { get; set; } = "";
 
@@ -441,22 +456,23 @@ sealed class LayoutTemplate : INamedPreset
     [JsonIgnore]
     public bool BuiltIn { get; set; }
 
-    public static LayoutTemplate CreateBuiltIn() =>
-        new()
-        {
-            Name = BuiltInName,
-            BuiltIn = true,
-            Root = EditorLayout.CreateDefault(),
-            KeepRatios = false,
-        };
+    public static LayoutTemplate CreateRecording() => Built(RecordingName, EditorLayout.CreateRecording());
 
-    public static LayoutTemplate CreateRecording() =>
+    public static LayoutTemplate CreateEstimate() => Built(EstimateName, EditorLayout.CreateEstimate());
+
+    public static LayoutTemplate CreateOto() => Built(OtoName, EditorLayout.CreateOto());
+
+    public static LayoutTemplate CreateFrq() => Built(FrqName, EditorLayout.CreateFrq());
+
+    public static LayoutTemplate CreateDetail() => Built(DetailName, EditorLayout.CreateDetail());
+
+    static LayoutTemplate Built(string name, LayoutNode root) =>
         new()
         {
-            Name = RecordingName,
+            Name = name,
             BuiltIn = true,
-            Root = EditorLayout.CreateRecording(),
-            KeepRatios = false,
+            Root = root,
+            KeepRatios = true,
         };
 
     public bool Matches(LayoutNode? root, bool keepRatios) =>
@@ -471,8 +487,16 @@ static class LayoutTemplateStore
 
     public readonly record struct Listed(string Name, bool BuiltIn);
 
-    public static bool IsBuiltIn(string name) =>
-        name is LayoutTemplate.BuiltInName or LayoutTemplate.RecordingName;
+    public static bool IsBuiltIn(string name)
+    {
+        foreach (var builtIn in LayoutTemplate.BuiltInNames)
+        {
+            if (builtIn == name)
+                return true;
+        }
+
+        return false;
+    }
 
     public static IReadOnlyList<LayoutTemplate> Load() =>
         JsonFiles.ReadList<LayoutTemplate>(FilePath, Normalize);
@@ -483,7 +507,7 @@ static class LayoutTemplateStore
         return Arrange(ReadOrder(), stored.Select(template => template.Name));
     }
 
-    // 並びが無いときは初期配置、録音、保存した順。並びを保存したあとは、そこから外した初期配置と録音は戻さない。
+    // 並びが無いときは付属の 5 つ、そのあと保存した順。並びを保存したあとは、そこから外した付属名は戻さない。
     public static List<Listed> Arrange(IEnumerable<string>? order, IEnumerable<string> storedNames)
     {
         var stored = new List<string>();
@@ -513,7 +537,7 @@ static class LayoutTemplateStore
 
         if (order == null)
         {
-            foreach (var name in new[] { LayoutTemplate.BuiltInName, LayoutTemplate.RecordingName })
+            foreach (var name in LayoutTemplate.BuiltInNames)
             {
                 if (seen.Add(name))
                     result.Add(new Listed(name, true));
@@ -572,9 +596,15 @@ static class LayoutTemplateStore
 
     public static LayoutTemplate Factory(string name)
     {
-        var template = name == LayoutTemplate.RecordingName
-            ? LayoutTemplate.CreateRecording()
-            : LayoutTemplate.CreateBuiltIn();
+        var template = name switch
+        {
+            LayoutTemplate.RecordingName => LayoutTemplate.CreateRecording(),
+            LayoutTemplate.EstimateName => LayoutTemplate.CreateEstimate(),
+            LayoutTemplate.OtoName => LayoutTemplate.CreateOto(),
+            LayoutTemplate.FrqName => LayoutTemplate.CreateFrq(),
+            LayoutTemplate.DetailName => LayoutTemplate.CreateDetail(),
+            _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
+        };
         template.BuiltIn = false;
         return template;
     }

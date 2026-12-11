@@ -8,18 +8,18 @@ public class LayoutTemplateTests
     [Fact]
     public void CloneDoesNotShareTheTree()
     {
-        var original = EditorLayout.CreateDefault();
+        var original = EditorLayout.CreateRecording();
         var clone = EditorLayout.Clone(original);
         Assert.NotNull(clone);
         clone.Ratio = 0.9;
-        Assert.Equal(0.182, original.Ratio, 5);
+        Assert.Equal(0.194140625, original.Ratio, 5);
         Assert.False(EditorLayout.Same(original, false, clone, false));
     }
 
     [Fact]
     public void SameRequiresTheKeepRatiosFlag()
     {
-        var root = EditorLayout.CreateDefault();
+        var root = EditorLayout.CreateRecording();
         Assert.True(EditorLayout.Same(root, false, EditorLayout.Clone(root), false));
         Assert.False(EditorLayout.Same(root, false, EditorLayout.Clone(root), true));
         Assert.False(EditorLayout.Same(null, false, root, false));
@@ -59,9 +59,18 @@ public class LayoutTemplateTests
     [Fact]
     public void BuiltInMatchesTheDefaultArrangement()
     {
-        var builtIn = LayoutTemplate.CreateBuiltIn();
-        Assert.True(builtIn.Matches(EditorLayout.CreateDefault(), false));
-        Assert.False(builtIn.Matches(new LayoutNode { Id = "frq" }, false));
+        var builtIn = LayoutTemplate.CreateRecording();
+        Assert.True(builtIn.BuiltIn);
+        Assert.True(builtIn.KeepRatios);
+        Assert.True(builtIn.Matches(EditorLayout.CreateRecording(), true));
+        Assert.False(builtIn.Matches(new LayoutNode { Id = "frq" }, true));
+        Assert.True(EditorLayout.IsValid(EditorLayout.CreateEstimate()));
+        Assert.True(EditorLayout.IsValid(EditorLayout.CreateOto()));
+        Assert.True(EditorLayout.IsValid(EditorLayout.CreateFrq()));
+        Assert.True(EditorLayout.IsValid(EditorLayout.CreateDetail()));
+        Assert.Equal(
+            ["録音", "原音設定の推定", "原音設定", "frq修正", "詳細設定と出力"],
+            LayoutTemplate.BuiltInNames);
     }
 
     [Fact]
@@ -94,9 +103,9 @@ public class LayoutTemplateTests
     public void ArrangePutsBuiltInsFirstUntilAnOrderExists()
     {
         var list = LayoutTemplateStore.Arrange(null, ["原音", "録音用"]);
-        Assert.Equal(["初期配置", "録音", "原音", "録音用"], list.Select(item => item.Name));
-        Assert.False(list[2].BuiltIn);
-        Assert.True(list[1].BuiltIn);
+        Assert.Equal(["録音", "原音設定の推定", "原音設定", "frq修正", "詳細設定と出力", "原音", "録音用"], list.Select(item => item.Name));
+        Assert.False(list[5].BuiltIn);
+        Assert.True(list[0].BuiltIn);
     }
 
     [Fact]
@@ -111,7 +120,8 @@ public class LayoutTemplateTests
     public void ArrangeKeepsASavedOrderAndAppendsWhatIsMissing()
     {
         var list = LayoutTemplateStore.Arrange(["録音", "原音", "初期配置"], ["原音", "追加"]);
-        Assert.Equal(["録音", "原音", "初期配置", "追加"], list.Select(item => item.Name));
+        Assert.Equal(["録音", "原音", "追加"], list.Select(item => item.Name));
+        Assert.True(list[0].BuiltIn);
     }
 
     [Fact]
@@ -127,11 +137,11 @@ public class LayoutTemplateTests
             .Select(item => item.Name)
             .ToList();
 
-        Assert.Null(LayoutTemplateStore.TryRename(stored, order, "初期配置", "標準"));
+        Assert.Null(LayoutTemplateStore.TryRename(stored, order, "録音", "標準"));
         Assert.Equal("標準", stored[^1].Name);
-        Assert.True(stored[^1].Matches(EditorLayout.CreateDefault(), false));
+        Assert.True(stored[^1].Matches(EditorLayout.CreateRecording(), true));
         Assert.Contains("標準", order);
-        Assert.DoesNotContain("初期配置", order);
+        Assert.DoesNotContain("録音", order);
         Assert.Equal("その名前は既にあります。", LayoutTemplateStore.TryRename(stored, order, "原音", "録音用"));
         Assert.Null(LayoutTemplateStore.TryRename(stored, order, "原音", " 推定 "));
         Assert.Equal("推定", stored[0].Name);
@@ -139,13 +149,13 @@ public class LayoutTemplateTests
         Assert.Contains("推定", order);
         Assert.DoesNotContain("原音", order);
 
-        Assert.Null(LayoutTemplateStore.TryDelete(stored, order, "録音"));
+        Assert.Null(LayoutTemplateStore.TryDelete(stored, order, "原音設定の推定"));
         Assert.Null(LayoutTemplateStore.TryDelete(stored, order, "録音用"));
-        Assert.Equal(["標準", "推定"], order);
+        Assert.Equal(["標準", "原音設定", "frq修正", "詳細設定と出力", "推定"], order);
         Assert.Equal(["推定", "標準"], stored.Select(template => template.Name));
 
         Assert.Null(LayoutTemplateStore.TryMove(order, "推定", -1));
-        Assert.Equal(["推定", "標準"], order);
-        Assert.Equal(["推定", "標準"], LayoutTemplateStore.InOrder(stored, order).Select(template => template.Name));
+        Assert.Equal(["標準", "原音設定", "frq修正", "推定", "詳細設定と出力"], order);
+        Assert.Equal(["標準", "推定"], LayoutTemplateStore.InOrder(stored, order).Select(template => template.Name));
     }
 }

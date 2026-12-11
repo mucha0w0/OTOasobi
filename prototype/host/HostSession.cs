@@ -745,15 +745,11 @@ sealed partial class HostSession : IDisposable
             return EditorLayout.IsValid(root);
         }
 
-        if (name == LayoutTemplate.BuiltInName && LayoutTemplateStore.Catalog().Any(template => template.Name == name))
+        if (name != null && LayoutTemplateStore.IsBuiltIn(name) && LayoutTemplateStore.Catalog().Any(template => template.Name == name))
         {
-            root = EditorLayout.CreateDefault();
-            return true;
-        }
-
-        if (name == LayoutTemplate.RecordingName && LayoutTemplateStore.Catalog().Any(template => template.Name == name))
-        {
-            root = EditorLayout.CreateRecording();
+            var factory = LayoutTemplateStore.Factory(name);
+            root = EditorLayout.Clone(factory.Root);
+            keep = factory.KeepRatios;
             return true;
         }
 
@@ -901,8 +897,12 @@ sealed partial class HostSession : IDisposable
     static string FallbackStartupTemplate(string removed)
     {
         var names = LayoutTemplateStore.Catalog().Select(item => item.Name).Where(item => !string.IsNullOrEmpty(item)).ToList();
-        if (names.Contains(LayoutTemplate.BuiltInName) && LayoutTemplate.BuiltInName != removed)
-            return LayoutTemplate.BuiltInName;
+        foreach (var name in LayoutTemplate.BuiltInNames)
+        {
+            if (name != removed && names.Contains(name))
+                return name;
+        }
+
         return names.FirstOrDefault(item => item != removed) ?? "";
     }
 

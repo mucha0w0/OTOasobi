@@ -137,14 +137,6 @@ function isKnownPane(id: string): boolean {
   return Object.hasOwn(paneTitles, id) || pluginTitles.has(id)
 }
 
-export function createDefault(): LayoutNode {
-  return h(0.182, v(0.34, leaf("explorer"), leaf("file")), h(0.746, v(0.3, leaf("wave"), v(0.457, leaf("spec"), v(0.368, leaf("loud"), leaf("otoBand")))), v(0.78, leaf("oto"), leaf("otoIni"))))
-}
-
-export function createRecording(): LayoutNode {
-  return h(0.22, leaf("recList"), v(0.52, h(0.58, v(0.58, leaf("recScript"), leaf("rec")), leaf("guide")), v(0.5, h(0.28, leaf("level"), leaf("monitor")), h(0.36, v(0.34, leaf("explorer"), leaf("file")), leaf("wave")))))
-}
-
 export function parseLayout(value: unknown): LayoutNode | null {
   const seen = new Set<string>()
   const read = readNode(value, seen)

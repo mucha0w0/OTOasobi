@@ -3,8 +3,6 @@ import {
   clearSpanBeforeFull,
   commitMove,
   contains,
-  createDefault,
-  createRecording,
   dragSize,
   forestContains,
   forestHasPanes,
@@ -50,42 +48,24 @@ describe("表示メニュー", () => {
   })
 })
 
-describe("初期配置", () => {
-  const root = createDefault()
-
-  it("製品の初期パネルだけを開く", () => {
-    for (const id of ["explorer", "file", "wave", "spec", "loud", "otoBand", "oto", "otoIni"]) expect(contains(root, id)).toBe(true)
-    expect(paneTitles.explorer).toBe("エクスプローラー")
-    expect(contains(root, "rec")).toBe(false)
-    expect(contains(root, "level")).toBe(false)
-    expect(contains(root, "monitor")).toBe(false)
-    expect(contains(root, "analyze")).toBe(false)
-    expect(contains(root, "aliasList")).toBe(false)
-    expect(paneTitles.aliasList).toBe("エイリアスリスト")
-    expect(paneTitles.map).toBe("mapエディター")
-    expect(contains(root, "map")).toBe(false)
-    expect(paneTitles.pack).toBe("パッケージ化して出力")
-    expect(contains(root, "pack")).toBe(false)
-    expect(viewFolders.find((folder) => folder.title === "パッケージ化")?.ids).toContain("pack")
-  })
+describe("配置の葉", () => {
+  const root = h(0.5, v(0.4, leaf("explorer"), leaf("file")), leaf("oto"))
 
   it("隠すと残り、足すと既存の葉を割る", () => {
-    const hidden = hidePane(root, "otoIni")
-    expect(contains(hidden, "otoIni")).toBe(false)
-    expect(contains(hidden, "oto")).toBe(true)
-    const shown = showPane(hidden, "monitor", { oto: { width: 400, height: 200 } })
+    expect(paneTitles.explorer).toBe("エクスプローラー")
+    expect(paneTitles.aliasList).toBe("エイリアスリスト")
+    expect(paneTitles.map).toBe("mapエディター")
+    expect(paneTitles.pack).toBe("パッケージ化して出力")
+    const hidden = hidePane(root, "oto")
+    expect(contains(hidden, "oto")).toBe(false)
+    expect(contains(hidden, "file")).toBe(true)
+    const shown = showPane(hidden, "monitor", { file: { width: 400, height: 200 } })
     expect(contains(shown, "monitor")).toBe(true)
     expect(contains(shown, "file")).toBe(true)
   })
 })
 
 describe("録音の配置", () => {
-  it("製品の録音テンプレートと同じパネルを開く", () => {
-    const root = createRecording()
-    for (const id of ["recList", "recScript", "rec", "guide", "level", "monitor", "explorer", "file", "wave"]) expect(contains(root, id)).toBe(true)
-    expect(contains(root, "spec")).toBe(false)
-  })
-
   it("以前のマイクモニターはレベルメーターと波形モニターに分かれる", () => {
     expect(parseLayout({ id: "mic" })).toEqual({
       axis: "h",
@@ -330,7 +310,8 @@ describe("パネルの移動", () => {
   })
 
   it("知らない id や壊れた木は読み込まない", () => {
-    expect(parseLayout(createDefault())).toEqual(createDefault())
+    const known = h(0.4, leaf("file"), leaf("wave"))
+    expect(parseLayout(known)).toEqual(known)
     expect(parseLayout({ id: "missing" })).toBeNull()
     expect(parseLayout({ axis: "h", ratio: 0.5, first: { id: "file" }, second: { id: "file" } })).toBeNull()
     expect(parseLayout({ axis: "h", ratio: 0.5, first: { id: "file" }, second: { id: "missing" } })).toBeNull()

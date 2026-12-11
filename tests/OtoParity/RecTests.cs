@@ -272,29 +272,26 @@ public class RecTests
     }
 
     [Fact]
-    public void RecordingLayoutIsSeparateFromTheDefault()
+    public void RecordingLayoutIsTheBundledTemplate()
     {
         var recording = EditorLayout.CreateRecording();
         Assert.True(EditorLayout.IsValid(recording));
-        Assert.True(EditorLayout.Contains(recording, "rec"));
+        Assert.True(EditorLayout.Contains(recording, "explorer"));
         Assert.True(EditorLayout.Contains(recording, "recList"));
         Assert.True(EditorLayout.Contains(recording, "recScript"));
-        Assert.True(EditorLayout.Contains(recording, "guide"));
         Assert.True(EditorLayout.Contains(recording, "level"));
+        Assert.True(EditorLayout.Contains(recording, "rec"));
+        Assert.True(EditorLayout.Contains(recording, "guide"));
         Assert.True(EditorLayout.Contains(recording, "monitor"));
         Assert.False(EditorLayout.Contains(recording, "mic"));
-        Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "rec"));
-        Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "recScript"));
-        Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "guide"));
-        Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "level"));
-        Assert.False(EditorLayout.Contains(EditorLayout.CreateDefault(), "monitor"));
-        Assert.True(EditorLayout.Contains(recording, "explorer"));
-        Assert.True(EditorLayout.Contains(EditorLayout.CreateDefault(), "explorer"));
+        Assert.False(EditorLayout.Contains(recording, "file"));
+        Assert.False(EditorLayout.Contains(recording, "wave"));
         Assert.False(EditorLayout.Contains(recording, "oto"));
         var template = LayoutTemplate.CreateRecording();
         Assert.Equal("録音", template.Name);
         Assert.True(template.BuiltIn);
-        Assert.True(template.Matches(recording, false));
+        Assert.True(template.KeepRatios);
+        Assert.True(template.Matches(recording, true));
     }
 
     [Fact]

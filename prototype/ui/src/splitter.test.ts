@@ -99,7 +99,7 @@ describe("境界のドラッグ", () => {
     expect(now.get("")).toBeCloseTo(600, 0)
   })
 
-  it("初期配置の段では掴んだ境界以外が動かない", () => {
+  it("段では掴んだ境界以外が動かない", () => {
     const loud = v(0.368, leaf("loud"), leaf("band"))
     const spec = v(0.457, leaf("spec"), loud)
     const wave = v(0.3, leaf("wave"), spec)

@@ -7,14 +7,14 @@ public class TemplateFileTests
     [Fact]
     public void OneFileKeepsEveryKindThatWasWritten()
     {
-        var changed = EditorLayout.CreateDefault();
+        var changed = EditorLayout.CreateRecording();
         changed.Ratio = 0.4;
         var document = new TemplateFile.Document
         {
             Layout =
             [
                 new LayoutTemplate { Name = "推定", Root = changed, KeepRatios = true },
-                LayoutTemplateStore.Factory(LayoutTemplate.BuiltInName),
+                LayoutTemplateStore.Factory(LayoutTemplate.RecordingName),
             ],
             Cvvc = [new CvvcPreset { Name = "やわらか", Consonant = 0.4, VcOverlap = 40 }],
             Oto = [new OtoPreset { Name = "やわらか", Offset = 0.04 }],
@@ -47,7 +47,7 @@ public class TemplateFileTests
         var custom = new LayoutTemplate
         {
             Name = "推定",
-            Root = EditorLayout.CreateRecording(),
+            Root = EditorLayout.CreateOto(),
             KeepRatios = true,
         };
         var stored = new List<LayoutTemplate> { custom };
@@ -55,18 +55,18 @@ public class TemplateFileTests
         var replaced = new LayoutTemplate
         {
             Name = "推定",
-            Root = EditorLayout.CreateDefault(),
+            Root = EditorLayout.CreateFrq(),
             KeepRatios = false,
         };
-        var overridden = LayoutTemplateStore.Factory(LayoutTemplate.BuiltInName);
-        overridden.KeepRatios = true;
+        var overridden = LayoutTemplateStore.Factory(LayoutTemplate.RecordingName);
+        overridden.KeepRatios = false;
 
-        TemplateFile.MergeLayout(stored, order, [replaced, overridden, LayoutTemplateStore.Factory(LayoutTemplate.RecordingName)]);
+        TemplateFile.MergeLayout(stored, order, [replaced, overridden, LayoutTemplateStore.Factory(LayoutTemplate.EstimateName)]);
 
-        Assert.Equal(["推定", "初期配置"], stored.Select(template => template.Name));
+        Assert.Equal(["推定", "録音"], stored.Select(template => template.Name));
         Assert.False(stored[0].KeepRatios);
-        Assert.True(stored[1].KeepRatios);
-        Assert.Equal(["録音", "推定", "初期配置"], order);
+        Assert.False(stored[1].KeepRatios);
+        Assert.Equal(["録音", "推定", "原音設定の推定"], order);
     }
 
     [Fact]

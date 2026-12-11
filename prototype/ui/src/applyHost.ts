@@ -6,7 +6,7 @@ import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
 import { absorbBank, absorbEffects, absorbOto, absorbPrefix, emptyHistory, emptySnapshot, pushStep, type EditSnapshot, type History, type PendingEdit } from "./history"
 import { installSpecPalette } from "./specTone"
 import { insertSheetRow, withoutRows } from "./otoSheet"
-import { createDefault, parseLayout, pluginPaneId, registerPlugins, type LayoutForest } from "./layout"
+import { parseLayout, pluginPaneId, registerPlugins, type LayoutForest } from "./layout"
 import { firstRecRow, type ListPane } from "./listSelect"
 import type { LiveBus } from "./live"
 import { noticeTone, type NoticeTone } from "./notice"
@@ -672,7 +672,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       else if (ctx.acceptLayout.current) ctx.acceptLayout.current = false
       else if (ctx.layoutTouched.current) break
       ctx.keepRatios.current = event.keepRatios
-      ctx.setForest({ root: event.root ?? (event.force || event.windows.length > 0 ? null : createDefault()), windows: event.windows })
+      ctx.setForest({ root: event.root, windows: event.windows })
       break
     case "view":
       ctx.applyingView.current = true
