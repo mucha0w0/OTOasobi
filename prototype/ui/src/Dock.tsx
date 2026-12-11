@@ -14,6 +14,7 @@ export type DockApi = {
   finishAt: (x: number, y: number) => void
   end: (restore: boolean) => void
   release: () => void
+  follow: (x: number, y: number) => void
 }
 
 type IncomingDrag = { pane: string; x: number; y: number; width: number; height: number }
@@ -70,6 +71,7 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
   hostDragRef.current = hostDrag
   const rootRef = useRef<HTMLDivElement>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
+  const ghostAt = useRef(0)
   const originRef = useRef<DOMRect | null>(null)
   const dragRef = useRef<DragSession | null>(null)
   const gesture = useRef<Gesture>({ splitter: false, frame: null, live: null })
@@ -136,42 +138,30 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
         current.hits = lifted && dock ? filledHits(lifted, dock) : null
         originRef.current = dock
         heldPane.current = current.id
-        placeGhost(ghostRef.current, at.x, at.y, current.title)
+        showGhost(at.x, at.y, current.title)
         document.documentElement.classList.add("dragging")
         onResizing(true)
         onChange(lifted, false)
         onDragStart?.(current.id, boxes.current[current.id] ?? { width: 160, height: 160 })
       }
-      if (awayRef.current) {
-        hideGhost(ghostRef.current)
-        if (current.aimKey !== "") {
-          current.aimKey = ""
-          current.drop = null
-          setLocalAim(null)
-        }
-        return
-      }
-      placeGhost(ghostRef.current, at.x, at.y, current.title)
-      const hit = current.hits ? hitDrop(...current.hits, current.id, at.x, at.y) : null
-      const shown = hit ? withInsert(current, hit) : null
-      current.drop = shown
-      const key = aimKey(shown)
-      if (key === current.aimKey) return
-      current.aimKey = key
-      setLocalAim(shown)
+      paintAt(current, at)
     }
     const move = (ev: PointerEvent) => {
       point = { x: ev.clientX, y: ev.clientY }
       if (frameId === 0) frameId = window.requestAnimationFrame(flush)
     }
     const up = (ev: PointerEvent) => {
-      stopListen()
       point = { x: ev.clientX, y: ev.clientY }
       flush()
       const current = dragRef.current
-      clearChrome()
-      if (current?.quiet) return
+      stopListen()
+      if (current?.quiet) {
+        clearChrome()
+        return
+      }
+      // ボタンが押されたまま窓をまたぐと pointerup が先に来ることがある。ホストが離すまで名前は残す。
       if (hostDragRef.current && current?.moving) return
+      clearChrome()
       dragRef.current = null
       if (!current?.moving) {
         heldPane.current = null
@@ -199,8 +189,47 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
 
   function clearChrome() {
     document.documentElement.classList.remove("dragging")
-    hideGhost(ghostRef.current)
+    dismissGhost()
     setLocalAim(null)
+  }
+
+  function showGhost(x: number, y: number, title: string) {
+    ghostAt.current = performance.now()
+    placeGhost(ghostRef.current, x, y, title)
+  }
+
+  function dismissGhost() {
+    ghostAt.current = 0
+    hideGhost(ghostRef.current)
+  }
+
+  function paintAt(current: DragSession, at: { x: number; y: number }, force = false) {
+    if (current.quiet) return
+    if (!force && awayRef.current) {
+      dismissGhost()
+      if (current.aimKey !== "") {
+        current.aimKey = ""
+        current.drop = null
+        setLocalAim(null)
+      }
+      return
+    }
+    showGhost(at.x, at.y, current.title)
+    const hit = current.hits ? hitDrop(current.hits[0], current.hits[1], current.id, at.x, at.y) : null
+    const shown = hit ? withInsert(current, hit) : null
+    current.drop = shown
+    const key = aimKey(shown)
+    if (key === current.aimKey) return
+    current.aimKey = key
+    setLocalAim(shown)
+  }
+
+  // ポインタが窓の外で切れたあとも、カーソルがこの窓に戻ったら名前を追従させる。
+  function follow(x: number, y: number) {
+    const current = dragRef.current
+    if (!current?.moving || current.quiet) return
+    if (performance.now() - ghostAt.current < 40) return
+    paintAt(current, { x, y }, true)
   }
 
   function end(restore: boolean) {
@@ -257,7 +286,25 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     return { edge: hit.edge, targetIds: hit.targetIds, fill: false }
   }
 
-  if (apiRef) apiRef.current = { aimForeign, span, finishAt, end, release }
+  if (apiRef) apiRef.current = { aimForeign, span, finishAt, end, release, follow }
+
+  useLayoutEffect(() => {
+    if (incoming && !away) {
+      showGhost(incoming.x, incoming.y, paneTitle(incoming.pane))
+      return
+    }
+    if (away) {
+      dismissGhost()
+      const current = dragRef.current
+      if (current && current.aimKey !== "") {
+        current.aimKey = ""
+        current.drop = null
+        setLocalAim(null)
+      }
+      return
+    }
+    if (!dragRef.current?.moving) dismissGhost()
+  }, [away, incoming])
 
   useEffect(() => {
     if (away || !incoming) {

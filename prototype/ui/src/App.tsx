@@ -917,8 +917,10 @@ export function App() {
     if (event.gen > 0 && event.gen <= dragEndedAt(event.from)) return
     const at = viewPoint(event.x, event.y)
     if (event.from === page.id && dragging.current && dragOpen(dragGate.current, event.gen)) {
-      setDragAway(event.window !== page.id && event.window !== "")
+      const overHere = event.window === page.id
+      setDragAway(!overHere && event.window !== "")
       setIncoming(null)
+      if (overHere) dockApi.current?.follow(at.x, at.y)
       return
     }
     if (event.window === page.id && event.from !== page.id) {
