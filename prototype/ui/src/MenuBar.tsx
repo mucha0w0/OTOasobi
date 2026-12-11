@@ -3,6 +3,7 @@ import { paneTitles, viewFolders } from "./layout"
 import type { LayoutTemplateItem } from "./protocol"
 
 type Props = {
+  variant?: "app" | "view"
   paneOpen: (id: string) => boolean
   hasPanes: boolean
   onOpenSub: () => void
@@ -27,7 +28,7 @@ type Props = {
   plugins: { id: string; title: string }[]
 }
 
-export function MenuBar({ paneOpen, hasPanes, onOpenSub, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onClosePanes, onCheckUpdate, onAbout, onLoadEngine, plugins }: Props) {
+export function MenuBar({ variant = "app", paneOpen, hasPanes, onOpenSub, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onClosePanes, onCheckUpdate, onAbout, onLoadEngine, plugins }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
   const barRef = useRef<HTMLElement>(null)
@@ -55,28 +56,32 @@ export function MenuBar({ paneOpen, hasPanes, onOpenSub, canEdit, onOpenFolder, 
       }}
     >
       <div className="flex items-center gap-1">
-        <Menu title="ファイル" open={open} setOpen={setOpen}>
-          <Item onClick={onOpenFolder}>プロジェクトを開く</Item>
-          {canEdit && <Item onClick={onRevealFolder}>フォルダの場所を開く</Item>}
-          {canEdit && <Item onClick={onLeaveFolder}>トップ画面へ戻る</Item>}
-          <Item onClick={onLoadEngine}>エンジンを読み込む</Item>
-          <Item onClick={onClose}>終了</Item>
-        </Menu>
-        <Menu title="編集" open={open} setOpen={setOpen}>
-          {canEdit && (
-            <>
-              <Item disabled={!canUndo} onClick={onUndo}>
-                元に戻す
-              </Item>
-              <Item disabled={!canRedo} onClick={onRedo}>
-                やり直す
-              </Item>
-              <div className="my-1 border-t border-[var(--line)]" />
-            </>
-          )}
-          <Item onClick={onSettings}>環境設定</Item>
-        </Menu>
-        {canEdit && (
+        {variant === "app" && (
+          <>
+            <Menu title="ファイル" open={open} setOpen={setOpen}>
+              <Item onClick={onOpenFolder}>プロジェクトを開く</Item>
+              {canEdit && <Item onClick={onRevealFolder}>フォルダの場所を開く</Item>}
+              {canEdit && <Item onClick={onLeaveFolder}>トップ画面へ戻る</Item>}
+              <Item onClick={onLoadEngine}>エンジンを読み込む</Item>
+              <Item onClick={onClose}>終了</Item>
+            </Menu>
+            <Menu title="編集" open={open} setOpen={setOpen}>
+              {canEdit && (
+                <>
+                  <Item disabled={!canUndo} onClick={onUndo}>
+                    元に戻す
+                  </Item>
+                  <Item disabled={!canRedo} onClick={onRedo}>
+                    やり直す
+                  </Item>
+                  <div className="my-1 border-t border-[var(--line)]" />
+                </>
+              )}
+              <Item onClick={onSettings}>環境設定</Item>
+            </Menu>
+          </>
+        )}
+        {(variant === "view" || canEdit) && (
           <Menu title="表示" open={open} setOpen={setOpen}>
             {viewFolders.map((group) => (
               <Flyout key={group.title} title={group.title} open={folder === group.title} onOpen={() => setFolder(group.title)}>
@@ -112,10 +117,12 @@ export function MenuBar({ paneOpen, hasPanes, onOpenSub, canEdit, onOpenFolder, 
             </div>
           </Menu>
         )}
-        <Menu title="ヘルプ" open={open} setOpen={setOpen}>
-          <Item onClick={onCheckUpdate}>更新を確認</Item>
-          <Item onClick={onAbout}>バージョン情報</Item>
-        </Menu>
+        {variant === "app" && (
+          <Menu title="ヘルプ" open={open} setOpen={setOpen}>
+            <Item onClick={onCheckUpdate}>更新を確認</Item>
+            <Item onClick={onAbout}>バージョン情報</Item>
+          </Menu>
+        )}
       </div>
     </nav>
   )

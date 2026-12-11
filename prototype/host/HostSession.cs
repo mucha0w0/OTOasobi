@@ -408,7 +408,7 @@ sealed partial class HostSession : IDisposable
                     _ = OpenRecentAsync(Text(root, "path"));
                     break;
                 case "template":
-                    ApplyTemplate(Text(root, "op"), Text(root, "name"), Text(root, "to"));
+                    ApplyTemplate(Text(root, "op"), Text(root, "name"), Text(root, "to"), viewId);
                     break;
                 case "presetList":
                     EditPresetList(Text(root, "group"), Text(root, "op"), Text(root, "name"), Text(root, "to"));
@@ -829,13 +829,13 @@ sealed partial class HostSession : IDisposable
         Post(new { type = "templates", items });
     }
 
-    void ApplyTemplate(string? op, string? name, string? to)
+    void ApplyTemplate(string? op, string? name, string? to, string viewId)
     {
         if (op is "save" or "rename" or "delete" or "move")
         {
             var error = op switch
             {
-                "save" => SaveTemplate(name),
+                "save" => SaveTemplate(name, viewId),
                 "rename" => EditTemplates((stored, order) => LayoutTemplateStore.TryRename(stored, order, name, to)),
                 "delete" => EditTemplates((stored, order) => LayoutTemplateStore.TryDelete(stored, order, name)),
                 _ => EditTemplates((stored, order) => LayoutTemplateStore.TryMove(order, name, to == "up" ? -1 : 1)),
@@ -854,11 +854,15 @@ sealed partial class HostSession : IDisposable
             return;
         }
 
-        root = EditorLayout.WithExplorer(root);
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        EditorLayout.CollectIds(root, ids);
-        _layoutRoot = root;
-        _layoutWindows = EditorLayout.WithoutPanes(_layoutWindows, ids);
+        var placed = EditorLayout.PlaceInWindow(viewId, root, _layoutRoot, _layoutWindows);
+        if (placed == null)
+        {
+            Post(new { type = "failed", message = "配置を開けません。" });
+            return;
+        }
+
+        _layoutRoot = placed.Value.Root;
+        _layoutWindows = placed.Value.Windows;
         _keepRatios = keep;
         _rememberLayout = true;
         RememberProjectLayout();
@@ -913,15 +917,28 @@ sealed partial class HostSession : IDisposable
         return null;
     }
 
-    string? SaveTemplate(string? name)
+    string? SaveTemplate(string? name, string viewId)
     {
         var error = PresetUi.BasicNameError(name ?? "");
         if (error != null)
             return error;
         var trimmed = (name ?? "").Trim();
-        if (!EditorLayoutStore.TryLoad(out var root, out var keep))
+        LayoutNode? root;
+        bool keep;
+        if (viewId == "main")
         {
-            root = null;
+            if (!EditorLayoutStore.TryLoad(out root, out keep))
+            {
+                root = null;
+                keep = _keepRatios;
+            }
+        }
+        else
+        {
+            var window = _layoutWindows.FirstOrDefault(item => item.Id == viewId);
+            if (window == null)
+                return "配置を保存できません。";
+            root = EditorLayout.Clone(window.Root);
             keep = _keepRatios;
         }
 

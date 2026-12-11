@@ -7,6 +7,7 @@ import {
   forestContains,
   forestHasPanes,
   hideInForest,
+  togglePaneIn,
   hidePane,
   idsOf,
   insertPane,
@@ -342,6 +343,22 @@ describe("サブウィンドウの配置", () => {
     expect(next.windows[0]?.root).toBeNull()
     expect(forestContains(next, "file")).toBe(false)
     expect(forestContains(next, "wave")).toBe(true)
+  })
+
+  it("無いパネルは、その窓へ足す", () => {
+    const next = togglePaneIn({ root: { id: "wave" }, windows: [{ id: "s1", root: null }] }, "s1", "spec", {})
+    expect(next.root).toEqual({ id: "wave" })
+    expect(next.windows[0]?.root).toEqual({ id: "spec" })
+    const main = togglePaneIn({ root: { id: "wave" }, windows: [{ id: "s1", root: { id: "loud" } }] }, "main", "spec", { wave: { width: 400, height: 200 } })
+    expect(contains(main.root, "spec")).toBe(true)
+    expect(contains(main.root, "wave")).toBe(true)
+    expect(main.windows[0]?.root).toEqual({ id: "loud" })
+  })
+
+  it("すでにあるパネルは、どの窓からでも外す", () => {
+    const next = togglePaneIn({ root: { id: "wave" }, windows: [{ id: "s1", root: null }] }, "s1", "wave", {})
+    expect(next.root).toBeNull()
+    expect(forestContains(next, "wave")).toBe(false)
   })
 
   it("無い窓の id でも、入れたパネルをその窓へ置く", () => {

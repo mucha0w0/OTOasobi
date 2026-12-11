@@ -293,6 +293,31 @@ static class EditorLayout
         };
     }
 
+    // テンプレートの木を、指定した窓へ置く。入っているパネルはほかの窓から外す。窓の枠は残す。
+    public static LayoutForestParts? PlaceInWindow(string windowId, LayoutNode? template, LayoutNode? main, IReadOnlyList<LayoutWindow>? windows)
+    {
+        var tree = WithExplorer(Clone(template));
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        CollectIds(tree, ids);
+        var nextWindows = WithoutPanes(windows, ids);
+        if (windowId == "main")
+            return new LayoutForestParts(tree, nextWindows);
+        if (!IsSubId(windowId))
+            return null;
+        var found = false;
+        foreach (var window in nextWindows)
+        {
+            if (window.Id != windowId)
+                continue;
+            window.Root = tree;
+            found = true;
+        }
+
+        if (!found)
+            return null;
+        return new LayoutForestParts(RemoveIds(Clone(main), ids), nextWindows);
+    }
+
     public static List<LayoutWindow> WithoutPanes(IReadOnlyList<LayoutWindow>? windows, ISet<string> ids)
     {
         var next = new List<LayoutWindow>();

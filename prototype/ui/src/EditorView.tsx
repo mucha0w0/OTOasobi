@@ -175,7 +175,7 @@ export type EditorProps = {
   boxes: { current: Record<string, PaneBox> }
   heldPane: { current: string | null }
   commitLayout: (next: LayoutNode | null, keep?: boolean) => void
-  menu: boolean
+  menu: "full" | "view"
   paneOpen: (id: string) => boolean
   hasPanes: boolean
   onOpenSub: () => void
@@ -480,33 +480,32 @@ export function EditorView(props: EditorProps) {
   }
   return (
     <div className="flex h-full min-h-0 flex-col bg-[var(--bg)] text-[var(--text)]">
-      {menu && (
-        <MenuBar
-          paneOpen={paneOpen}
-          hasPanes={hasPanes}
-          onOpenSub={onOpenSub}
-          canEdit={folder.length > 0}
-          onOpenFolder={() => sendRef.current({ type: "openFolder" })}
-          onLeaveFolder={() => sendRef.current({ type: "leaveFolder" })}
-          onRevealFolder={() => sendRef.current({ type: "revealFolder" })}
-          canUndo={canUndo}
-          canRedo={canRedo}
-          onUndo={() => replay("undo")}
-          onRedo={() => replay("redo")}
-          onSettings={() => setSettings(true)}
-          onClose={() => sendRef.current({ type: "close" })}
-          onToggle={togglePane}
-          templates={layoutTemplates}
-          onTemplate={applyTemplate}
-          onSaveTemplate={saveTemplate}
-          onClosePanes={onClosePanes}
-          onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
-          onAbout={() => sendRef.current({ type: "about" })}
-          onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}
-          plugins={plugins}
-        />
-      )}
-      {folder || !menu ? (
+      <MenuBar
+        variant={menu === "view" ? "view" : "app"}
+        paneOpen={paneOpen}
+        hasPanes={hasPanes}
+        onOpenSub={onOpenSub}
+        canEdit={folder.length > 0}
+        onOpenFolder={() => sendRef.current({ type: "openFolder" })}
+        onLeaveFolder={() => sendRef.current({ type: "leaveFolder" })}
+        onRevealFolder={() => sendRef.current({ type: "revealFolder" })}
+        canUndo={canUndo}
+        canRedo={canRedo}
+        onUndo={() => replay("undo")}
+        onRedo={() => replay("redo")}
+        onSettings={() => setSettings(true)}
+        onClose={() => sendRef.current({ type: "close" })}
+        onToggle={togglePane}
+        templates={layoutTemplates}
+        onTemplate={applyTemplate}
+        onSaveTemplate={saveTemplate}
+        onClosePanes={onClosePanes}
+        onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
+        onAbout={() => sendRef.current({ type: "about" })}
+        onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}
+        plugins={plugins}
+      />
+      {folder || menu === "view" ? (
         <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
           <PaneSlots
             ids={openPaneIds(layout ? idsOf(layout) : [], heldPane.current)}

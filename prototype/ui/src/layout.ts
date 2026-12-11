@@ -151,6 +151,12 @@ export function withLocalRoot(forest: LayoutForest, windowId: string, root: Layo
   return { root: forest.root, windows: forest.windows.map((item) => (item.id === windowId ? { id: item.id, root } : item)) }
 }
 
+// まだ無いパネルは、その窓の木へ足す。すでにあるパネルは、どの窓からでも森から外す。
+export function togglePaneIn(forest: LayoutForest, windowId: string, id: string, boxes: Record<string, PaneBox>): LayoutForest {
+  if (forestContains(forest, id)) return hideInForest(forest, id)
+  return withLocalRoot(forest, windowId, showPane(localRoot(forest, windowId), id, boxes))
+}
+
 export function hideInForest(forest: LayoutForest, id: string): LayoutForest {
   return {
     root: hidePane(forest.root, id),

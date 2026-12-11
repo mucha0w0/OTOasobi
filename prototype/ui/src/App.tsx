@@ -9,7 +9,7 @@ import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
 import { applySnapshot, clearsHistory, describeEdit, emptyHistory, emptySnapshot, frqStep, groupEdits, pushStep, redoHistory, textFieldOwnsUndo, undoHistory, type EditSnapshot, type FrqRadios, type History, type PendingEdit } from "./history"
 import { hostToView } from "./dockHit"
 import { connectHost } from "./host"
-import { contains, emptyForest, forestContains, forestHasPanes, hideInForest, idsOf, localRoot, moveAcross, previewOwner, showPane, withLocalRoot, type LayoutForest, type LayoutNode, type PaneBox } from "./layout"
+import { contains, emptyForest, forestContains, forestHasPanes, idsOf, localRoot, moveAcross, previewOwner, togglePaneIn, withLocalRoot, type LayoutForest, type LayoutNode, type PaneBox } from "./layout"
 import { pageWindow } from "./pageWindow"
 import type { DockApi } from "./Dock"
 import { panelWatch, sameWatch } from "./panelWatch"
@@ -882,8 +882,9 @@ export function App() {
 
   function togglePane(id: string) {
     const current = forestRef.current
-    if (forestContains(current, id)) commitForest(hideInForest(current, id))
-    else commitLayout(showPane(current.root, id, boxes.current))
+    const next = togglePaneIn(current, page.id, id, boxes.current)
+    if (forestContains(current, id)) commitForest(next)
+    else commitLayout(localRoot(next, page.id))
   }
 
   function onPage(id: string) {
@@ -1345,7 +1346,7 @@ export function App() {
   return (
     <EditorView
       layout={layout}
-      menu={page.role === "main"}
+      menu={page.role === "main" ? "full" : "view"}
       paneOpen={(id) => forestContains(forest, id)}
       hasPanes={forestHasPanes(forest)}
       onOpenSub={() => sendRef.current({ type: "openSub" })}

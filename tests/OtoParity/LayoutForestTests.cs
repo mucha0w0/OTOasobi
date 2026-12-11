@@ -83,6 +83,36 @@ public class LayoutForestTests
     }
 
     [Fact]
+    public void TemplateOpensInTheWindowThatAsked()
+    {
+        var windows = new List<LayoutWindow>
+        {
+            new() { Id = "s1", Root = new LayoutNode { Id = "wave" } },
+            new() { Id = "s2", Root = new LayoutNode { Id = "loud" } },
+        };
+        var placed = EditorLayout.PlaceInWindow("s1", new LayoutNode { Id = "spec" }, new LayoutNode { Id = "file" }, windows);
+        Assert.NotNull(placed);
+        Assert.Equal("file", placed.Value.Root?.Id);
+        Assert.Equal("spec", placed.Value.Windows[0].Root?.Id);
+        Assert.Equal("loud", placed.Value.Windows[1].Root?.Id);
+        Assert.Equal("wave", windows[0].Root?.Id);
+
+        var taken = EditorLayout.PlaceInWindow("s2", new LayoutNode { Id = "file" }, new LayoutNode { Id = "spec" }, windows);
+        Assert.NotNull(taken);
+        Assert.Equal("spec", taken.Value.Root?.Id);
+        Assert.True(EditorLayout.Contains(taken.Value.Windows[1].Root, "file"));
+        Assert.True(EditorLayout.Contains(taken.Value.Windows[1].Root, "explorer"));
+        Assert.False(EditorLayout.Contains(taken.Value.Windows[0].Root, "file"));
+
+        var subs = new List<LayoutWindow> { new() { Id = "s1", Root = new LayoutNode { Id = "spec" } } };
+        var main = EditorLayout.PlaceInWindow("main", new LayoutNode { Id = "spec" }, new LayoutNode { Id = "wave" }, subs);
+        Assert.NotNull(main);
+        Assert.Equal("spec", main.Value.Root?.Id);
+        Assert.Null(main.Value.Windows[0].Root);
+        Assert.Null(EditorLayout.PlaceInWindow("s9", new LayoutNode { Id = "spec" }, new LayoutNode { Id = "wave" }, windows));
+    }
+
+    [Fact]
     public void TemplatePanesLeaveTheSubwindow()
     {
         var windows = new List<LayoutWindow>
