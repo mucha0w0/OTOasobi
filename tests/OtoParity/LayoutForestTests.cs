@@ -5,6 +5,19 @@ namespace OtoParity;
 public class LayoutForestTests
 {
     [Fact]
+    public void AddsExplorerOnceWhenNoWindowHasIt()
+    {
+        var fileOnly = EditorLayout.NormalizeForest(new LayoutNode { Id = "file" }, []);
+        Assert.True(EditorLayout.Contains(fileOnly.Root, "explorer"));
+        Assert.True(EditorLayout.Contains(fileOnly.Root, "file"));
+
+        var windows = new List<LayoutWindow> { new() { Id = "s1", Root = new LayoutNode { Id = "explorer" } } };
+        var kept = EditorLayout.NormalizeForest(new LayoutNode { Id = "file" }, windows);
+        Assert.Equal("file", kept.Root?.Id);
+        Assert.Equal("explorer", kept.Windows[0].Root?.Id);
+    }
+
+    [Fact]
     public void AllowsAnEmptySubwindow()
     {
         var windows = new List<LayoutWindow> { new() { Id = "s1", Root = null } };

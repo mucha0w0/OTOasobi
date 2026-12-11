@@ -206,12 +206,36 @@ static class EditorLayout
                 next.Add(new LayoutWindow
                 {
                     Id = window.Id,
-                    Root = WithExplorer(ReplaceRetired(window.Root)),
+                    Root = ReplaceRetired(Clone(window.Root)),
                 });
             }
         }
 
-        return new LayoutForestParts(WithExplorer(ReplaceRetired(root)), next);
+        return EnsureExplorer(ReplaceRetired(Clone(root)), next);
+    }
+
+    // ファイルリストだけでエクスプローラーが森のどこにも無いとき、そのファイルの上へ 1 枚足す。
+    public static LayoutForestParts EnsureExplorer(LayoutNode? root, List<LayoutWindow> windows)
+    {
+        if (Contains(root, "explorer") || windows.Exists(window => Contains(window.Root, "explorer")))
+            return new LayoutForestParts(root, windows);
+        if (Contains(root, "file"))
+            return new LayoutForestParts(WithExplorer(Clone(root)), windows);
+        var next = new List<LayoutWindow>(windows.Count);
+        var added = false;
+        foreach (var window in windows)
+        {
+            if (!added && Contains(window.Root, "file"))
+            {
+                next.Add(new LayoutWindow { Id = window.Id, Root = WithExplorer(Clone(window.Root)) });
+                added = true;
+                continue;
+            }
+
+            next.Add(window);
+        }
+
+        return new LayoutForestParts(root, next);
     }
 
     public static List<LayoutWindow> CloneWindows(IReadOnlyList<LayoutWindow>? windows)

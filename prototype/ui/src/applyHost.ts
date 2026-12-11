@@ -184,6 +184,7 @@ export type HostApply = {
   setFocus: (index: number) => void
   schedulePreview: () => void
   ownsPreview: () => boolean
+  onPage: (id: string) => void
   onPaneHover: (event: Extract<HostEvent, { type: "paneHover" }>) => void
   onPaneDrop: (event: Extract<HostEvent, { type: "paneDrop" }>) => void
   onPaneSignal: (event: Extract<HostEvent, { type: "paneDrag" }>) => void
@@ -662,6 +663,9 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       ctx.setAdvance(event.advance)
       ctx.setUseGuide(event.useGuide)
       ctx.setAnalyzeAfter(event.analyzeAfter)
+      break
+    case "page":
+      ctx.onPage(event.id)
       break
     case "layout":
       if (event.force) ctx.acceptLayout.current = false

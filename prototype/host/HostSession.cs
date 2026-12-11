@@ -571,7 +571,7 @@ sealed partial class HostSession : IDisposable
     {
         if (!TryReadNode(message, "root", out var root))
         {
-            Post(ForestPayload(true), target: viewId);
+            Post(ForestPayload(true));
             return;
         }
 
@@ -582,7 +582,7 @@ sealed partial class HostSession : IDisposable
         {
             if (!TryReadWindows(message, out windows))
             {
-                Post(ForestPayload(true), target: viewId);
+                Post(ForestPayload(true));
                 return;
             }
 
@@ -608,7 +608,7 @@ sealed partial class HostSession : IDisposable
 
             if (!found)
             {
-                Post(ForestPayload(true), target: viewId);
+                Post(ForestPayload(true));
                 return;
             }
         }
@@ -616,7 +616,7 @@ sealed partial class HostSession : IDisposable
         var normalized = EditorLayout.NormalizeForest(main, windows);
         if (!EditorLayout.IsValidForest(normalized.Root, normalized.Windows))
         {
-            Post(ForestPayload(true), target: viewId);
+            Post(ForestPayload(true));
             return;
         }
 

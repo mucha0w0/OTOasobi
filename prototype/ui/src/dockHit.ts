@@ -15,6 +15,13 @@ export type DropAim = {
 }
 
 // 印の更新は、置き先が変わったときだけ。ポインタの移動そのものでは変えない。
+// ホストの座標は物理ピクセルを画面倍率で割った値。ページの当たりは CSS ピクセル。
+export function hostToView(x: number, y: number, dpr: number, zoom: number): { x: number; y: number } {
+  const safeZoom = zoom > 0 ? zoom : 1
+  const system = (dpr > 0 ? dpr : 1) / safeZoom
+  return { x: (x / system) * safeZoom, y: (y / system) * safeZoom }
+}
+
 export function aimKey(aim: DropAim | null) {
   if (!aim) return ""
   const edge = aim.edge ?? ""

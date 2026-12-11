@@ -312,6 +312,7 @@ sealed partial class HostSession
         _postOnly = id;
         try
         {
+            Post(new { type = "page", id });
             PostPlugins();
             Post(ForestPayload(true));
             PostCapture();
@@ -565,6 +566,7 @@ sealed partial class HostSession
         Post(new { type = "paneHover", window = overId, x = clientX, y = clientY, pane = drag.Pane, width = drag.Width, height = drag.Height, from = drag.From });
     }
 
+    // オーナーまでは辿らない。GetParent はオーナーを返すので、サブの上がメインになる。
     static bool ContainsHwnd(nint root, nint hit)
     {
         if (hit == 0 || root == 0)
@@ -572,15 +574,19 @@ sealed partial class HostSession
         if (GetAncestor(hit, 2) == root)
             return true;
         var current = hit;
-        while (current != 0)
+        while (IsChildWindow(current))
         {
+            current = GetParent(current);
+            if (current == 0)
+                return false;
             if (current == root)
                 return true;
-            current = GetParent(current);
         }
 
-        return false;
+        return current == root;
     }
+
+    static bool IsChildWindow(nint hwnd) => (GetWindowLong(hwnd, -16) & 0x40000000) != 0;
 
     [StructLayout(LayoutKind.Sequential)]
     struct PointWin
@@ -600,6 +606,9 @@ sealed partial class HostSession
 
     [DllImport("user32.dll")]
     static extern nint GetParent(nint hwnd);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    static extern int GetWindowLong(nint hwnd, int index);
 
     [DllImport("user32.dll")]
     static extern nint GetAncestor(nint hwnd, uint flags);

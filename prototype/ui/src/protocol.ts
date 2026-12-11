@@ -1,4 +1,4 @@
-import { isPluginFolderId, parseForest, type LayoutNode, type LayoutWindow } from "./layout"
+import { isPluginFolderId, isSubWindowId, parseForest, type LayoutNode, type LayoutWindow } from "./layout"
 import { decodeBase64, parseSpecPalette, type SpecPaletteId } from "./specTone"
 import type { PhoneSpan } from "./spans"
 
@@ -223,6 +223,7 @@ export type HostEvent =
   | { type: "failed"; message: string }
   | { type: "sheet" }
   | { type: "notice"; message: string }
+  | { type: "page"; id: string }
   | { type: "layout"; root: LayoutNode | null; windows: LayoutWindow[]; keepRatios: boolean; force?: boolean }
   | { type: "view"; selected: string[]; active: string; anchor: string; focus: number; pinnedAlias: string; t0: number; t1: number }
   | { type: "paneHover"; window: string; x: number; y: number; pane: string; width: number; height: number; from: string }
@@ -635,6 +636,9 @@ export function parseHostEvent(value: unknown): HostEvent | null {
       return typeof value.message === "string" ? { type: "notice", message: value.message } : null
     case "oto":
       return parseOto(value)
+    case "page":
+      if (value.id === "main") return { type: "page", id: "main" }
+      return typeof value.id === "string" && isSubWindowId(value.id) ? { type: "page", id: value.id } : null
     case "layout": {
       const keepRatios = value.keepRatios === true
       const force = value.force === true

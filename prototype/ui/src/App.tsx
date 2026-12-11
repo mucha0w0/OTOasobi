@@ -7,6 +7,7 @@ import { activeListPane, firstRecRow, isListPane, type ListPane } from "./listSe
 import { nextFileIndex } from "./fileStep"
 import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
 import { applySnapshot, clearsHistory, describeEdit, emptyHistory, emptySnapshot, frqStep, groupEdits, pushStep, redoHistory, textFieldOwnsUndo, undoHistory, type EditSnapshot, type FrqRadios, type History, type PendingEdit } from "./history"
+import { hostToView } from "./dockHit"
 import { connectHost } from "./host"
 import { contains, emptyForest, forestContains, forestHasPanes, hideInForest, idsOf, localRoot, moveAcross, previewOwner, showPane, withLocalRoot, type LayoutForest, type LayoutNode, type PaneBox } from "./layout"
 import { pageWindow } from "./pageWindow"
@@ -168,7 +169,7 @@ export function App() {
   const [notice, setNotice] = useState<{ message: string; tone: NoticeTone } | null>(null)
   const [sheetPulse, setSheetPulse] = useState(0)
   const [settings, setSettings] = useState(false)
-  const page = pageWindow()
+  const [page, setPage] = useState(pageWindow)
   const [forest, setForestState] = useState<LayoutForest>(emptyForest())
   const forestRef = useRef(forest)
   const layout = localRoot(forest, page.id)
@@ -369,7 +370,7 @@ export function App() {
     }
     window.addEventListener("keydown", keys)
     return () => window.removeEventListener("keydown", keys)
-  }, [oto])
+  }, [oto, page.role])
 
   useEffect(() => {
     const next = panelWatch(layout, heldPane.current)
@@ -885,19 +886,29 @@ export function App() {
     else commitLayout(showPane(current.root, id, boxes.current))
   }
 
+  function onPage(id: string) {
+    setPage(id === "main" ? { role: "main", id: "main" } : { role: "sub", id })
+  }
+
+  function viewPoint(x: number, y: number) {
+    const zoom = Number.parseFloat(document.documentElement.style.zoom) || 1
+    return hostToView(x, y, window.devicePixelRatio || 1, zoom)
+  }
+
   function onDragStart(pane: string, size: PaneBox) {
     dragging.current = true
     sendRef.current({ type: "paneDrag", op: "start", pane, width: size.width, height: size.height })
   }
 
   function onPaneHover(event: { window: string; x: number; y: number; pane: string; width: number; height: number; from: string }) {
+    const at = viewPoint(event.x, event.y)
     if (event.from === page.id && dragging.current) {
       setDragAway(event.window !== page.id && event.window !== "")
       setIncoming(null)
       return
     }
     if (event.window === page.id && event.from !== page.id) {
-      setIncoming({ pane: event.pane, x: event.x, y: event.y, width: event.width, height: event.height })
+      setIncoming({ pane: event.pane, x: at.x, y: at.y, width: event.width, height: event.height })
       setDragAway(false)
       return
     }
@@ -907,7 +918,8 @@ export function App() {
   function onPaneDrop(event: { window: string; x: number; y: number; pane: string; width: number; height: number; from: string }) {
     setIncoming(null)
     if (event.window !== page.id || event.from === page.id) return
-    const aim = dockApi.current?.aimForeign(event.pane, event.x, event.y)
+    const at = viewPoint(event.x, event.y)
+    const aim = dockApi.current?.aimForeign(event.pane, at.x, at.y)
     const span = dockApi.current?.span() ?? undefined
     if (!aim || (!aim.fill && (aim.edge == null || aim.targetIds.length === 0))) {
       sendRef.current({ type: "paneDrag", op: "cancel" })
@@ -1299,6 +1311,7 @@ export function App() {
       setFocus,
       schedulePreview,
       ownsPreview: () => previewOwner(forestRef.current) === page.id,
+      onPage,
       onPaneHover,
       onPaneDrop,
       onPaneSignal,

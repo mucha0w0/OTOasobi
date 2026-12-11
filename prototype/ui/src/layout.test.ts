@@ -1,5 +1,30 @@
 import { describe, expect, it } from "vitest"
-import { commitMove, contains, createDefault, createRecording, forestContains, forestHasPanes, hideInForest, hidePane, insertPane, liftPane, moveAcross, movePane, paneTitle, paneTitles, parseForest, parseLayout, previewOwner, registerPlugins, showPane, viewFolders, type LayoutNode, type PaneBox } from "./layout"
+import {
+  commitMove,
+  contains,
+  createDefault,
+  createRecording,
+  forestContains,
+  forestHasPanes,
+  hideInForest,
+  hidePane,
+  idsOf,
+  insertPane,
+  liftPane,
+  moveAcross,
+  movePane,
+  paneTitle,
+  paneTitles,
+  parseForest,
+  parseLayout,
+  previewOwner,
+  registerPlugins,
+  showPane,
+  viewFolders,
+  withLocalRoot,
+  type LayoutNode,
+  type PaneBox,
+} from "./layout"
 
 describe("表示メニュー", () => {
   it("フォルダは既知のパネルだけで、どのパネルも一度は出る", () => {
@@ -319,9 +344,23 @@ describe("サブウィンドウの配置", () => {
     expect(forestContains(next, "wave")).toBe(true)
   })
 
+  it("無い窓の id でも、入れたパネルをその窓へ置く", () => {
+    const next = withLocalRoot({ root: { id: "wave" }, windows: [] }, "s1", { id: "file" })
+    expect(next.windows).toEqual([{ id: "s1", root: { id: "file" } }])
+    expect(contains(next.root, "file")).toBe(false)
+  })
+
   it("空の窓へ入れるとそのパネルだけになる", () => {
     const next = moveAcross({ root: { id: "file" }, windows: [{ id: "s1", root: null }] }, "main", "s1", "file", [], null, undefined, undefined, true)
     expect(next).toEqual({ root: null, windows: [{ id: "s1", root: { id: "file" } }] })
+  })
+
+  it("両方の木にあっても、移した先に1枚だけ残る", () => {
+    const next = moveAcross({ root: { id: "file" }, windows: [{ id: "s1", root: { axis: "h", ratio: 0.5, first: { id: "file" }, second: { id: "wave" } } }] }, "main", "s1", "file", ["wave"], "left", { width: 400, height: 200 }, { width: 120, height: 200 })
+    expect(contains(next?.root ?? null, "file")).toBe(false)
+    const placed = next?.windows[0]?.root
+    expect(placed ? idsOf(placed).filter((id) => id === "file") : []).toEqual(["file"])
+    expect(placed ? idsOf(placed).filter((id) => id === "wave") : []).toEqual(["wave"])
   })
 
   it("別の木の端へ入れると元の半分を超えない", () => {

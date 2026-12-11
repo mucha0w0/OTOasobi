@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { aimKey, armBox, halfBox, hitDrop, previewBox, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
+import { aimKey, armBox, halfBox, hitDrop, hostToView, previewBox, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
 
 const leaf: HitLeaf = { id: "wave", rect: { x: 0, y: 0, width: 400, height: 300 } }
 const outer: HitRegion = { ids: ["wave", "spec"], rect: { x: 0, y: 0, width: 400, height: 300 } }
@@ -10,6 +10,13 @@ function areaOverlap(a: ScreenBox, b: ScreenBox) {
   const height = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y)
   return width > 0 && height > 0
 }
+
+describe("ホストの座標", () => {
+  it("100% ではそのまま、画面の倍率だけ割る", () => {
+    expect(hostToView(120, 40, 1, 1)).toEqual({ x: 120, y: 40 })
+    expect(hostToView(150, 30, 1.5, 1)).toEqual({ x: 100, y: 20 })
+  })
+})
 
 describe("ドロップ先", () => {
   it("置き先が同じなら、印の鍵は変わらない", () => {

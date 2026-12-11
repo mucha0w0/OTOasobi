@@ -144,6 +144,10 @@ export function localRoot(forest: LayoutForest, windowId: string): LayoutNode | 
 
 export function withLocalRoot(forest: LayoutForest, windowId: string, root: LayoutNode | null): LayoutForest {
   if (windowId === "main") return { root, windows: forest.windows }
+  if (!forest.windows.some((item) => item.id === windowId)) {
+    if (!isSubWindowId(windowId)) return forest
+    return { root: forest.root, windows: [...forest.windows, { id: windowId, root }] }
+  }
   return { root: forest.root, windows: forest.windows.map((item) => (item.id === windowId ? { id: item.id, root } : item)) }
 }
 
@@ -262,8 +266,9 @@ export function insertPane(root: LayoutNode | null, draggedId: string, targetIds
 
 export function moveAcross(forest: LayoutForest, fromId: string, toId: string, paneId: string, targetIds: string[], edge: DockEdge | null, span?: DockSpan, draggedSize?: PaneBox, fill = false): LayoutForest | null {
   const source = localRoot(forest, fromId)
-  if (!source || !contains(source, paneId)) return null
-  const target = localRoot(forest, toId)
+  if (!source || !contains(source, paneId) || fromId === toId) return null
+  const cleared = hideInForest(forest, paneId)
+  const target = localRoot(cleared, toId)
   let inserted: LayoutNode
   if (!target) {
     if (!fill) return null
@@ -274,7 +279,7 @@ export function moveAcross(forest: LayoutForest, fromId: string, toId: string, p
   } else {
     return null
   }
-  return withLocalRoot(withLocalRoot(forest, fromId, hidePane(source, paneId)), toId, inserted)
+  return withLocalRoot(cleared, toId, inserted)
 }
 
 function splitEdge(edge: DockEdge, ratio: number, dragged: LayoutNode, host: LayoutNode): LayoutNode {

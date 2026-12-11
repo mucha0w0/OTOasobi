@@ -62,6 +62,8 @@ type Gesture = {
 }
 
 export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onResizing, hostDrag, away, incoming, onDragStart, apiRef }: Props) {
+  const hostDragRef = useRef(hostDrag)
+  hostDragRef.current = hostDrag
   const rootRef = useRef<HTMLDivElement>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
   const originRef = useRef<DOMRect | null>(null)
@@ -146,7 +148,7 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
       if (frameId !== 0) window.cancelAnimationFrame(frameId)
       point = { x: ev.clientX, y: ev.clientY }
       flush()
-      if (hostDrag) return
+      if (hostDragRef.current) return
       const current = dragRef.current
       dragRef.current = null
       document.documentElement.classList.remove("dragging")
@@ -178,7 +180,7 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     if (restore && current?.moving) onChange(current.origin, false)
   }
 
-  function finishAt(x: number, y: number) {
+  function finishAt(_x: number, _y: number) {
     const current = dragRef.current
     dragRef.current = null
     document.documentElement.classList.remove("dragging")
@@ -189,8 +191,7 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
       onResizing(false)
       return
     }
-    const hit = current.hits ? hitDrop(...current.hits, current.id, x, y) : null
-    const shown = hit ? withInsert(current, hit) : null
+    const shown = current.drop
     const span = current.dock && current.dock.width >= 1 && current.dock.height >= 1 ? { width: current.dock.width, height: current.dock.height } : undefined
     const next = commitMove(current.origin, current.id, shown?.edge && shown.targetIds.length ? shown.targetIds : null, shown?.edge ?? null, span)
     heldPane.current = null
