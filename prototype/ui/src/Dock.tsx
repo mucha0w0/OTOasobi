@@ -15,6 +15,8 @@ export type DockApi = {
   end: (restore: boolean) => void
   release: () => void
   follow: (x: number, y: number) => void
+  hoverForeign: (pane: string, x: number, y: number, width: number, height: number) => void
+  endForeign: () => void
 }
 
 type IncomingDrag = { pane: string; x: number; y: number; width: number; height: number }
@@ -72,6 +74,10 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
   const rootRef = useRef<HTMLDivElement>(null)
   const ghostRef = useRef<HTMLDivElement>(null)
   const ghostAt = useRef(0)
+  const foreignLive = useRef(false)
+  const foreignKey = useRef("")
+  const foreignPoint = useRef<{ pane: string; x: number; y: number; width: number; height: number } | null>(null)
+  const foreignFrame = useRef(0)
   const originRef = useRef<DOMRect | null>(null)
   const dragRef = useRef<DragSession | null>(null)
   const gesture = useRef<Gesture>({ splitter: false, frame: null, live: null })
@@ -286,13 +292,58 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     return { edge: hit.edge, targetIds: hit.targetIds, fill: false }
   }
 
-  if (apiRef) apiRef.current = { aimForeign, span, finishAt, end, release, follow }
+  // 名前は描画フレームに合わせる。予告の再描画は、当たりが変わったときだけ。
+  function hoverForeign(pane: string, x: number, y: number, width: number, height: number) {
+    foreignPoint.current = { pane, x, y, width, height }
+    if (foreignFrame.current !== 0) return
+    foreignFrame.current = window.requestAnimationFrame(flushForeign)
+  }
+
+  function flushForeign() {
+    foreignFrame.current = 0
+    const point = foreignPoint.current
+    if (!point) return
+    showGhost(point.x, point.y, paneTitle(point.pane))
+    const dock = rootRef.current?.getBoundingClientRect()
+    if (!dock) return
+    originRef.current = dock
+    const aim = foreignAimAt(dock, point, false)
+    const key = aimKey(aim)
+    if (foreignLive.current && key === foreignKey.current) return
+    const placed = foreignAimAt(dock, point, true)
+    foreignLive.current = true
+    foreignKey.current = key
+    setForeignAim(placed)
+  }
+
+  function foreignAimAt(dock: DOMRect, point: { pane: string; x: number; y: number; width: number; height: number }, place: boolean): DropAim | null {
+    if (!layout) {
+      const inside = point.x >= dock.left && point.y >= dock.top && point.x <= dock.right && point.y <= dock.bottom
+      return inside ? { edge: null, targetIds: [], highlight: { x: dock.left, y: dock.top, width: dock.width, height: dock.height }, arms: null, hot: true } : null
+    }
+    const hits = filledHits(layout, dock)
+    const hit = foreignPreview(hitDrop(hits[0], hits[1], point.pane, point.x, point.y))
+    if (!place || !hit?.edge) return hit
+    const rect = insertedForeignRect(layout, point.pane, hit.targetIds, hit.edge, { width: dock.width, height: dock.height }, { width: point.width, height: point.height })
+    const highlight = rect ? { x: dock.left + rect.x, y: dock.top + rect.y, width: rect.width, height: rect.height } : hit.highlight
+    return { ...hit, highlight }
+  }
+
+  function endForeign() {
+    if (foreignFrame.current !== 0) window.cancelAnimationFrame(foreignFrame.current)
+    foreignFrame.current = 0
+    foreignPoint.current = null
+    if (!foreignLive.current) return
+    foreignLive.current = false
+    foreignKey.current = ""
+    if (!dragRef.current?.moving) dismissGhost()
+    setForeignAim(null)
+  }
+
+  if (apiRef) apiRef.current = { aimForeign, span, finishAt, end, release, follow, hoverForeign, endForeign }
 
   useLayoutEffect(() => {
-    if (incoming && !away) {
-      showGhost(incoming.x, incoming.y, paneTitle(incoming.pane))
-      return
-    }
+    if (foreignLive.current && !away) return
     if (away) {
       dismissGhost()
       const current = dragRef.current
@@ -307,6 +358,7 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
   }, [away, incoming])
 
   useEffect(() => {
+    if (foreignLive.current) return
     if (away || !incoming) {
       setForeignAim(null)
       return
@@ -330,7 +382,7 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     setForeignAim({ ...hit, highlight })
   }, [incoming, away, layout])
 
-  const preview = away ? null : incoming ? foreignAim : localAim
+  const preview = away ? null : (foreignAim ?? localAim)
   const origin = originRef.current
   return (
     <div ref={rootRef} data-dock-root="" className="relative h-full min-h-0 min-w-0 overflow-hidden bg-[var(--bg)]">

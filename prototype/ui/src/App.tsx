@@ -924,15 +924,17 @@ export function App() {
       return
     }
     if (event.window === page.id && event.from !== page.id) {
-      setIncoming({ pane: event.pane, x: at.x, y: at.y, width: event.width, height: event.height })
       setDragAway(false)
+      dockApi.current?.hoverForeign(event.pane, at.x, at.y, event.width, event.height)
       return
     }
     setIncoming(null)
+    dockApi.current?.endForeign()
   }
 
   function onPaneDrop(event: { window: string; x: number; y: number; pane: string; width: number; height: number; from: string; gen: number }) {
     setIncoming(null)
+    dockApi.current?.endForeign()
     const stale = event.gen > 0 && event.gen <= dragEndedAt(event.from)
     if (event.gen > 0) dragEnded.current.set(event.from, event.gen)
     if (stale) return
@@ -968,6 +970,7 @@ export function App() {
     if (event.gen > 0) dragGate.current = closeDrag(dragGate.current, event.gen)
     setDragAway(false)
     setIncoming(null)
+    dockApi.current?.endForeign()
     if (!mine) {
       if (dragging.current && dragGate.current.closed) dragging.current = false
       return

@@ -591,7 +591,7 @@ sealed partial class HostSession
         if (_dragTimer != null)
             return;
         _dragTimer = _queue.CreateTimer();
-        _dragTimer.Interval = TimeSpan.FromMilliseconds(16);
+        _dragTimer.Interval = TimeSpan.FromMilliseconds(8);
         _dragTimer.IsRepeating = true;
         _dragTimer.Tick += (_, _) => TrackDrag();
     }
