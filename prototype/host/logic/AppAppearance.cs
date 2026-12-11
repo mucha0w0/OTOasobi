@@ -111,7 +111,8 @@ readonly record struct AppAppearanceState(
     bool LockPanels = false,
     PanelStartup StartupPanels = PanelStartup.None,
     string StartupTemplate = "",
-    string[]? ExplorerFiles = null);
+    string[]? ExplorerFiles = null,
+    string SpecPalette = SpecPalettes.Default);
 
 // 配布画面の全体倍率。50% から 200% まで、10% 刻み。
 static class UiScale
@@ -128,6 +129,17 @@ static class UiScale
         if (stepped > 2)
             return 2;
         return stepped;
+    }
+}
+
+static class SpecPalettes
+{
+    public const string Default = "flame";
+
+    public static string Parse(string? text)
+    {
+        var name = text?.Trim().ToLowerInvariant();
+        return name is "flame" or "plasma" or "forest" or "sea" or "heat" or "gray" ? name : Default;
     }
 }
 
@@ -288,7 +300,8 @@ static class AppAppearanceStore
             file?.LockPanels == true,
             PanelStartupText.Parse(file?.StartupPanels),
             file?.StartupTemplate?.Trim() ?? "",
-            ExplorerFileSet.Normalize(file?.ExplorerFiles));
+            ExplorerFileSet.Normalize(file?.ExplorerFiles),
+            SpecPalettes.Parse(file?.SpecPalette));
     }
 
     public static void Write(string path, AppAppearanceState state)
@@ -302,6 +315,7 @@ static class AppAppearanceStore
             StartupPanels = PanelStartupText.FileName(state.StartupPanels),
             StartupTemplate = state.StartupTemplate,
             ExplorerFiles = state.ExplorerFiles,
+            SpecPalette = state.SpecPalette,
         }, JsonFiles.OptionsIgnoringNull);
     }
 
@@ -320,6 +334,8 @@ static class AppAppearanceStore
         public string? StartupTemplate { get; set; }
 
         public string[]? ExplorerFiles { get; set; }
+
+        public string? SpecPalette { get; set; }
     }
 }
 
@@ -339,6 +355,8 @@ static class AppAppearance
 
     public static string[] ExplorerFiles { get; private set; } = ["wav"];
 
+    public static string SpecPalette { get; private set; } = SpecPalettes.Default;
+
     public static event Action? Changed;
 
     public static void Load()
@@ -351,6 +369,7 @@ static class AppAppearance
         StartupPanels = state.StartupPanels;
         StartupTemplate = state.StartupTemplate;
         ExplorerFiles = state.ExplorerFiles ?? ["wav"];
+        SpecPalette = state.SpecPalette;
     }
 
     public static void SaveTheme(AppThemeChoice theme)
@@ -406,6 +425,15 @@ static class AppAppearance
         AppAppearanceStore.Write(AppPaths.AppearanceFile, Current());
     }
 
+    public static void SaveSpecPalette(string? palette)
+    {
+        palette = SpecPalettes.Parse(palette);
+        if (SpecPalette == palette)
+            return;
+        SpecPalette = palette;
+        AppAppearanceStore.Write(AppPaths.AppearanceFile, Current());
+    }
+
     static bool SameFiles(string[] left, string[] right)
     {
         if (left.Length != right.Length)
@@ -419,7 +447,7 @@ static class AppAppearance
         return true;
     }
 
-    static AppAppearanceState Current() => new(Theme, Accent, Scale, LockPanels, StartupPanels, StartupTemplate, ExplorerFiles);
+    static AppAppearanceState Current() => new(Theme, Accent, Scale, LockPanels, StartupPanels, StartupTemplate, ExplorerFiles, SpecPalette);
 
     public static void RaiseChanged() => Changed?.Invoke();
 }

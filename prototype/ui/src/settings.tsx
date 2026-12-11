@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { IconButton, IconDown, IconPen, IconTrash, IconUp } from "./IconButton"
 import { paneTitles } from "./layout"
 import { explorerFileKinds, type DeviceInfo, type ExplorerFileKind, type StartupPanels, type WavConvert } from "./protocol"
+import { specPaletteGradient, specPaletteLabel, specPalettes } from "./specTone"
 import type { ThemeChoice } from "./theme"
 
 export type SettingsTab = {
@@ -73,6 +74,8 @@ const themes = [
 type PaneModel = {
   explorerFiles: ExplorerFileKind[]
   onExplorerFiles: (next: ExplorerFileKind[]) => void
+  specPalette: string
+  onSpecPalette: (id: string) => void
 }
 
 export function settingsTabs(look: LookModel, io: IoModel, templates: TemplateModel, panes: PaneModel): SettingsTab[] {
@@ -352,7 +355,7 @@ function deleteHeading(pending: { group: string; title: string }) {
   return `${pending.title}のプリセットを削除`
 }
 
-function PaneSettings({ explorerFiles, onExplorerFiles }: PaneModel) {
+function PaneSettings({ explorerFiles, onExplorerFiles, specPalette, onSpecPalette }: PaneModel) {
   return (
     <div className="flex flex-col gap-4 text-sm">
       {Object.entries(paneTitles).map(([id, title]) => (
@@ -376,6 +379,20 @@ function PaneSettings({ explorerFiles, onExplorerFiles }: PaneModel) {
                 ))}
               </fieldset>
             </>
+          ) : id === "spec" ? (
+            <div className="grid gap-2">
+              <label className="grid gap-1">
+                <span>色</span>
+                <select className="field w-full" aria-label="色" value={specPalette} onChange={(event) => onSpecPalette(event.target.value)}>
+                  {specPalettes.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <div className="h-6 rounded border border-[var(--line)]" style={{ background: specPaletteGradient(specPalette) }} role="img" aria-label={specPaletteLabel(specPalette)} />
+            </div>
           ) : null}
         </Setting>
       ))}

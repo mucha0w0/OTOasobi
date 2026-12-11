@@ -30,7 +30,7 @@ import {
   strokeFrq,
 } from "./frqRoll"
 import type { FrqSpecEvent, FrqViewEvent, PageCommand } from "./protocol"
-import { specImage, specSensitivity } from "./specTone"
+import { currentSpecPalette, specImage, specSensitivity } from "./specTone"
 
 function localFrame(origin: HTMLDivElement, clientX: number, scrollLeft: number, pixels: number, length: number) {
   const rect = origin.getBoundingClientRect()
@@ -359,7 +359,7 @@ export function FrqEditor({ view, spec, fileName, folder, send, appearance }: { 
     const keyHeight = (high - span.low + 1) * row
     const sheetWidth = Math.max(1, Math.round(displayWidth))
     const sensitivity = specSensitivity(specLevel)
-    const key = `${background.name}:${background.specColumns}:${background.specRows}:${span.low}:${high}:${background.fmin}:${background.fmax}:${keyHeight}:${sheetWidth}:${sensitivity}`
+    const key = `${currentSpecPalette()}:${background.name}:${background.specColumns}:${background.specRows}:${span.low}:${high}:${background.fmin}:${background.fmax}:${keyHeight}:${sheetWidth}:${sensitivity}`
     const cached = specSheet.current
     if (cached?.key === key) return cached.canvas
     const image = specImage(background.indices, background.specColumns, background.specRows, sensitivity)

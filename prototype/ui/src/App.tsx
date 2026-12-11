@@ -45,6 +45,7 @@ import { createPointerBus } from "./ruler"
 import type { GuideFileState } from "./SidePanels"
 import type { PhoneSpan } from "./spans"
 import { applyHost } from "./applyHost"
+import { installSpecPalette, parseSpecPalette, type SpecPaletteId } from "./specTone"
 import { EditorView } from "./EditorView"
 import { presetListFallback, type KeptPicture } from "./previewKeep"
 import { useRecNav } from "./useRecNav"
@@ -120,6 +121,7 @@ export function App() {
   const [scale, setScale] = useState(() => uiScale(Number.parseFloat(document.documentElement.style.zoom)))
   const [lockPanels, setLockPanels] = useState(() => document.documentElement.dataset.panelsLocked === "1")
   const [explorerFiles, setExplorerFiles] = useState<ExplorerFileKind[]>(["wav"])
+  const [specPalette, setSpecPalette] = useState<SpecPaletteId>("flame")
   const [startupPanels, setStartupPanels] = useState<StartupPanels>("none")
   const [startupTemplate, setStartupTemplate] = useState("")
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches)
@@ -255,7 +257,7 @@ export function App() {
   if (!snapRef.current) {
     snapRef.current = {
       ...emptySnapshot(),
-      appearance: { theme, accent: null, scale, lockPanels, startupPanels, startupTemplate, explorerFiles },
+      appearance: { theme, accent: null, scale, lockPanels, startupPanels, startupTemplate, explorerFiles, specPalette },
       monitor,
       rec: { note, semitones, speed, volume, countBeats, countBeatsAfter, bpm, moras, moraBeats, advance, useGuide, analyzeAfter, recStartAfter, recEndBefore },
     }
@@ -825,8 +827,8 @@ export function App() {
     setTemplateOpen(true)
   }
 
-  function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels, nextStartup = startupPanels, nextTemplate = startupTemplate, nextFiles = explorerFiles) {
-    sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock, startupPanels: nextStartup, startupTemplate: nextTemplate, explorerFiles: nextFiles })
+  function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels, nextStartup = startupPanels, nextTemplate = startupTemplate, nextFiles = explorerFiles, nextSpec = specPalette) {
+    sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock, startupPanels: nextStartup, startupTemplate: nextTemplate, explorerFiles: nextFiles, specPalette: nextSpec })
   }
 
   function chooseStartup(mode: StartupPanels, template = startupTemplate) {
@@ -863,6 +865,12 @@ export function App() {
   function chooseExplorerFiles(next: ExplorerFileKind[]) {
     setExplorerFiles(next)
     sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, next)
+  }
+
+  function chooseSpecPalette(value: string) {
+    const next = parseSpecPalette(value)
+    setSpecPalette(next)
+    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, explorerFiles, next)
   }
 
   function togglePane(id: string) {
@@ -1043,6 +1051,7 @@ export function App() {
       setLockPanels(next.lockPanels)
       applyPanelsLocked(next.lockPanels)
       setExplorerFiles(next.explorerFiles)
+      setSpecPalette(next.specPalette)
       setStartupPanels(next.startupPanels)
       setStartupTemplate(next.startupTemplate)
       accentCustom.current = next.accent != null
@@ -1221,6 +1230,7 @@ export function App() {
       applyPageScale,
       setLockPanels,
       setExplorerFiles,
+      setSpecPalette,
       applyPanelsLocked,
       setStartupPanels,
       setStartupTemplate,
@@ -1304,7 +1314,8 @@ export function App() {
   }, [fileName, names])
   const recNext = recLine && recIndex != null ? (recList?.lines[nextShown(recIndex)]?.sing ?? "") : ""
   const recOutside = !recLine && (recList?.outside.some((name) => sameName(name, fileName)) ?? false) ? fileName : ""
-  const appearance = `${resolved}-${accentPaint.fill}-${scale}`
+  installSpecPalette(specPalette)
+  const appearance = `${resolved}-${accentPaint.fill}-${scale}-${specPalette}`
   const layoutTemplates = templates ?? [
     { name: "初期配置", builtIn: true },
     { name: "録音", builtIn: true },
@@ -1439,6 +1450,8 @@ export function App() {
       lockPanels={lockPanels}
       explorerFiles={explorerFiles}
       chooseExplorerFiles={chooseExplorerFiles}
+      specPalette={specPalette}
+      chooseSpecPalette={chooseSpecPalette}
       startupPanels={startupPanels}
       startupTemplate={startupTemplate}
       chooseStartup={chooseStartup}

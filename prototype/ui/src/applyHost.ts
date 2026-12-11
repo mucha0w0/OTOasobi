@@ -4,6 +4,7 @@ import { emptyFilePick, pruneFilePick, sameName, type FilePick } from "./filePic
 import type { FileListHandle } from "./FileList"
 import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
 import { absorbBank, absorbEffects, absorbOto, absorbPrefix, emptyHistory, emptySnapshot, pushStep, type EditSnapshot, type History, type PendingEdit } from "./history"
+import { installSpecPalette } from "./specTone"
 import { insertSheetRow, withoutRows } from "./otoSheet"
 import { createDefault, parseLayout, pluginPaneId, registerPlugins, type LayoutForest } from "./layout"
 import { firstRecRow, type ListPane } from "./listSelect"
@@ -124,6 +125,7 @@ export type HostApply = {
   applyPageScale: (scale: number) => void
   setLockPanels: Dispatch<SetStateAction<boolean>>
   setExplorerFiles: Dispatch<SetStateAction<ExplorerFileKind[]>>
+  setSpecPalette: Dispatch<SetStateAction<import("./protocol").SpecPaletteId>>
   setStartupPanels: Dispatch<SetStateAction<StartupPanels>>
   setStartupTemplate: Dispatch<SetStateAction<string>>
   applyPanelsLocked: (locked: boolean) => void
@@ -431,6 +433,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
           startupPanels: event.startupPanels,
           startupTemplate: event.startupTemplate,
           explorerFiles: event.explorerFiles,
+          specPalette: event.specPalette,
         },
       }
       ctx.setTheme(event.theme)
@@ -439,6 +442,8 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       ctx.setLockPanels(event.lockPanels)
       ctx.applyPanelsLocked(event.lockPanels)
       ctx.setExplorerFiles(event.explorerFiles)
+      installSpecPalette(event.specPalette)
+      ctx.setSpecPalette(event.specPalette)
       ctx.setStartupPanels(event.startupPanels)
       ctx.setStartupTemplate(event.startupTemplate)
       if (event.accent) {

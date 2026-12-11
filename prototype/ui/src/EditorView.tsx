@@ -167,6 +167,7 @@ export type EditorProps = {
   bindPlugin: (id: string, send: ((reply: PluginReply) => void) | null) => void
   lockPanels: boolean
   explorerFiles: ExplorerFileKind[]
+  specPalette: string
   startupPanels: StartupPanels
   startupTemplate: string
   chooseStartup: (mode: StartupPanels, template?: string) => void
@@ -232,6 +233,7 @@ export type EditorProps = {
   chooseScale: (value: number) => void
   chooseLock: (value: boolean) => void
   chooseExplorerFiles: (next: ExplorerFileKind[]) => void
+  chooseSpecPalette: (id: string) => void
   accentCustom: { current: boolean }
   sendAppearance: (nextTheme: ThemeChoice, nextAccent: string | null, nextScale?: number, nextLock?: boolean) => void
   inputs: import("./protocol").DeviceInfo[]
@@ -366,6 +368,7 @@ export function EditorView(props: EditorProps) {
     bindPlugin,
     lockPanels,
     explorerFiles,
+    specPalette,
     startupPanels,
     startupTemplate,
     chooseStartup,
@@ -431,6 +434,7 @@ export function EditorView(props: EditorProps) {
     chooseScale,
     chooseLock,
     chooseExplorerFiles,
+    chooseSpecPalette,
     accentCustom,
     sendAppearance,
     inputs,
@@ -1071,7 +1075,7 @@ export function EditorView(props: EditorProps) {
               onDelete: (group, name) => sendCatalog(group, { op: "delete", name }),
               onMove: (group, name, to) => sendCatalog(group, { op: "move", name, to }),
             },
-            { explorerFiles, onExplorerFiles: chooseExplorerFiles },
+            { explorerFiles, onExplorerFiles: chooseExplorerFiles, specPalette, onSpecPalette: chooseSpecPalette },
           )}
           onClose={() => setSettings(false)}
         />

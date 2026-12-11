@@ -1,4 +1,6 @@
-const stops: ReadonlyArray<readonly [number, number, number]> = [
+type SpecStop = readonly [number, number, number]
+
+const flameStops: readonly SpecStop[] = [
   [0, 0, 4],
   [28, 16, 68],
   [79, 18, 123],
@@ -10,6 +12,96 @@ const stops: ReadonlyArray<readonly [number, number, number]> = [
   [252, 253, 191],
 ]
 
+export const specPalettes = [
+  { id: "flame", label: "炎", stops: flameStops },
+  {
+    id: "plasma",
+    label: "プラズマ",
+    stops: [
+      [13, 8, 135],
+      [84, 2, 163],
+      [139, 10, 165],
+      [185, 50, 137],
+      [219, 92, 104],
+      [244, 136, 73],
+      [254, 188, 43],
+      [240, 249, 33],
+    ] as const,
+  },
+  {
+    id: "forest",
+    label: "森",
+    stops: [
+      [68, 1, 84],
+      [72, 36, 117],
+      [64, 67, 135],
+      [52, 94, 141],
+      [41, 120, 142],
+      [32, 144, 140],
+      [34, 167, 132],
+      [68, 190, 112],
+      [121, 209, 81],
+      [189, 223, 38],
+      [253, 231, 37],
+    ] as const,
+  },
+  {
+    id: "sea",
+    label: "海",
+    stops: [
+      [4, 8, 28],
+      [12, 36, 92],
+      [16, 78, 148],
+      [24, 124, 184],
+      [64, 176, 204],
+      [168, 220, 224],
+      [244, 252, 255],
+    ] as const,
+  },
+  {
+    id: "heat",
+    label: "熱",
+    stops: [
+      [0, 0, 0],
+      [180, 0, 0],
+      [255, 80, 0],
+      [255, 200, 0],
+      [255, 255, 180],
+      [255, 255, 255],
+    ] as const,
+  },
+  {
+    id: "gray",
+    label: "グレー",
+    stops: [
+      [0, 0, 0],
+      [255, 255, 255],
+    ] as const,
+  },
+] as const
+
+export type SpecPaletteId = (typeof specPalettes)[number]["id"]
+
+export function parseSpecPalette(id: string): SpecPaletteId {
+  const name = id.trim().toLowerCase()
+  return specPalettes.some((item) => item.id === name) ? (name as SpecPaletteId) : "flame"
+}
+
+export function specPaletteStops(id: string): readonly SpecStop[] {
+  return specPalettes.find((item) => item.id === parseSpecPalette(id))?.stops ?? flameStops
+}
+
+export function specPaletteLabel(id: string): string {
+  return specPalettes.find((item) => item.id === parseSpecPalette(id))?.label ?? "炎"
+}
+
+export function specPaletteGradient(id: string): string {
+  const stops = specPaletteStops(id)
+  const last = Math.max(1, stops.length - 1)
+  const parts = stops.map((rgb, index) => `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]}) ${(index / last) * 100}%`)
+  return `linear-gradient(90deg, ${parts.join(", ")})`
+}
+
 function rint(value: number) {
   const floor = Math.floor(value)
   const frac = value - floor
@@ -18,7 +110,7 @@ function rint(value: number) {
   return floor % 2 === 0 ? floor : floor + 1
 }
 
-export function toneLut(): Uint8ClampedArray {
+export function toneLut(stops: readonly SpecStop[] = flameStops): Uint8ClampedArray {
   const lut = new Uint8ClampedArray(256 * 3)
   const last = stops.length - 1
   for (let index = 0; index < 256; index++) {
@@ -35,8 +127,21 @@ export function toneLut(): Uint8ClampedArray {
   return lut
 }
 
-const lut = toneLut()
-const frames = new WeakMap<Uint8Array, ImageData>()
+let activePalette: SpecPaletteId = "flame"
+let lut = toneLut()
+let frames = new WeakMap<Uint8Array, ImageData>()
+
+export function currentSpecPalette(): SpecPaletteId {
+  return activePalette
+}
+
+export function installSpecPalette(id: string) {
+  const next = parseSpecPalette(id)
+  if (next === activePalette) return
+  activePalette = next
+  lut = toneLut(specPaletteStops(next))
+  frames = new WeakMap()
+}
 
 export function decodeBase64(value: string): Uint8Array {
   const binary = atob(value)

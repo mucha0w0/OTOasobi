@@ -960,6 +960,7 @@ sealed partial class HostSession : IDisposable
             startupPanels = PanelStartupText.FileName(AppAppearance.StartupPanels),
             startupTemplate = AppAppearance.StartupTemplate,
             explorerFiles = AppAppearance.ExplorerFiles,
+            specPalette = AppAppearance.SpecPalette,
         });
     }
 
@@ -994,6 +995,8 @@ sealed partial class HostSession : IDisposable
 
             AppAppearance.SaveExplorerFiles(kinds.ToArray());
         }
+        if (root.TryGetProperty("specPalette", out var specPalette) && specPalette.ValueKind == JsonValueKind.String)
+            AppAppearance.SaveSpecPalette(specPalette.GetString());
     }
 
     void StopEngines()

@@ -3,7 +3,7 @@ import { bitmapRatio, canvasContext, shouldReplaceBitmap } from "./bitmap"
 import { drawPeaks } from "./drawPeaks"
 import { cycleOtoFocus, focusedOwnsTime, hitOtoPoint } from "./otoHit"
 import { previewColumnLimit, previewRowLimit, timeAt, type OtoMark, type PreviewEvent } from "./protocol"
-import { specImage } from "./specTone"
+import { currentSpecPalette, specImage } from "./specTone"
 import { hitBoundary, moveBoundary, spanBoundaries, spanCaption, spanFill, spanTimesChanged, type PhoneSpan } from "./spans"
 import { xForTime, type PointerBus } from "./ruler"
 import { takeWheelSteps } from "./fileStep"
@@ -59,6 +59,7 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
   const pictureRef = useRef<HTMLCanvasElement>(null)
   const paintedRef = useRef<PreviewEvent | null>(null)
   const paintedSpecRef = useRef<Uint8Array | null>(null)
+  const paintedPalette = useRef("")
   const paintedSizeRef = useRef({ width: 0, height: 0, color: "" })
   const bindPicture = useCallback((node: HTMLCanvasElement | null) => {
     pictureRef.current = node
@@ -252,7 +253,8 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
     fitPicture(width, height, pictureNow)
     const color = getCss("--wave")
     canvas.style.imageRendering = "pixelated"
-    if (kind === "spec" && pictureNow !== null && pictureNow.indices.length > 0 && paintedSpecRef.current === pictureNow.indices && canvas.width > 0) return
+    const palette = kind === "spec" ? currentSpecPalette() : ""
+    if (kind === "spec" && pictureNow !== null && pictureNow.indices.length > 0 && paintedSpecRef.current === pictureNow.indices && paintedPalette.current === palette && canvas.width > 0) return
     const same = pictureNow !== null && kind !== "spec" && paintedRef.current === pictureNow && paintedSizeRef.current.color === color && paintedSizeRef.current.width === width && paintedSizeRef.current.height === height
     if (kind !== "loud" && same && canvas.width > 0) return
     const ctx = canvasContext(canvas)
@@ -265,6 +267,7 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
       drawNote(ctx, canvas.width, canvas.height, note)
       paintedRef.current = null
       paintedSpecRef.current = null
+      paintedPalette.current = ""
       paintedSizeRef.current = { width, height, color }
       return
     }
@@ -276,11 +279,13 @@ export function GraphBand({ kind, model, held, appearance, register, onRange, on
         ctx.fillStyle = getCss("--canvas")
         ctx.fillRect(0, 0, canvas.width, canvas.height)
         paintedSpecRef.current = null
+        paintedPalette.current = ""
       } else {
         canvas.width = image.width
         canvas.height = image.height
         ctx.putImageData(image, 0, 0)
         paintedSpecRef.current = pictureNow.indices
+        paintedPalette.current = palette
       }
     } else if (kind === "wave" || kind === "oto") {
       resizeSurface(canvas, width, height)

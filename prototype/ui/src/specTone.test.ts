@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest"
-import { decodeBase64, shapeTone, specSensitivity, toneLut } from "./specTone"
+import { afterEach, describe, expect, it } from "vitest"
+import { currentSpecPalette, decodeBase64, installSpecPalette, parseSpecPalette, shapeTone, specPaletteStops, specSensitivity, toneLut } from "./specTone"
 
 describe("スペクトログラムの色", () => {
+  afterEach(() => installSpecPalette("flame"))
+
   it("端の色はグラデーションの端と同じ", () => {
     const lut = toneLut()
     expect([...lut.slice(0, 3)]).toEqual([0, 0, 4])
@@ -22,5 +24,17 @@ describe("スペクトログラムの色", () => {
     expect(shapeTone(255, 0.25)).toBe(255)
     expect(shapeTone(64, specSensitivity(1))).toBeGreaterThan(64)
     expect(shapeTone(64, specSensitivity(0))).toBeLessThan(64)
+  })
+
+  it("選んだパレットで端の色が替わる", () => {
+    expect(parseSpecPalette("nope")).toBe("flame")
+    expect(parseSpecPalette("SEA")).toBe("sea")
+    const gray = toneLut(specPaletteStops("gray"))
+    expect([...gray.slice(0, 3)]).toEqual([0, 0, 0])
+    expect([...gray.slice(255 * 3, 256 * 3)]).toEqual([255, 255, 255])
+    installSpecPalette("gray")
+    expect(currentSpecPalette()).toBe("gray")
+    installSpecPalette("flame")
+    expect(currentSpecPalette()).toBe("flame")
   })
 })
