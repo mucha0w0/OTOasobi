@@ -5,7 +5,12 @@ import { isSelectedKey, listScrollTop, listWindow, selectedKeys } from "./listWi
 import { aliasText } from "./otoSheet"
 import type { OtoMark } from "./protocol"
 
-type PickItem = { id: string; label: string; selectKey: string }
+type PickItem = { id: string; label: string; title?: string; selectKey: string }
+
+export function fileListLabel(name: string, showWav: boolean): string {
+  if (showWav) return name
+  return name.replace(/\.wav$/i, "")
+}
 
 type PickProps = {
   count: number
@@ -139,7 +144,7 @@ const PickList = forwardRef<FileListHandle, PickProps>(function PickList({ count
               }}
               type="button"
               data-idle={idle}
-              title={item.label}
+              title={item.title ?? item.label}
               aria-current={marked ? "true" : undefined}
               aria-selected={picked || marked}
               className={marked ? currentClass : idle}
@@ -186,16 +191,17 @@ type FileProps = {
   current: string
   onSelect: (name: string, shift: boolean, ctrl: boolean) => void
   onSelectAll: () => void
+  showWav: boolean
 }
 
-export const FileList = forwardRef<FileListHandle, FileProps>(function FileList({ folder, names, selected, current, onSelect, onSelectAll }, ref) {
+export const FileList = forwardRef<FileListHandle, FileProps>(function FileList({ folder, names, selected, current, onSelect, onSelectAll, showWav }, ref) {
   return (
     <PickList
       ref={ref}
       count={names.length}
       at={(index) => {
         const name = names[index] ?? ""
-        return { id: name, label: name, selectKey: name }
+        return { id: name, label: fileListLabel(name, showWav), title: name, selectKey: name }
       }}
       indexOf={(id) => names.findIndex((name) => sameName(name, id))}
       empty={folder ? "WAV はありません" : ""}

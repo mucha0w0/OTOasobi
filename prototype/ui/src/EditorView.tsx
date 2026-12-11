@@ -166,6 +166,7 @@ export type EditorProps = {
   scale: number
   bindPlugin: (id: string, send: ((reply: PluginReply) => void) | null) => void
   lockPanels: boolean
+  showWav: boolean
   explorerFiles: ExplorerFileKind[]
   specPalette: string
   startupPanels: StartupPanels
@@ -232,6 +233,7 @@ export type EditorProps = {
   chooseAccent: (value: string) => void
   chooseScale: (value: number) => void
   chooseLock: (value: boolean) => void
+  chooseShowWav: (on: boolean) => void
   chooseExplorerFiles: (next: ExplorerFileKind[]) => void
   chooseSpecPalette: (id: string) => void
   accentCustom: { current: boolean }
@@ -367,6 +369,7 @@ export function EditorView(props: EditorProps) {
     scale,
     bindPlugin,
     lockPanels,
+    showWav,
     explorerFiles,
     specPalette,
     startupPanels,
@@ -433,6 +436,7 @@ export function EditorView(props: EditorProps) {
     chooseAccent,
     chooseScale,
     chooseLock,
+    chooseShowWav,
     chooseExplorerFiles,
     chooseSpecPalette,
     accentCustom,
@@ -508,7 +512,7 @@ export function EditorView(props: EditorProps) {
             ids={openPaneIds(layout ? idsOf(layout) : [], heldPane.current)}
             render={(id) => {
               if (id === "explorer") return <Explorer folder={folder} voice={voice} tree={tree} shown={explorerFiles} current={pick.active} onFile={openExplorerFile} onSelect={(name) => sendRef.current({ type: "voice", name })} />
-              if (id === "file") return <FileList ref={fileListRef} folder={folder} names={names} selected={pick.selected} current={pick.active} onSelect={clickFile} onSelectAll={selectAllFiles} />
+              if (id === "file") return <FileList ref={fileListRef} folder={folder} names={names} selected={pick.selected} current={pick.active} onSelect={clickFile} onSelectAll={selectAllFiles} showWav={showWav} />
               if (id === "aliasList") return <AliasList ref={aliasListRef} folder={folder} rows={aliasRows} selected={pick.selected} current={aliasCurrent} onSelect={clickAlias} onSelectAll={selectAllFiles} />
               if (id in graphKinds)
                 return (
@@ -1075,7 +1079,7 @@ export function EditorView(props: EditorProps) {
               onDelete: (group, name) => sendCatalog(group, { op: "delete", name }),
               onMove: (group, name, to) => sendCatalog(group, { op: "move", name, to }),
             },
-            { explorerFiles, onExplorerFiles: chooseExplorerFiles, specPalette, onSpecPalette: chooseSpecPalette },
+            { showWav, onShowWav: chooseShowWav, explorerFiles, onExplorerFiles: chooseExplorerFiles, specPalette, onSpecPalette: chooseSpecPalette },
           )}
           onClose={() => setSettings(false)}
         />

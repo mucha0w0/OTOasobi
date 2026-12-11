@@ -105,7 +105,7 @@ export type PageCommand =
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "move"; name: string; to: "up" | "down" }
   | { type: "recentFile"; group: "recLists" | "guides"; op: "delete"; path: string }
   | { type: "recentFile"; group: "recLists" | "guides"; op: "move"; path: string; to: "up" | "down" }
-  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId }
+  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId }
   | { type: "update"; op: "check" | "apply" | "file" | "folder" }
   | { type: "about" }
   | { type: "oto"; op: "mode"; mode: string }
@@ -216,7 +216,7 @@ export type HostEvent =
   | { type: "templates"; items: LayoutTemplateItem[] }
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
-  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId }
+  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId }
   | { type: "update"; phase: "prompt" | "current" | "unavailable" | "progress" | "done" | "failed"; title: string; body: string }
   | { type: "about"; version: string; engine: string }
   | SavedEvent
@@ -761,6 +761,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         lockPanels: value.lockPanels === true,
         startupPanels: value.startupPanels === "restore" || value.startupPanels === "template" ? value.startupPanels : "none",
         startupTemplate: typeof value.startupTemplate === "string" ? value.startupTemplate : "",
+        showWav: value.showWav !== false,
         explorerFiles: readExplorerFiles(value.explorerFiles),
         specPalette: parseSpecPalette(typeof value.specPalette === "string" ? value.specPalette : ""),
       }

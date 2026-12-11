@@ -73,6 +73,7 @@ public class AppearanceTests
             Assert.Equal(new RgbColor(0xE8, 0x5D, 0x04), loaded.Accent);
             Assert.Equal(1.5, loaded.Scale);
             Assert.False(loaded.LockPanels);
+            Assert.True(loaded.ShowWav);
             Assert.Equal(["wav"], loaded.ExplorerFiles ?? []);
             Assert.Equal("flame", loaded.SpecPalette);
 
@@ -87,13 +88,17 @@ public class AppearanceTests
             Assert.False(loaded.LockPanels);
             Assert.Equal(PanelStartup.None, loaded.StartupPanels);
             Assert.Equal("", loaded.StartupTemplate);
+            Assert.True(loaded.ShowWav);
             Assert.Equal(["wav"], loaded.ExplorerFiles ?? []);
+
+            File.WriteAllText(path, """{ "theme": "light", "showWav": false }""");
+            Assert.False(AppAppearanceStore.Read(path).ShowWav);
 
             File.WriteAllText(path, """{ "theme": "light", "specPalette": " SEA " }""");
             Assert.Equal("sea", AppAppearanceStore.Read(path).SpecPalette);
             File.WriteAllText(path, """{ "theme": "light", "specPalette": "nope" }""");
             Assert.Equal("flame", AppAppearanceStore.Read(path).SpecPalette);
-            AppAppearanceStore.Write(path, new AppAppearanceState(AppThemeChoice.Light, null, 1, false, PanelStartup.None, "", null, "gray"));
+            AppAppearanceStore.Write(path, new AppAppearanceState(AppThemeChoice.Light, null, 1, false, PanelStartup.None, "", true, null, "gray"));
             Assert.Equal("gray", AppAppearanceStore.Read(path).SpecPalette);
 
             File.WriteAllText(path, """{ "theme": "light", "explorerFiles": [".FRQ", "wav", "exe", "txt"] }""");

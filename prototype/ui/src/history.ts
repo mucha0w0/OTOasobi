@@ -56,6 +56,7 @@ export type AppearanceSnapshot = {
   lockPanels: boolean
   startupPanels: StartupPanels
   startupTemplate: string
+  showWav: boolean
   explorerFiles: ExplorerFileKind[]
   specPalette: SpecPaletteId
 }
@@ -112,7 +113,7 @@ export function emptySnapshot(): EditSnapshot {
     effects: null,
     bank: null,
     prefix: [],
-    appearance: { theme: "system", accent: null, scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "", explorerFiles: ["wav"], specPalette: "flame" },
+    appearance: { theme: "system", accent: null, scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "", showWav: true, explorerFiles: ["wav"], specPalette: "flame" },
     devices: { inputId: "", outputId: "" },
     wav: { mono: true, rate: true, bits: true, dc: false },
     monitor: false,
@@ -337,7 +338,7 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
     case "appearance":
       return {
         ...snapshot,
-        appearance: { theme: command.theme, accent: command.accent, scale: command.scale, lockPanels: command.lockPanels, startupPanels: command.startupPanels, startupTemplate: command.startupTemplate, explorerFiles: [...command.explorerFiles], specPalette: command.specPalette },
+        appearance: { theme: command.theme, accent: command.accent, scale: command.scale, lockPanels: command.lockPanels, startupPanels: command.startupPanels, startupTemplate: command.startupTemplate, showWav: command.showWav, explorerFiles: [...command.explorerFiles], specPalette: command.specPalette },
       }
     case "setDevices":
       return { ...snapshot, devices: { inputId: command.inputId, outputId: command.outputId } }
@@ -1028,6 +1029,7 @@ function describeAppearance(command: Extract<PageCommand, { type: "appearance" }
     command.lockPanels !== current.lockPanels ? "lockPanels" : "",
     command.startupPanels !== current.startupPanels ? "startupPanels" : "",
     command.startupTemplate !== current.startupTemplate ? "startupTemplate" : "",
+    command.showWav !== current.showWav ? "showWav" : "",
     command.explorerFiles.join() !== current.explorerFiles.join() ? "explorerFiles" : "",
     command.specPalette !== current.specPalette ? "specPalette" : "",
   ].filter((item) => item.length > 0)
@@ -1045,6 +1047,7 @@ function describeAppearance(command: Extract<PageCommand, { type: "appearance" }
         lockPanels: current.lockPanels,
         startupPanels: current.startupPanels,
         startupTemplate: current.startupTemplate,
+        showWav: current.showWav,
         explorerFiles: [...current.explorerFiles],
         specPalette: current.specPalette,
       },

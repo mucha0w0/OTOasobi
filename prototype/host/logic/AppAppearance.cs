@@ -57,7 +57,6 @@ static class PanelStartupText
     };
 }
 
-
 // エクスプローラーに出す拡張子。未設定は wav だけ。空の配列は何も出さない。
 static class ExplorerFileSet
 {
@@ -111,6 +110,7 @@ readonly record struct AppAppearanceState(
     bool LockPanels = false,
     PanelStartup StartupPanels = PanelStartup.None,
     string StartupTemplate = "",
+    bool ShowWav = true,
     string[]? ExplorerFiles = null,
     string SpecPalette = SpecPalettes.Default);
 
@@ -300,6 +300,7 @@ static class AppAppearanceStore
             file?.LockPanels == true,
             PanelStartupText.Parse(file?.StartupPanels),
             file?.StartupTemplate?.Trim() ?? "",
+            file?.ShowWav != false,
             ExplorerFileSet.Normalize(file?.ExplorerFiles),
             SpecPalettes.Parse(file?.SpecPalette));
     }
@@ -314,6 +315,7 @@ static class AppAppearanceStore
             LockPanels = state.LockPanels,
             StartupPanels = PanelStartupText.FileName(state.StartupPanels),
             StartupTemplate = state.StartupTemplate,
+            ShowWav = state.ShowWav,
             ExplorerFiles = state.ExplorerFiles,
             SpecPalette = state.SpecPalette,
         }, JsonFiles.OptionsIgnoringNull);
@@ -332,6 +334,8 @@ static class AppAppearanceStore
         public string? StartupPanels { get; set; }
 
         public string? StartupTemplate { get; set; }
+
+        public bool ShowWav { get; set; } = true;
 
         public string[]? ExplorerFiles { get; set; }
 
@@ -357,6 +361,8 @@ static class AppAppearance
 
     public static string SpecPalette { get; private set; } = SpecPalettes.Default;
 
+    public static bool ShowWav { get; private set; } = true;
+
     public static event Action? Changed;
 
     public static void Load()
@@ -368,6 +374,7 @@ static class AppAppearance
         LockPanels = state.LockPanels;
         StartupPanels = state.StartupPanels;
         StartupTemplate = state.StartupTemplate;
+        ShowWav = state.ShowWav;
         ExplorerFiles = state.ExplorerFiles ?? ["wav"];
         SpecPalette = state.SpecPalette;
     }
@@ -415,6 +422,13 @@ static class AppAppearance
         AppAppearanceStore.Write(AppPaths.AppearanceFile, Current());
     }
 
+    public static void SaveShowWav(bool show)
+    {
+        if (ShowWav == show)
+            return;
+        ShowWav = show;
+        AppAppearanceStore.Write(AppPaths.AppearanceFile, Current());
+    }
 
     public static void SaveExplorerFiles(string[] files)
     {
@@ -447,7 +461,7 @@ static class AppAppearance
         return true;
     }
 
-    static AppAppearanceState Current() => new(Theme, Accent, Scale, LockPanels, StartupPanels, StartupTemplate, ExplorerFiles, SpecPalette);
+    static AppAppearanceState Current() => new(Theme, Accent, Scale, LockPanels, StartupPanels, StartupTemplate, ShowWav, ExplorerFiles, SpecPalette);
 
     public static void RaiseChanged() => Changed?.Invoke();
 }

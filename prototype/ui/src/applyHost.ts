@@ -124,6 +124,7 @@ export type HostApply = {
   setScale: Dispatch<SetStateAction<number>>
   applyPageScale: (scale: number) => void
   setLockPanels: Dispatch<SetStateAction<boolean>>
+  setShowWav: Dispatch<SetStateAction<boolean>>
   setExplorerFiles: Dispatch<SetStateAction<ExplorerFileKind[]>>
   setSpecPalette: Dispatch<SetStateAction<import("./protocol").SpecPaletteId>>
   setStartupPanels: Dispatch<SetStateAction<StartupPanels>>
@@ -432,6 +433,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
           lockPanels: event.lockPanels,
           startupPanels: event.startupPanels,
           startupTemplate: event.startupTemplate,
+          showWav: event.showWav,
           explorerFiles: event.explorerFiles,
           specPalette: event.specPalette,
         },
@@ -441,6 +443,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       ctx.applyPageScale(event.scale)
       ctx.setLockPanels(event.lockPanels)
       ctx.applyPanelsLocked(event.lockPanels)
+      ctx.setShowWav(event.showWav)
       ctx.setExplorerFiles(event.explorerFiles)
       installSpecPalette(event.specPalette)
       ctx.setSpecPalette(event.specPalette)

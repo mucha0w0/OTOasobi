@@ -959,6 +959,7 @@ sealed partial class HostSession : IDisposable
             lockPanels = AppAppearance.LockPanels,
             startupPanels = PanelStartupText.FileName(AppAppearance.StartupPanels),
             startupTemplate = AppAppearance.StartupTemplate,
+            showWav = AppAppearance.ShowWav,
             explorerFiles = AppAppearance.ExplorerFiles,
             specPalette = AppAppearance.SpecPalette,
         });
@@ -984,6 +985,8 @@ sealed partial class HostSession : IDisposable
             var template = root.TryGetProperty("startupTemplate", out var startupTemplate) ? startupTemplate.GetString() : AppAppearance.StartupTemplate;
             AppAppearance.SaveStartup(PanelStartupText.Parse(panels.GetString()), template);
         }
+        if (root.TryGetProperty("showWav", out var showWav) && showWav.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            AppAppearance.SaveShowWav(showWav.ValueKind == JsonValueKind.True);
         if (root.TryGetProperty("explorerFiles", out var explorerFiles) && explorerFiles.ValueKind == JsonValueKind.Array)
         {
             var kinds = new List<string>();

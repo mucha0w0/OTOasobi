@@ -72,6 +72,8 @@ const themes = [
 ] as const
 
 type PaneModel = {
+  showWav: boolean
+  onShowWav: (on: boolean) => void
   explorerFiles: ExplorerFileKind[]
   onExplorerFiles: (next: ExplorerFileKind[]) => void
   specPalette: string
@@ -355,7 +357,7 @@ function deleteHeading(pending: { group: string; title: string }) {
   return `${pending.title}のプリセットを削除`
 }
 
-function PaneSettings({ explorerFiles, onExplorerFiles, specPalette, onSpecPalette }: PaneModel) {
+function PaneSettings({ showWav, onShowWav, explorerFiles, onExplorerFiles, specPalette, onSpecPalette }: PaneModel) {
   return (
     <div className="flex flex-col gap-4 text-sm">
       {Object.entries(paneTitles).map(([id, title]) => (
@@ -393,6 +395,11 @@ function PaneSettings({ explorerFiles, onExplorerFiles, specPalette, onSpecPalet
               </label>
               <div className="h-6 rounded border border-[var(--line)]" style={{ background: specPaletteGradient(specPalette) }} role="img" aria-label={specPaletteLabel(specPalette)} />
             </div>
+          ) : id === "file" ? (
+            <label className="flex items-center gap-1">
+              <input type="checkbox" checked={showWav} onChange={(event) => onShowWav(event.target.checked)} />
+              .wavを表示
+            </label>
           ) : null}
         </Setting>
       ))}

@@ -120,6 +120,7 @@ export function App() {
   const [theme, setTheme] = useState<ThemeChoice>("system")
   const [scale, setScale] = useState(() => uiScale(Number.parseFloat(document.documentElement.style.zoom)))
   const [lockPanels, setLockPanels] = useState(() => document.documentElement.dataset.panelsLocked === "1")
+  const [showWav, setShowWav] = useState(true)
   const [explorerFiles, setExplorerFiles] = useState<ExplorerFileKind[]>(["wav"])
   const [specPalette, setSpecPalette] = useState<SpecPaletteId>("flame")
   const [startupPanels, setStartupPanels] = useState<StartupPanels>("none")
@@ -257,7 +258,7 @@ export function App() {
   if (!snapRef.current) {
     snapRef.current = {
       ...emptySnapshot(),
-      appearance: { theme, accent: null, scale, lockPanels, startupPanels, startupTemplate, explorerFiles, specPalette },
+      appearance: { theme, accent: null, scale, lockPanels, startupPanels, startupTemplate, showWav, explorerFiles, specPalette },
       monitor,
       rec: { note, semitones, speed, volume, countBeats, countBeatsAfter, bpm, moras, moraBeats, advance, useGuide, analyzeAfter, recStartAfter, recEndBefore },
     }
@@ -827,8 +828,8 @@ export function App() {
     setTemplateOpen(true)
   }
 
-  function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels, nextStartup = startupPanels, nextTemplate = startupTemplate, nextFiles = explorerFiles, nextSpec = specPalette) {
-    sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock, startupPanels: nextStartup, startupTemplate: nextTemplate, explorerFiles: nextFiles, specPalette: nextSpec })
+  function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels, nextStartup = startupPanels, nextTemplate = startupTemplate, nextShowWav = showWav, nextFiles = explorerFiles, nextSpec = specPalette) {
+    sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock, startupPanels: nextStartup, startupTemplate: nextTemplate, showWav: nextShowWav, explorerFiles: nextFiles, specPalette: nextSpec })
   }
 
   function chooseStartup(mode: StartupPanels, template = startupTemplate) {
@@ -862,15 +863,20 @@ export function App() {
     sendAppearance(theme, accentCustom.current ? accent : null, scale, value)
   }
 
+  function chooseShowWav(value: boolean) {
+    setShowWav(value)
+    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, value)
+  }
+
   function chooseExplorerFiles(next: ExplorerFileKind[]) {
     setExplorerFiles(next)
-    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, next)
+    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, showWav, next)
   }
 
   function chooseSpecPalette(value: string) {
     const next = parseSpecPalette(value)
     setSpecPalette(next)
-    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, explorerFiles, next)
+    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, showWav, explorerFiles, next)
   }
 
   function togglePane(id: string) {
@@ -1050,6 +1056,7 @@ export function App() {
       applyPageScale(next.scale)
       setLockPanels(next.lockPanels)
       applyPanelsLocked(next.lockPanels)
+      setShowWav(next.showWav)
       setExplorerFiles(next.explorerFiles)
       setSpecPalette(next.specPalette)
       setStartupPanels(next.startupPanels)
@@ -1229,6 +1236,7 @@ export function App() {
       setScale,
       applyPageScale,
       setLockPanels,
+      setShowWav,
       setExplorerFiles,
       setSpecPalette,
       applyPanelsLocked,
@@ -1448,6 +1456,7 @@ export function App() {
       scale={scale}
       bindPlugin={bindPlugin}
       lockPanels={lockPanels}
+      showWav={showWav}
       explorerFiles={explorerFiles}
       chooseExplorerFiles={chooseExplorerFiles}
       specPalette={specPalette}
@@ -1506,6 +1515,7 @@ export function App() {
       chooseAccent={chooseAccent}
       chooseScale={chooseScale}
       chooseLock={chooseLock}
+      chooseShowWav={chooseShowWav}
       accentCustom={accentCustom}
       sendAppearance={sendAppearance}
       inputs={inputs}
