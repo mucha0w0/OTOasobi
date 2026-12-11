@@ -589,6 +589,7 @@ sealed partial class HostSession
         Post(new
         {
             type = "prefix",
+            missing = !File.Exists(Path.Combine(_project!, PrefixMap.FileName)),
             colors = book.Colors.Select(color => new
             {
                 name = color.Name,
@@ -699,8 +700,15 @@ sealed partial class HostSession
 
         try
         {
-            var set = !root.TryGetProperty("set", out var flag) || flag.ValueKind != JsonValueKind.False;
-            var error = PrefixColors.SetCell(_project, Text(root, "color"), Text(root, "note"), Text(root, "prefix"), Text(root, "suffix"), set);
+            string? error;
+            if (Text(root, "op") == "create")
+                error = PrefixMap.CreateEmpty(_project);
+            else
+            {
+                var set = !root.TryGetProperty("set", out var flag) || flag.ValueKind != JsonValueKind.False;
+                error = PrefixColors.SetCell(_project, Text(root, "color"), Text(root, "note"), Text(root, "prefix"), Text(root, "suffix"), set);
+            }
+
             if (error != null)
                 Post(new { type = "failed", message = error });
         }

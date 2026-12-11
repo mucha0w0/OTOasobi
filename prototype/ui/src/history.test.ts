@@ -412,6 +412,12 @@ describe("prefix.map", () => {
     expect(edit?.undo).toEqual([{ type: "prefixColor", op: "add", name: "Clear", rows }])
     expect(applySnapshot(current, command).prefix.map((color) => color.name)).toEqual([""])
   })
+
+  it("空の prefix.map を作る操作は履歴に残さない", () => {
+    const current = emptySnapshot()
+    expect(describeEdit({ type: "prefix", op: "create" }, current)).toBeNull()
+    expect(applySnapshot(current, { type: "prefix", op: "create" })).toBe(current)
+  })
 })
 
 describe("ホストから届いた値", () => {

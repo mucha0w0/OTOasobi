@@ -290,6 +290,7 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
     case "effects":
       return applyEffects(snapshot, command)
     case "prefix":
+      if ("op" in command) return snapshot
       return {
         ...snapshot,
         prefix: snapshot.prefix.map((color) =>
@@ -977,6 +978,7 @@ function bankCommand(bank: BankSnapshot): PageCommand {
 }
 
 function describePrefix(command: Extract<PageCommand, { type: "prefix" }>, snapshot: EditSnapshot): PendingEdit | null {
+  if ("op" in command) return null
   const colorName = command.color ?? ""
   const row = snapshot.prefix.find((item) => item.name === colorName)?.rows.find((item) => item.note === command.note)
   if (!row) return null

@@ -186,6 +186,12 @@ describe("ホストのメッセージ", () => {
     })
     expect(parseHostEvent({ type: "analyzing", name: "あ.wav" })).toEqual({ type: "analyzing", name: "あ.wav" })
     expect(parseHostEvent({ type: "pack", busy: true })).toEqual({ type: "pack", busy: true })
+    expect(parseHostEvent({ type: "prefix", missing: true, colors: [{ name: "", rows: [{ note: "C4", prefix: "前", suffix: "" }] }] })).toMatchObject({
+      type: "prefix",
+      missing: true,
+      colors: [{ name: "", rows: [{ note: "C4", prefix: "前", suffix: "" }] }],
+    })
+    expect(parseHostEvent({ type: "prefix", colors: [{ name: "", rows: [{ note: "C4", prefix: "", suffix: "" }] }] })).toMatchObject({ missing: false })
     expect(parseHostEvent({ type: "analyzing" })).toEqual({ type: "analyzing", name: "" })
     expect(
       parseHostEvent({

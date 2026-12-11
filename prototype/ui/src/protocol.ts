@@ -59,6 +59,7 @@ export type PageCommand =
   | { type: "frq"; op: "spec" }
   | { type: "bank"; generation: number; name: string; image: string; sample: string; author: string; web: string; profile: BankRow[]; extra: string; readme: string; voice: string; version: string; locales: BankLocale[]; portrait: string; opacity: number; height: number }
   | { type: "voice"; name: string; op?: "create" }
+  | { type: "prefix"; op: "create" }
   | { type: "prefix"; color?: string; note: string; prefix: string; suffix: string; set?: boolean }
   | { type: "prefixColor"; op: "add"; name: string; rows?: PrefixRow[] }
   | { type: "prefixColor"; op: "delete"; name: string }
@@ -332,6 +333,7 @@ export type PrefixColor = { name: string; rows: PrefixRow[] }
 
 export type PrefixEvent = {
   type: "prefix"
+  missing: boolean
   colors: PrefixColor[]
 }
 
@@ -906,7 +908,7 @@ function parsePrefix(value: Record<string, unknown>): PrefixEvent | null {
   if (colors.length === 0 && Array.isArray(value.rows)) colors.push({ name: "", rows: parsePrefixRows(value.rows) })
   if (colors.length === 0) return null
   if (!colors.some((color) => color.name === "")) colors.unshift({ name: "", rows: [] })
-  return { type: "prefix", colors }
+  return { type: "prefix", missing: value.missing === true, colors }
 }
 
 function parsePrefixRows(value: unknown[]): PrefixRow[] {

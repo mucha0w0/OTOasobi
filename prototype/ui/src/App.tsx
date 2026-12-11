@@ -1101,7 +1101,7 @@ export function App() {
     }
     if (commands.some((command) => command.type === "effects") && snap.effects) setEffects(snap.effects)
     if (commands.some((command) => command.type === "bank") && snap.bank) setBank((current) => (current ? { ...current, ...snap.bank, type: "bank" } : current))
-    if (commands.some((command) => command.type === "prefix" || command.type === "prefixColor")) setPrefixMap({ type: "prefix", colors: snap.prefix.map((color) => ({ name: color.name, rows: color.rows.map((row) => ({ ...row })) })) })
+    if (commands.some((command) => command.type === "prefix" || command.type === "prefixColor")) setPrefixMap((current) => ({ type: "prefix", missing: current?.missing === true, colors: snap.prefix.map((color) => ({ name: color.name, rows: color.rows.map((row) => ({ ...row })) })) }))
     if (commands.some((command) => command.type === "appearance")) {
       const next = snap.appearance
       setTheme(next.theme)

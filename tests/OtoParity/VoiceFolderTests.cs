@@ -101,6 +101,17 @@ public class VoiceFolderTests : IDisposable
         Assert.Equal("音名が違います。", PrefixMap.Write(_root, "H4", "", ""));
     }
 
+    [Fact]
+    public void CreatesAnEmptyPrefixMapWithoutReplacingOne()
+    {
+        Assert.Null(PrefixMap.CreateEmpty(_root));
+        var path = Path.Combine(_root, PrefixMap.FileName);
+        Assert.Empty(File.ReadAllBytes(path));
+        File.WriteAllBytes(path, VoicebankText.EncodeText("C4\t\tあ\r\n", VoicebankText.ShiftJis));
+        Assert.Null(PrefixMap.CreateEmpty(_root));
+        Assert.Equal("あ", PrefixMap.Read(_root).Single(row => row.Note == "C4").Suffix);
+    }
+
     static string? Text(JsonNode? node) =>
         node is JsonValue value && value.TryGetValue<string>(out var text) ? text : null;
 }

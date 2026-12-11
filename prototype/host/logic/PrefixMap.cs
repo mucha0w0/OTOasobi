@@ -42,6 +42,15 @@ static class PrefixMap
         return WriteAll(folder, rows);
     }
 
+    public static string? CreateEmpty(string folder)
+    {
+        var path = Path.Combine(folder, FileName);
+        if (File.Exists(path))
+            return null;
+        File.WriteAllBytes(path, []);
+        return null;
+    }
+
     public static string? WriteAll(string folder, IReadOnlyList<PrefixRow> rows)
     {
         var text = Format(rows);

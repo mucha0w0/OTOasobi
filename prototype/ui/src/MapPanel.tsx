@@ -110,6 +110,17 @@ export function MapPanel({ map, send }: { map: PrefixEvent | null; send: (comman
     setColor("")
   }, [map])
 
+  if (map?.missing) {
+    return (
+      <div className="map-editor items-center justify-center gap-3">
+        <p className="text-sm text-[var(--muted)]">prefix.mapが存在しません</p>
+        <button type="button" className="accent-button" onClick={() => send({ type: "prefix", op: "create" })}>
+          prefix.mapを生成
+        </button>
+      </div>
+    )
+  }
+
   if (rows.length === 0) return null
 
   const rect = normalizeRect(active, extent)
