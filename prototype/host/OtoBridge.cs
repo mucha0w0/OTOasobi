@@ -1085,6 +1085,12 @@ sealed class OtoBridge
         _cvvcOrder = CvvcPresetStore.Catalog().Select(preset => preset.Name).ToList();
     }
 
+    public void ReloadPresetCatalog()
+    {
+        lock (_gate)
+            ReloadLibraries();
+    }
+
     public string? EditPresets(string? which, string? op, string? name, string? to)
     {
         lock (_gate)

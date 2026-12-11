@@ -55,6 +55,22 @@
     <Compile Include="..\..\prototype\host\logic\PrefixMap.cs" Link="Logic\PrefixMap.cs" />
     <Compile Include="..\..\prototype\host\logic\PrefixColors.cs" Link="Logic\PrefixColors.cs" />
     <Compile Include="..\..\prototype\host\logic\PluginPath.cs" Link="Logic\PluginPath.cs" />
+    <Compile Include="..\..\prototype\host\logic\OtoPreset.cs" Link="Logic\OtoPreset.cs" />
+    <Compile Include="..\..\prototype\host\logic\CvvcPreset.cs" Link="Logic\CvvcPreset.cs" />
+    <Compile Include="..\..\prototype\host\logic\AudioEffect.cs" Link="Logic\AudioEffect.cs" />
+    <Compile Include="..\..\prototype\host\logic\Equalizer.cs" Link="Logic\Equalizer.cs" />
+    <Compile Include="..\..\prototype\host\logic\HighPass.cs" Link="Logic\HighPass.cs" />
+    <Compile Include="..\..\prototype\host\logic\Normalize.cs" Link="Logic\Normalize.cs" />
+    <Compile Include="..\..\prototype\host\logic\NoiseSuppressor.cs" Link="Logic\NoiseSuppressor.cs" />
+    <Compile Include="..\..\prototype\host\logic\OriginalLibrary.cs" Link="Logic\OriginalLibrary.cs" />
+    <Compile Include="..\..\prototype\host\logic\Compressor.cs" Link="Logic\Compressor.cs" />
+    <Compile Include="..\..\prototype\host\logic\EqPreset.cs" Link="Logic\EqPreset.cs" />
+    <Compile Include="..\..\prototype\host\logic\HighPassPreset.cs" Link="Logic\HighPassPreset.cs" />
+    <Compile Include="..\..\prototype\host\logic\NormalizePreset.cs" Link="Logic\NormalizePreset.cs" />
+    <Compile Include="..\..\prototype\host\logic\NoisePreset.cs" Link="Logic\NoisePreset.cs" />
+    <Compile Include="..\..\prototype\host\logic\CompressorPreset.cs" Link="Logic\CompressorPreset.cs" />
+    <Compile Include="..\..\prototype\host\logic\EffectRackPreset.cs" Link="Logic\EffectRackPreset.cs" />
+    <Compile Include="..\..\prototype\host\logic\TemplateFile.cs" Link="Logic\TemplateFile.cs" />
     <Compile Include="..\..\prototype\host\PluginCatalog.cs" Link="Host\PluginCatalog.cs" />
   </ItemGroup>
 

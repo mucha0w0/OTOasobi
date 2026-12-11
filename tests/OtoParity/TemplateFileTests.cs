@@ -1,0 +1,115 @@
+using OTOcetera;
+
+namespace OtoParity;
+
+public class TemplateFileTests
+{
+    [Fact]
+    public void OneFileKeepsEveryKindThatWasWritten()
+    {
+        var changed = EditorLayout.CreateDefault();
+        changed.Ratio = 0.4;
+        var document = new TemplateFile.Document
+        {
+            Layout =
+            [
+                new LayoutTemplate { Name = "推定", Root = changed, KeepRatios = true },
+                LayoutTemplateStore.Factory(LayoutTemplate.BuiltInName),
+            ],
+            Cvvc = [new CvvcPreset { Name = "やわらか", Consonant = 0.4, VcOverlap = 40 }],
+            RecLists = [@"C:\lists\台本.txt"],
+        };
+
+        Assert.Null(TemplateFile.TryParse(TemplateFile.ToJson(document), out var parsed));
+        Assert.NotNull(parsed);
+        Assert.Equal(TemplateFile.KindId, parsed.Kind);
+        Assert.Null(parsed.Oto);
+        Assert.Null(parsed.Effects);
+        Assert.Null(parsed.Guides);
+        Assert.NotNull(parsed.Layout);
+        Assert.NotNull(parsed.Cvvc);
+        Assert.NotNull(parsed.RecLists);
+        Assert.Equal(2, parsed.Layout.Count);
+        Assert.Single(parsed.Cvvc);
+        Assert.Equal(@"C:\lists\台本.txt", parsed.RecLists[0]);
+    }
+
+    [Fact]
+    public void RejectsAFileThatIsNotATemplate()
+    {
+        Assert.Equal("テンプレートを読めません。", TemplateFile.TryParse("{", out _));
+        Assert.Equal("テンプレートを読めません。", TemplateFile.TryParse("""{"kind":"other","version":1,"layout":[]}""", out _));
+        Assert.Equal("テンプレートを読めません。", TemplateFile.TryParse("""{"kind":"otocetera-template","version":2,"layout":[]}""", out _));
+        Assert.Equal("テンプレートがありません。", TemplateFile.TryParse("""{"kind":"otocetera-template","version":1}""", out _));
+    }
+
+    [Fact]
+    public void MergeLayoutAddsReplacesAndRestoresFactoryNames()
+    {
+        var custom = new LayoutTemplate
+        {
+            Name = "推定",
+            Root = EditorLayout.CreateRecording(),
+            KeepRatios = true,
+        };
+        var stored = new List<LayoutTemplate> { custom };
+        var order = new List<string> { "録音", "推定" };
+        var replaced = new LayoutTemplate
+        {
+            Name = "推定",
+            Root = EditorLayout.CreateDefault(),
+            KeepRatios = false,
+        };
+        var overridden = LayoutTemplateStore.Factory(LayoutTemplate.BuiltInName);
+        overridden.KeepRatios = true;
+
+        TemplateFile.MergeLayout(stored, order, [replaced, overridden, LayoutTemplateStore.Factory(LayoutTemplate.RecordingName)]);
+
+        Assert.Equal(["推定", "初期配置"], stored.Select(template => template.Name));
+        Assert.False(stored[0].KeepRatios);
+        Assert.True(stored[1].KeepRatios);
+        Assert.Equal(["録音", "推定", "初期配置"], order);
+    }
+
+    [Fact]
+    public void MergePresetsReplacesTheSameNameAndSkipsTheFactoryCopy()
+    {
+        var stored = new List<OtoPreset> { new() { Name = "やわらか", Offset = 0.01 } };
+        var order = new List<string> { "初期値", "やわらか" };
+        TemplateFile.MergeOto(stored, order,
+        [
+            OtoPresetStore.Factory(),
+            new OtoPreset { Name = "やわらか", Offset = 0.04, Overlap = new Dictionary<string, double> { ["k"] = 40 } },
+            new OtoPreset { Name = "かため", Consonant = 0.4 },
+        ]);
+
+        Assert.Equal(["やわらか", "かため"], stored.Select(preset => preset.Name));
+        Assert.Equal(0.04, stored[0].Offset);
+        Assert.Equal(40, stored[0].Overlap["k"]);
+        Assert.Equal(["初期値", "やわらか", "かため"], order);
+
+        var effects = new List<EffectRackPreset>();
+        var effectOrder = new List<string>();
+        var room = EffectRackPreset.BuiltIns[0].CloneAsUser("部屋");
+        room.Effects[0].Enabled = !room.Effects[0].Enabled;
+        TemplateFile.MergeEffects(effects, effectOrder, [EffectRackPreset.BuiltIns[0].CloneAsUser(EffectRackPreset.BuiltIns[0].Name), room]);
+        Assert.Equal(["部屋"], effects.Select(preset => preset.Name));
+        Assert.Equal(["標準", "部屋"], effectOrder);
+    }
+
+    [Fact]
+    public void MergePathsPutsTheLoadedFilesFirstAndKeepsTwenty()
+    {
+        var existing = Enumerable.Range(0, 20).Select(index => $@"C:\lists\{index}.txt").ToList();
+        var merged = TemplateFile.MergePaths(existing, [@"C:\lists\new.txt", @"C:\lists\0.txt"], wavOnly: false);
+        Assert.Equal(20, merged.Count);
+        Assert.EndsWith("new.txt", merged[0]);
+        Assert.EndsWith("0.txt", merged[1]);
+        Assert.EndsWith("18.txt", merged[19]);
+
+        var guides = TemplateFile.MergePaths([@"C:\guides\a.wav"], [@"C:\guides\note.txt", @"C:\guides\b.wav"], wavOnly: true);
+        Assert.Equal(2, guides.Count);
+        Assert.EndsWith("b.wav", guides[0]);
+        Assert.EndsWith("a.wav", guides[1]);
+    }
+}

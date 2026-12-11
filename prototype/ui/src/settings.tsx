@@ -52,7 +52,7 @@ const wavChoices: { key: keyof WavConvert; label: string }[] = [
 ]
 
 export type TemplateGroup = {
-  id: string
+  id: "layout" | "oto" | "cvvc" | "effects" | "recLists" | "guides"
   title: string
   items: { name: string; builtIn?: boolean; label?: string; hint?: string }[]
   rename?: boolean
@@ -60,9 +60,11 @@ export type TemplateGroup = {
 
 type TemplateModel = {
   groups: TemplateGroup[]
-  onRename: (group: string, name: string, to: string) => void
-  onDelete: (group: string, name: string) => void
-  onMove: (group: string, name: string, to: "up" | "down") => void
+  onRename: (group: TemplateGroup["id"], name: string, to: string) => void
+  onDelete: (group: TemplateGroup["id"], name: string) => void
+  onMove: (group: TemplateGroup["id"], name: string, to: "up" | "down") => void
+  onSave: (group: TemplateGroup["id"]) => void
+  onLoad: (group: TemplateGroup["id"]) => void
 }
 
 const themes = [
@@ -146,10 +148,13 @@ export function SettingsDialog({ tabs, onClose }: { tabs: SettingsTab[]; onClose
   )
 }
 
-export function Setting({ label, children }: { label: string; children: ReactNode }) {
+export function Setting({ label, children, actions }: { label: string; children: ReactNode; actions?: ReactNode }) {
   return (
     <section className="grid gap-2">
-      <h3 className="section-title">{label}</h3>
+      <div className="section-title flex items-center gap-2">
+        <h3 className="min-w-0 flex-1">{label}</h3>
+        {actions}
+      </div>
       {children}
     </section>
   )
@@ -237,10 +242,10 @@ function IoSettings({ inputs, outputs, inputId, outputId, wav, onInput, onOutput
   )
 }
 
-function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel) {
-  const [editing, setEditing] = useState<{ group: string; name: string } | null>(null)
+function TemplateSettings({ groups, onRename, onDelete, onMove, onSave, onLoad }: TemplateModel) {
+  const [editing, setEditing] = useState<{ group: TemplateGroup["id"]; name: string } | null>(null)
   const [draft, setDraft] = useState("")
-  const [pendingDelete, setPendingDelete] = useState<{ group: string; title: string; name: string; label: string } | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<{ group: TemplateGroup["id"]; title: string; name: string; label: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const closed = useRef(false)
 
@@ -257,7 +262,7 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
     inputRef.current?.select()
   }, [editing])
 
-  function finish(group: string, name: string, value: string, cancel: boolean) {
+  function finish(group: TemplateGroup["id"], name: string, value: string, cancel: boolean) {
     if (closed.current) return
     closed.current = true
     setEditing(null)
@@ -268,7 +273,20 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
   return (
     <div className="flex flex-col gap-4 text-sm">
       {groups.map((group) => (
-        <Setting key={group.id} label={group.title}>
+        <Setting
+          key={group.id}
+          label={group.title}
+          actions={
+            <div className="flex shrink-0 gap-1">
+              <button type="button" className="ghost-button text-sm" aria-label={`${group.title}を保存`} onClick={() => onSave(group.id)}>
+                保存
+              </button>
+              <button type="button" className="ghost-button text-sm" aria-label={`${group.title}を読み込む`} onClick={() => onLoad(group.id)}>
+                読み込む
+              </button>
+            </div>
+          }
+        >
           <ul className="grid gap-1">
             {group.items.map((item, index) =>
               editing?.group === group.id && editing.name === item.name ? (
@@ -351,7 +369,7 @@ function TemplateSettings({ groups, onRename, onDelete, onMove }: TemplateModel)
   )
 }
 
-function deleteHeading(pending: { group: string; title: string }) {
+function deleteHeading(pending: { group: TemplateGroup["id"]; title: string }) {
   if (pending.group === "layout") return "配置テンプレートを削除"
   if (pending.group === "recLists" || pending.group === "guides") return `${pending.title}を削除`
   return `${pending.title}のプリセットを削除`

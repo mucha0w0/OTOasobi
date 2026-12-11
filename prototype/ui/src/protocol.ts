@@ -122,6 +122,7 @@ export type PageCommand =
   | { type: "template"; op: "apply" | "save" | "delete"; name: string }
   | { type: "template"; op: "rename"; name: string; to: string }
   | { type: "template"; op: "move"; name: string; to: "up" | "down" }
+  | { type: "templateFile"; op: "save" | "load"; group: "layout" | "oto" | "cvvc" | "effects" | "recLists" | "guides" }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "rename"; name: string; to: string }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "delete"; name: string }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "move"; name: string; to: "up" | "down" }

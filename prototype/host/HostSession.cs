@@ -415,6 +415,9 @@ sealed partial class HostSession : IDisposable
                     if (viewId != null)
                         ApplyTemplate(Text(root, "op"), Text(root, "name"), Text(root, "to"), viewId);
                     break;
+                case "templateFile":
+                    _ = TemplateFileAsync(Text(root, "op"), Text(root, "group"));
+                    break;
                 case "presetList":
                     EditPresetList(Text(root, "group"), Text(root, "op"), Text(root, "name"), Text(root, "to"));
                     break;
