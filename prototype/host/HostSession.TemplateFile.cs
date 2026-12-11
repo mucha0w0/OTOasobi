@@ -1,3 +1,4 @@
+using System.Text.Json;
 using OTOcetera;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
@@ -8,8 +9,10 @@ sealed partial class HostSession
 {
     bool _templateFile;
 
-    async Task TemplateFileAsync(string? op, string? group)
+    async Task TemplateFileAsync(JsonElement root)
     {
+        var op = Text(root, "op");
+        var group = Text(root, "group");
         if (_disposed || _templateFile || op is not ("save" or "load"))
             return;
         if (group is not ("layout" or "oto" or "cvvc" or "effects" or "recLists" or "guides"))
@@ -25,7 +28,7 @@ sealed partial class HostSession
                     await LoadKeptFilesAsync(group);
             }
             else if (op == "save")
-                await SaveTemplateFileAsync(group);
+                await SaveTemplateFileAsync(group, Names(root), Text(root, "fileName"));
             else
                 await LoadTemplateFileAsync();
         }
@@ -35,13 +38,55 @@ sealed partial class HostSession
         }
     }
 
-    async Task SaveTemplateFileAsync(string group)
+    static List<string>? Names(JsonElement root)
     {
+        if (!root.TryGetProperty("names", out var value) || value.ValueKind != JsonValueKind.Array)
+            return null;
+        var names = new List<string>();
+        foreach (var item in value.EnumerateArray())
+        {
+            if (item.ValueKind != JsonValueKind.String)
+                continue;
+            var name = item.GetString();
+            if (!string.IsNullOrEmpty(name))
+                names.Add(name);
+        }
+
+        return names;
+    }
+
+    async Task SaveTemplateFileAsync(string group, IReadOnlyList<string>? names, string? fileName)
+    {
+        if (names is { Count: 0 })
+        {
+            Post(new { type = "failed", message = "テンプレートがありません。" });
+            return;
+        }
+
+        TemplateFile.Document document;
+        try
+        {
+            document = TemplateFile.Capture(group, names);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            if (!_disposed)
+                Post(new { type = "failed", message = ex.Message });
+            return;
+        }
+
+        if (!TemplateFile.HasItems(document))
+        {
+            if (!_disposed)
+                Post(new { type = "failed", message = "テンプレートがありません。" });
+            return;
+        }
+
         var picker = new FileSavePicker();
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(_window));
         picker.SuggestedStartLocation = PickerLocationId.DocumentsLibrary;
         picker.FileTypeChoices.Add(TemplateFile.FilterLabel, new List<string> { TemplateFile.Extension });
-        picker.SuggestedFileName = TemplateFile.SuggestedName(group);
+        picker.SuggestedFileName = TemplateFile.FileName(fileName, group);
         Windows.Storage.StorageFile? file;
         try
         {
@@ -57,7 +102,6 @@ sealed partial class HostSession
             return;
         try
         {
-            var document = TemplateFile.Capture(group);
             await Task.Run(() => TemplateFile.Write(file.Path, document));
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)

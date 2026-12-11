@@ -3,7 +3,8 @@ using System.Text.Json;
 namespace OTOcetera;
 
 // 配置とプリセットを 1 つの .oct に書く。
-// 見出しごとに 1 種類を書き、読み込みはファイルに入っている種類をすべて足す。
+// 見出しごとに 1 種類を書く。渡した名前だけを入れ、省略したときはその見出しをすべて書く。
+// 読み込みはファイルに入っている種類をすべて足す。
 // 録音リストとガイド BGM は、txt と wav をそのままコピーする。
 static class TemplateFile
 {
@@ -39,27 +40,64 @@ static class TemplateFile
         _ => "テンプレート",
     };
 
-    public static Document Capture(string group)
+    public static Document Capture(string group, IReadOnlyCollection<string>? names = null)
     {
         var document = new Document();
         switch (group)
         {
             case "layout":
-                document.Layout = ExportLayout();
+                document.Layout = Pick(ExportLayout(), names, template => template.Name);
                 break;
             case "oto":
-                document.Oto = ExportNamed(OtoPresetStore.Load(), OtoPresetStore.Catalog(), OtoPreset.BuiltInName, OtoPresetStore.Factory);
+                document.Oto = Pick(
+                    ExportNamed(OtoPresetStore.Load(), OtoPresetStore.Catalog(), OtoPreset.BuiltInName, OtoPresetStore.Factory),
+                    names,
+                    preset => preset.Name);
                 break;
             case "cvvc":
-                document.Cvvc = ExportNamed(CvvcPresetStore.Load(), CvvcPresetStore.Catalog(), CvvcPreset.BuiltInName, CvvcPresetStore.Factory);
+                document.Cvvc = Pick(
+                    ExportNamed(CvvcPresetStore.Load(), CvvcPresetStore.Catalog(), CvvcPreset.BuiltInName, CvvcPresetStore.Factory),
+                    names,
+                    preset => preset.Name);
                 break;
             case "effects":
-                document.Effects = ExportEffects();
+                document.Effects = Pick(ExportEffects(), names, preset => preset.Name);
                 break;
         }
 
         return document;
     }
+
+    public static bool HasItems(Document document) =>
+        document.Layout is { Count: > 0 }
+        || document.Oto is { Count: > 0 }
+        || document.Cvvc is { Count: > 0 }
+        || document.Effects is { Count: > 0 };
+
+    public static string FileName(string? requested, string group)
+    {
+        var name = (requested ?? "").Trim();
+        if (name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
+            name = name[..^Extension.Length].Trim();
+        var cleaned = new string(name.Where(ch => !Path.GetInvalidFileNameChars().Contains(ch)).ToArray()).Trim().TrimEnd('.');
+        return cleaned.Length > 0 ? cleaned : SuggestedName(group);
+    }
+
+    public static List<T> Selected<T>(IEnumerable<T> items, IReadOnlyCollection<string> names, Func<T, string> name)
+    {
+        var wanted = new HashSet<string>(names, StringComparer.Ordinal);
+        var result = new List<T>();
+        foreach (var item in items)
+        {
+            if (wanted.Contains(name(item)))
+                result.Add(item);
+        }
+
+        return result;
+    }
+
+    static List<T> Pick<T>(List<T> items, IReadOnlyCollection<string>? names, Func<T, string> name) =>
+        names == null ? items : Selected(items, names, name);
 
     public static string ToJson(Document document) =>
         JsonSerializer.Serialize(document, JsonFiles.OptionsIgnoringNull);

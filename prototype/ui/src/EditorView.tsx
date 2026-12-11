@@ -1080,7 +1080,7 @@ export function EditorView(props: EditorProps) {
               onRename: (group, name, to) => sendCatalog(group, { op: "rename", name, to }),
               onDelete: (group, name) => sendCatalog(group, { op: "delete", name }),
               onMove: (group, name, to) => sendCatalog(group, { op: "move", name, to }),
-              onSave: (group) => sendRef.current({ type: "templateFile", op: "save", group }),
+              onSave: (group, picked) => sendRef.current(picked ? { type: "templateFile", op: "save", group, names: picked.names, fileName: picked.fileName } : { type: "templateFile", op: "save", group }),
               onLoad: (group) => sendRef.current({ type: "templateFile", op: "load", group }),
             },
             { showWav, onShowWav: chooseShowWav, explorerFiles, onExplorerFiles: chooseExplorerFiles, specPalette, onSpecPalette: chooseSpecPalette },

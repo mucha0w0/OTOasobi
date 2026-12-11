@@ -96,6 +96,26 @@ public class TemplateFileTests
     }
 
     [Fact]
+    public void SaveKeepsOnlyTheCheckedNames()
+    {
+        Assert.Equal(["録音"], TemplateFile.Selected(["初期配置", "録音", "推定"], ["無い", "録音"], name => name));
+        Assert.Empty(TemplateFile.Selected(["初期配置"], ["無い"], name => name));
+    }
+
+    [Fact]
+    public void SaveNameDropsTheExtensionAndInvalidCharacters()
+    {
+        Assert.Equal("配置", TemplateFile.FileName(null, "layout"));
+        Assert.Equal("配置", TemplateFile.FileName("  ", "layout"));
+        Assert.Equal("マイ配置", TemplateFile.FileName("マイ配置.oct", "oto"));
+        Assert.Equal("マイ配置", TemplateFile.FileName("  マイ配置.OCT  ", "oto"));
+        var illegal = Path.GetInvalidFileNameChars().First(ch => !char.IsWhiteSpace(ch) && ch != '.');
+        Assert.Equal("ab", TemplateFile.FileName($"a{illegal}b", "layout"));
+        Assert.Equal("単独音", TemplateFile.FileName(".oct", "oto"));
+        Assert.Equal("テンプレート", TemplateFile.FileName("...", "other"));
+    }
+
+    [Fact]
     public void CopyKeepsRecordingListsAsTxtAndGuidesAsWav()
     {
         var root = Path.Combine(Path.GetTempPath(), "oto-export-" + Guid.NewGuid().ToString("N"));

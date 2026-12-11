@@ -63,7 +63,7 @@ type TemplateModel = {
   onRename: (group: TemplateGroup["id"], name: string, to: string) => void
   onDelete: (group: TemplateGroup["id"], name: string) => void
   onMove: (group: TemplateGroup["id"], name: string, to: "up" | "down") => void
-  onSave: (group: TemplateGroup["id"]) => void
+  onSave: (group: TemplateGroup["id"], picked?: { names: string[]; fileName: string }) => void
   onLoad: (group: TemplateGroup["id"]) => void
 }
 
@@ -246,6 +246,7 @@ function TemplateSettings({ groups, onRename, onDelete, onMove, onSave, onLoad }
   const [editing, setEditing] = useState<{ group: TemplateGroup["id"]; name: string } | null>(null)
   const [draft, setDraft] = useState("")
   const [pendingDelete, setPendingDelete] = useState<{ group: TemplateGroup["id"]; title: string; name: string; label: string } | null>(null)
+  const [saving, setSaving] = useState<{ group: TemplateGroup["id"]; names: string[]; fileName: string } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const closed = useRef(false)
 
@@ -278,7 +279,16 @@ function TemplateSettings({ groups, onRename, onDelete, onMove, onSave, onLoad }
           label={group.title}
           actions={
             <div className="flex shrink-0 gap-1">
-              <IconButton label={`${group.title}を保存`} onClick={() => onSave(group.id)}>
+              <IconButton
+                label={`${group.title}を保存`}
+                onClick={() => {
+                  if (!templateFileGroup(group.id)) {
+                    onSave(group.id)
+                    return
+                  }
+                  setSaving({ group: group.id, names: group.items.map((item) => item.name), fileName: templateFileName(group.id) })
+                }}
+              >
                 <IconSave />
               </IconButton>
               <IconButton label={`${group.title}を読み込む`} onClick={() => onLoad(group.id)}>
@@ -340,6 +350,7 @@ function TemplateSettings({ groups, onRename, onDelete, onMove, onSave, onLoad }
           </ul>
         </Setting>
       ))}
+      {saving && <TemplateSaveDialog groups={groups} saving={saving} setSaving={setSaving} onSave={onSave} />}
       {pendingDelete && (
         <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
           <div role="dialog" aria-modal="true" aria-label={deleteHeading(pendingDelete)} className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
@@ -365,6 +376,83 @@ function TemplateSettings({ groups, onRename, onDelete, onMove, onSave, onLoad }
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function templateFileGroup(group: TemplateGroup["id"]) {
+  return group === "layout" || group === "oto" || group === "cvvc" || group === "effects"
+}
+
+function templateFileName(group: TemplateGroup["id"]) {
+  if (group === "layout") return "配置"
+  if (group === "oto") return "単独音"
+  if (group === "cvvc") return "CVVC"
+  if (group === "effects") return "エフェクター"
+  return ""
+}
+
+function TemplateSaveDialog({ groups, saving, setSaving, onSave }: { groups: TemplateGroup[]; saving: { group: TemplateGroup["id"]; names: string[]; fileName: string }; setSaving: (next: { group: TemplateGroup["id"]; names: string[]; fileName: string } | null) => void; onSave: TemplateModel["onSave"] }) {
+  const group = groups.find((item) => item.id === saving.group)
+  if (!group) return null
+  const names = group.items.filter((item) => saving.names.includes(item.name)).map((item) => item.name)
+  const fileName = saving.fileName.trim()
+
+  function close() {
+    setSaving(null)
+  }
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+      <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={`${group.title}を保存`}
+        className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (names.length === 0 || fileName.length === 0) return
+          onSave(group.id, { names, fileName })
+          close()
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault()
+            close()
+          }
+        }}
+      >
+        <h2 className="text-base font-semibold">{group.title}を保存</h2>
+        <label className="mt-3 block text-sm" htmlFor="template-file-name">
+          ファイル名
+        </label>
+        <input id="template-file-name" className="field mt-1 w-full" value={saving.fileName} autoFocus onChange={(event) => setSaving({ ...saving, fileName: event.target.value })} />
+        <ul className="mt-3 grid max-h-64 gap-1 overflow-auto">
+          {group.items.map((item) => (
+            <li key={item.name}>
+              <label className="flex items-center gap-1" title={item.hint ?? item.label ?? item.name}>
+                <input
+                  type="checkbox"
+                  checked={saving.names.includes(item.name)}
+                  onChange={() => {
+                    const next = saving.names.includes(item.name) ? saving.names.filter((name) => name !== item.name) : [...saving.names, item.name]
+                    setSaving({ ...saving, names: next })
+                  }}
+                />
+                <span className="min-w-0 truncate">{item.label ?? item.name}</span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        <div className="mt-4 flex gap-2">
+          <button type="button" className="ghost-button flex-1" onClick={close}>
+            キャンセル
+          </button>
+          <button type="submit" className="accent-button flex-1" disabled={names.length === 0 || fileName.length === 0}>
+            保存
+          </button>
+        </div>
+      </form>
     </div>
   )
 }
