@@ -185,6 +185,7 @@ export type EditorProps = {
   dragAway: boolean
   incoming: { pane: string; x: number; y: number; width: number; height: number } | null
   onDragStart: (id: string, size: PaneBox) => void
+  onHide: (id: string) => void
   setLayout: Dispatch<SetStateAction<LayoutNode | null>>
   bands: { current: Set<BandHandle> }
   sendPreview: (range: Range) => void
@@ -388,6 +389,7 @@ export function EditorView(props: EditorProps) {
     dragAway,
     incoming,
     onDragStart,
+    onHide,
     setLayout,
     bands,
     sendPreview,
@@ -694,6 +696,7 @@ export function EditorView(props: EditorProps) {
               away={dragAway}
               incoming={incoming}
               onDragStart={onDragStart}
+              onHide={onHide}
               apiRef={dockApi}
               onChange={(next, persist) => {
                 if (persist) commitLayout(next)

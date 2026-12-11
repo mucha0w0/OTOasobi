@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using Microsoft.UI.Dispatching;
@@ -257,14 +258,12 @@ sealed partial class HostSession : IDisposable
         {
             var root = doc.RootElement;
             var type = root.TryGetProperty("type", out var typeValue) ? typeValue.GetString() : null;
-            var viewId = ViewIdOf(sender);
+            var viewId = ViewIdOf(sender, root);
             switch (type)
             {
                 case "hello":
-                    if (!_ready)
-                        _ = HelloAsync();
-                    else
-                        PushView(viewId);
+                    if (viewId != null)
+                        NoteHello(viewId);
                     break;
                 case "openFolder":
                     _ = OpenFolderAsync();
@@ -378,13 +377,15 @@ sealed partial class HostSession : IDisposable
                     HandleEffects(root);
                     break;
                 case "watchMic":
-                    NoteMic(viewId, root.TryGetProperty("on", out var watchValue) && watchValue.ValueKind == JsonValueKind.True);
+                    if (viewId != null)
+                        NoteMic(viewId, root.TryGetProperty("on", out var watchValue) && watchValue.ValueKind == JsonValueKind.True);
                     break;
                 case "watchPanels":
-                    NotePanels(
-                        viewId,
-                        root.TryGetProperty("frq", out var frqOpen) && frqOpen.ValueKind == JsonValueKind.True,
-                        root.TryGetProperty("oto", out var otoOpen) && otoOpen.ValueKind == JsonValueKind.True);
+                    if (viewId != null)
+                        NotePanels(
+                            viewId,
+                            root.TryGetProperty("frq", out var frqOpen) && frqOpen.ValueKind == JsonValueKind.True,
+                            root.TryGetProperty("oto", out var otoOpen) && otoOpen.ValueKind == JsonValueKind.True);
                     break;
                 case "close":
                     _window.Close();
@@ -393,22 +394,26 @@ sealed partial class HostSession : IDisposable
                     PaintAll(Text(root, "theme") == "dark");
                     break;
                 case "layout":
-                    SaveLayout(root, viewId);
+                    if (viewId != null)
+                        SaveLayout(root, viewId);
                     break;
                 case "openSub":
                     OpenSub();
                     break;
                 case "view":
-                    RelayView(root, viewId);
+                    if (viewId != null)
+                        RelayView(root, viewId);
                     break;
                 case "paneDrag":
-                    HandlePaneDrag(root, viewId);
+                    if (viewId != null)
+                        HandlePaneDrag(root, viewId);
                     break;
                 case "openRecent":
                     _ = OpenRecentAsync(Text(root, "path"));
                     break;
                 case "template":
-                    ApplyTemplate(Text(root, "op"), Text(root, "name"), Text(root, "to"), viewId);
+                    if (viewId != null)
+                        ApplyTemplate(Text(root, "op"), Text(root, "name"), Text(root, "to"), viewId);
                     break;
                 case "presetList":
                     EditPresetList(Text(root, "group"), Text(root, "op"), Text(root, "name"), Text(root, "to"));
@@ -1100,11 +1105,22 @@ sealed partial class HostSession : IDisposable
             return;
         foreach (var page in _pages)
         {
-            if (target != null && page.Id != target)
+            if (page.Closing || (target != null && page.Id != target))
                 continue;
             if (page.View.CoreWebView2 == null)
+            {
+                page.NeedsSnapshot = true;
                 continue;
-            page.View.CoreWebView2.PostWebMessageAsJson(json);
+            }
+
+            try
+            {
+                page.View.CoreWebView2.PostWebMessageAsJson(json);
+            }
+            catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException or COMException)
+            {
+                page.NeedsSnapshot = true;
+            }
         }
     }
 

@@ -367,6 +367,21 @@ describe("サブウィンドウの配置", () => {
     expect(contains(next.root, "file")).toBe(false)
   })
 
+  it("サブからメインの端へ移す", () => {
+    const next = moveAcross({ root: { id: "wave" }, windows: [{ id: "s1", root: { id: "file" } }] }, "s1", "main", "file", ["wave"], "left", { width: 400, height: 200 }, { width: 120, height: 200 })
+    expect(contains(next?.windows[0]?.root ?? null, "file")).toBe(false)
+    expect(contains(next?.root ?? null, "file")).toBe(true)
+    expect(contains(next?.root ?? null, "wave")).toBe(true)
+  })
+
+  it("どの窓から閉じても、そのパネルは森から外れる", () => {
+    const next = hideInForest({ root: { id: "wave" }, windows: [{ id: "s1", root: { axis: "h", ratio: 0.5, first: { id: "file" }, second: { id: "spec" } } }] }, "file")
+    expect(forestContains(next, "file")).toBe(false)
+    expect(forestContains(next, "spec")).toBe(true)
+    expect(forestContains(next, "wave")).toBe(true)
+    expect(next.windows[0]?.root).toEqual({ id: "spec" })
+  })
+
   it("空の窓へ入れるとそのパネルだけになる", () => {
     const next = moveAcross({ root: { id: "file" }, windows: [{ id: "s1", root: null }] }, "main", "s1", "file", [], null, undefined, undefined, true)
     expect(next).toEqual({ root: null, windows: [{ id: "s1", root: { id: "file" } }] })

@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react"
 import { aimKey, armBox, hitDrop, type DropAim, type HitLeaf, type HitRegion, type ScreenBox } from "./dockHit"
 import { pickTitleResize, type TitleEdge } from "./dockSplit"
-import { commitMove, hidePane, idsOf, insertedForeignRect, insertedRect, layoutHits, liftPane, paneTitle, type DockEdge, type LayoutNode, type PaneBox, type PaneRect } from "./layout"
+import { commitMove, idsOf, insertedForeignRect, insertedRect, layoutHits, liftPane, paneTitle, type DockEdge, type LayoutNode, type PaneBox, type PaneRect } from "./layout"
 import { IconDown, IconNext, IconPrev, IconUp } from "./IconButton"
 import { PaneHost, usePaneSlots } from "./paneSlots"
 import { measureFloors, measureSplitters, moveSplitter } from "./splitter"
@@ -29,10 +29,11 @@ type Props = {
   away?: boolean
   incoming?: IncomingDrag | null
   onDragStart?: (id: string, size: PaneBox) => void
+  onHide: (id: string) => void
   apiRef?: { current: DockApi | null }
 }
 
-type NodeProps = Omit<Props, "layout" | "onChange" | "heldPane" | "boxes"> & {
+type NodeProps = Omit<Props, "layout" | "onChange" | "heldPane" | "boxes" | "onHide"> & {
   layout: LayoutNode
   node: LayoutNode
   path: number[]
@@ -61,7 +62,7 @@ type Gesture = {
   live: LayoutNode | null
 }
 
-export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onResizing, hostDrag, away, incoming, onDragStart, apiRef }: Props) {
+export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onResizing, hostDrag, away, incoming, onDragStart, onHide, apiRef }: Props) {
   const hostDragRef = useRef(hostDrag)
   hostDragRef.current = hostDrag
   const rootRef = useRef<HTMLDivElement>(null)
@@ -103,6 +104,9 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
       rects: new Map(),
     }
     dragRef.current = session
+    const title = event.currentTarget
+    const pointerId = event.pointerId
+    title.setPointerCapture(pointerId)
     let point: { x: number; y: number } | null = null
     let frameId = 0
     const flush = () => {
@@ -145,17 +149,17 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     const up = (ev: PointerEvent) => {
       window.removeEventListener("pointermove", move)
       window.removeEventListener("pointerup", up)
+      if (title.hasPointerCapture(pointerId)) title.releasePointerCapture(pointerId)
       if (frameId !== 0) window.cancelAnimationFrame(frameId)
       point = { x: ev.clientX, y: ev.clientY }
       flush()
-      if (hostDragRef.current) return
       const current = dragRef.current
+      clearChrome()
+      if (hostDragRef.current && current?.moving) return
       dragRef.current = null
-      document.documentElement.classList.remove("dragging")
-      hideGhost(ghostRef.current)
-      if (current?.aimKey) setAim(null)
       if (!current?.moving) {
         heldPane.current = null
+        onResizing(false)
         return
       }
       const hit = current.drop
@@ -169,29 +173,32 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
     window.addEventListener("pointerup", up)
   }
 
-  function end(restore: boolean) {
-    const current = dragRef.current
-    dragRef.current = null
+  function clearChrome() {
     document.documentElement.classList.remove("dragging")
     hideGhost(ghostRef.current)
     setAim(null)
+  }
+
+  function end(restore: boolean) {
+    const current = dragRef.current
+    dragRef.current = null
+    clearChrome()
     heldPane.current = null
     onResizing(false)
     if (restore && current?.moving) onChange(current.origin, false)
   }
 
-  function finishAt(_x: number, _y: number) {
+  function finishAt(x: number, y: number) {
     const current = dragRef.current
     dragRef.current = null
-    document.documentElement.classList.remove("dragging")
-    hideGhost(ghostRef.current)
-    setAim(null)
+    clearChrome()
     if (!current?.moving) {
       heldPane.current = null
       onResizing(false)
       return
     }
-    const shown = current.drop
+    const hit = current.hits ? hitDrop(current.hits[0], current.hits[1], current.id, x, y) : null
+    const shown = hit ? withInsert(current, hit) : null
     const span = current.dock && current.dock.width >= 1 && current.dock.height >= 1 ? { width: current.dock.width, height: current.dock.height } : undefined
     const next = commitMove(current.origin, current.id, shown?.edge && shown.targetIds.length ? shown.targetIds : null, shown?.edge ?? null, span)
     heldPane.current = null
@@ -251,7 +258,7 @@ export function Dock({ layout, locked, boxes, heldPane, onChange, onRatio, onRes
   return (
     <div ref={rootRef} data-dock-root="" className="relative h-full min-h-0 min-w-0 overflow-hidden bg-[var(--bg)]">
       {layout ? (
-        <Node layout={layout} node={layout} path={[]} locked={locked} gesture={gesture} onRatio={onRatio} onResizing={onResizing} onTitleDown={onTitleDown} onClose={(id) => onChange(hidePane(layout, id), true)} />
+        <Node layout={layout} node={layout} path={[]} locked={locked} gesture={gesture} onRatio={onRatio} onResizing={onResizing} onTitleDown={onTitleDown} onClose={onHide} />
       ) : (
         <p className="pointer-events-none absolute inset-0 grid place-items-center text-xs text-[var(--muted)]">パネルが表示されていません</p>
       )}
@@ -360,7 +367,17 @@ function Node({ layout, node, path, locked, gesture, onRatio, onResizing, onTitl
             }}
           >
             <span className="min-w-0 flex-1 truncate px-2 text-xs leading-none text-[var(--muted)]">{title}</span>
-            <button type="button" className="mr-0.5 grid h-full w-[18px] place-items-center rounded text-sm leading-none text-[var(--muted)] hover:bg-[var(--line)]" aria-label={`${title}を閉じる`} title="閉じます" onPointerDown={(event) => event.stopPropagation()} onClick={() => onClose(node.id)}>
+            <button
+              type="button"
+              className="mr-0.5 grid h-full w-[18px] place-items-center rounded text-sm leading-none text-[var(--muted)] hover:bg-[var(--line)]"
+              aria-label={`${title}を閉じる`}
+              title="閉じます"
+              onPointerDown={(event) => {
+                event.stopPropagation()
+                event.preventDefault()
+                onClose(node.id)
+              }}
+            >
               ×
             </button>
           </div>

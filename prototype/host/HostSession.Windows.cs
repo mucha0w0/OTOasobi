@@ -18,6 +18,7 @@ sealed partial class HostSession
     bool _layoutLoaded;
     bool _shuttingDown;
     string? _postOnly;
+    readonly HashSet<string> _pendingViews = new(StringComparer.Ordinal);
     CoreWebView2Environment? _environment;
     PaneDrag? _drag;
     DispatcherQueueTimer? _dragTimer;
@@ -37,6 +38,8 @@ sealed partial class HostSession
         public bool Mic { get; set; }
         public bool Frq { get; set; }
         public bool Oto { get; set; }
+        public bool Closing { get; set; }
+        public bool NeedsSnapshot { get; set; }
     }
 
     sealed class SubSlot(string id, SubWindow window)
@@ -54,6 +57,7 @@ sealed partial class HostSession
         public string Over { get; set; } = "";
         public int X { get; set; }
         public int Y { get; set; }
+        public int Gen { get; init; }
     }
 
     void RegisterMain()
@@ -80,7 +84,26 @@ sealed partial class HostSession
             if (!await PrepareView(view))
                 _pages.Remove(page);
             else
+            {
+                var core = view.CoreWebView2;
+                if (core != null)
+                {
+                    core.NavigationCompleted += (_, args) =>
+                    {
+                        if (!args.IsSuccess)
+                            return;
+                        _queue.TryEnqueue(() =>
+                        {
+                            if (_disposed || !_ready || page.Closing || !_pages.Contains(page))
+                                return;
+                            page.NeedsSnapshot = false;
+                            PushView(id);
+                        });
+                    };
+                }
+
                 view.Source = UiUri(id);
+            }
         }
         catch (Exception)
         {
@@ -159,6 +182,7 @@ sealed partial class HostSession
             return;
         if (page.View.CoreWebView2 != null)
             page.View.CoreWebView2.WebMessageReceived -= OnMessage;
+        page.Closing = true;
         page.Mic = false;
         page.Frq = false;
         page.Oto = false;
@@ -178,7 +202,14 @@ sealed partial class HostSession
         if (sub == null)
             return;
         _keepOnClose.Add(id);
-        sub.Window.Close();
+        DetachPage(id);
+        try
+        {
+            sub.Window.Close();
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException)
+        {
+        }
     }
 
     void OpenSub()
@@ -309,6 +340,11 @@ sealed partial class HostSession
 
     void PushView(string id)
     {
+        if (!IsLivePage(id))
+            return;
+        var page = _pages.FirstOrDefault(item => item.Id == id);
+        if (page != null)
+            page.NeedsSnapshot = false;
         _postOnly = id;
         try
         {
@@ -357,15 +393,57 @@ sealed partial class HostSession
         }
     }
 
-    string ViewIdOf(CoreWebView2 sender)
+    void NoteHello(string viewId)
     {
+        if (!IsLivePage(viewId))
+            return;
+        if (!_ready)
+        {
+            _pendingViews.Add(viewId);
+            _ = HelloAsync();
+            return;
+        }
+
+        PushView(viewId);
+    }
+
+    void FlushPendingViews()
+    {
+        if (_disposed || _pendingViews.Count == 0)
+            return;
+        var pending = _pendingViews.ToArray();
+        _pendingViews.Clear();
+        foreach (var id in pending)
+        {
+            if (IsLivePage(id))
+                PushView(id);
+        }
+    }
+
+    bool IsLivePage(string? id)
+    {
+        if (string.IsNullOrEmpty(id))
+            return false;
+        if (id != "main" && !EditorLayout.IsSubId(id))
+            return false;
+        return _pages.Any(page => page.Id == id && !page.Closing);
+    }
+
+    // メッセージの窓 id を優先する。送信元がどれとも一致しないときは main に落とさない。
+    string? ViewIdOf(CoreWebView2 sender, JsonElement root)
+    {
+        var claimed = Text(root, "window");
+        if (IsLivePage(claimed))
+            return claimed;
         foreach (var page in _pages)
         {
+            if (page.Closing)
+                continue;
             if (page.View.CoreWebView2 == sender)
                 return page.Id;
         }
 
-        return "main";
+        return null;
     }
 
     void NoteMic(string viewId, bool on)
@@ -466,6 +544,7 @@ sealed partial class HostSession
                 Width = Number(root, "width"),
                 Height = Number(root, "height"),
                 Over = viewId,
+                Gen = (int)Math.Round(Number(root, "gen")),
             };
             EnsureDragTimer();
             _dragTimer!.Start();
@@ -474,21 +553,38 @@ sealed partial class HostSession
 
         if (_drag == null)
             return;
+        var gen = (int)Math.Round(Number(root, "gen"));
+        if (gen != 0 && gen != _drag.Gen)
+            return;
         if (op == "cancel")
         {
+            var dragGen = _drag.Gen;
             var from = _drag.From;
             StopDrag();
-            Post(new { type = "paneDrag", op = "cancel" }, target: from);
+            PostDragEnd("cancel", dragGen, 0, 0, from);
             return;
         }
 
         if (op == "placed")
         {
+            var dragGen = _drag.Gen;
             var from = _drag.From;
             StopDrag();
-            Post(new { type = "paneDrag", op = "done" }, target: from);
+            PostDragEnd("done", dragGen, 0, 0, from);
         }
     }
+
+    void CancelDrag()
+    {
+        var drag = _drag;
+        if (drag == null)
+            return;
+        StopDrag();
+        PostDragEnd("cancel", drag.Gen, 0, 0, drag.From);
+    }
+
+    void PostDragEnd(string op, int gen, int x, int y, string from) =>
+        Post(new { type = "paneDrag", op, x, y, gen, from });
 
     void EnsureDragTimer()
     {
@@ -520,37 +616,27 @@ sealed partial class HostSession
             var pane = drag.Pane;
             var width = drag.Width;
             var height = drag.Height;
+            var gen = drag.Gen;
             StopDrag();
             if (over == from)
-                Post(new { type = "paneDrag", op = "drop", x, y }, target: from);
-            else if (over.Length == 0)
-                Post(new { type = "paneDrag", op = "cancel" }, target: from);
+                PostDragEnd("drop", gen, x, y, from);
+            else if (over.Length == 0 || !IsLivePage(over))
+                PostDragEnd("cancel", gen, 0, 0, from);
             else
-                Post(new { type = "paneDrop", window = over, x, y, pane, width, height, from }, target: over);
+                Post(new { type = "paneDrop", window = over, x, y, pane, width, height, from, gen }, target: over);
             return;
         }
 
         if (!GetCursorPos(out var point))
             return;
-        var hit = WindowFromPoint(point);
-        var overId = "";
-        nint hwnd = 0;
-        foreach (var page in _pages)
-        {
-            if (page.Hwnd != 0 && ContainsHwnd(page.Hwnd, hit))
-            {
-                overId = page.Id;
-                hwnd = page.Hwnd;
-                break;
-            }
-        }
-
+        var page = PageUnder(point);
+        var overId = page?.Id ?? "";
         var clientX = 0;
         var clientY = 0;
-        if (hwnd != 0)
+        if (page != null && page.Hwnd != 0)
         {
             var client = point;
-            ScreenToClient(hwnd, ref client);
+            ScreenToClient(page.Hwnd, ref client);
             var scale = AppAppearance.Scale;
             if (scale < 0.5 || scale > 2)
                 scale = 1;
@@ -563,30 +649,57 @@ sealed partial class HostSession
         drag.Over = overId;
         drag.X = clientX;
         drag.Y = clientY;
-        Post(new { type = "paneHover", window = overId, x = clientX, y = clientY, pane = drag.Pane, width = drag.Width, height = drag.Height, from = drag.From });
+        Post(new { type = "paneHover", window = overId, x = clientX, y = clientY, pane = drag.Pane, width = drag.Width, height = drag.Height, from = drag.From, gen = drag.Gen });
     }
 
-    // オーナーまでは辿らない。GetParent はオーナーを返すので、サブの上がメインになる。
-    static bool ContainsHwnd(nint root, nint hit)
+    // 重なっているときは最前面。前後が取れないときは、カーソルを含む小さい窓を取る。
+    PageSlot? PageUnder(PointWin point)
     {
-        if (hit == 0 || root == 0)
-            return false;
-        if (GetAncestor(hit, 2) == root)
-            return true;
-        var current = hit;
-        while (IsChildWindow(current))
+        PageSlot? best = null;
+        var bestArea = 0;
+        foreach (var page in _pages)
         {
-            current = GetParent(current);
-            if (current == 0)
-                return false;
-            if (current == root)
+            if (page.Closing || page.Hwnd == 0 || !GetWindowRect(page.Hwnd, out var rect))
+                continue;
+            if (point.X < rect.Left || point.Y < rect.Top || point.X >= rect.Right || point.Y >= rect.Bottom)
+                continue;
+            var area = Math.Max(1, (rect.Right - rect.Left) * (rect.Bottom - rect.Top));
+            if (best == null)
+            {
+                best = page;
+                bestArea = area;
+                continue;
+            }
+
+            if (IsAbove(page.Hwnd, best.Hwnd))
+            {
+                best = page;
+                bestArea = area;
+                continue;
+            }
+
+            if (!IsAbove(best.Hwnd, page.Hwnd) && area < bestArea)
+            {
+                best = page;
+                bestArea = area;
+            }
+        }
+
+        return best;
+    }
+
+    static bool IsAbove(nint higher, nint lower)
+    {
+        var current = higher;
+        for (var i = 0; i < 32 && current != 0; i++)
+        {
+            current = GetWindow(current, 2);
+            if (current == lower)
                 return true;
         }
 
-        return current == root;
+        return false;
     }
-
-    static bool IsChildWindow(nint hwnd) => (GetWindowLong(hwnd, -16) & 0x40000000) != 0;
 
     [StructLayout(LayoutKind.Sequential)]
     struct PointWin
@@ -595,23 +708,26 @@ sealed partial class HostSession
         public int Y;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    struct RectWin
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
     [DllImport("user32.dll")]
     static extern bool GetCursorPos(out PointWin point);
 
     [DllImport("user32.dll")]
-    static extern nint WindowFromPoint(PointWin point);
+    static extern bool GetWindowRect(nint hwnd, out RectWin rect);
+
+    [DllImport("user32.dll")]
+    static extern nint GetWindow(nint hwnd, uint command);
 
     [DllImport("user32.dll")]
     static extern bool ScreenToClient(nint hwnd, ref PointWin point);
-
-    [DllImport("user32.dll")]
-    static extern nint GetParent(nint hwnd);
-
-    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
-    static extern int GetWindowLong(nint hwnd, int index);
-
-    [DllImport("user32.dll")]
-    static extern nint GetAncestor(nint hwnd, uint flags);
 
     [DllImport("user32.dll")]
     static extern short GetAsyncKeyState(int virtualKey);

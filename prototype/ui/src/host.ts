@@ -1,3 +1,4 @@
+import { pageWindow } from "./pageWindow"
 import type { HostEvent, PageCommand } from "./protocol"
 import { parseHostEvent } from "./protocol"
 
@@ -30,7 +31,7 @@ export function connectHost(onEvent: (event: HostEvent) => void): {
   }
   webview.addEventListener("message", listener)
   return {
-    send: (command) => webview.postMessage(command),
+    send: (command) => webview.postMessage({ ...command, window: pageWindow().id }),
     close: () => webview.removeEventListener("message", listener),
   }
 }

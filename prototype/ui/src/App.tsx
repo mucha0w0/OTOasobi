@@ -7,9 +7,10 @@ import { activeListPane, firstRecRow, isListPane, type ListPane } from "./listSe
 import { nextFileIndex } from "./fileStep"
 import type { BandHandle, GraphModel, LiveTune } from "./GraphBand"
 import { applySnapshot, clearsHistory, describeEdit, emptyHistory, emptySnapshot, frqStep, groupEdits, pushStep, redoHistory, textFieldOwnsUndo, undoHistory, type EditSnapshot, type FrqRadios, type History, type PendingEdit } from "./history"
+import { closeDrag, dragOpen, openDrag, type DragGate } from "./dragGate"
 import { hostToView } from "./dockHit"
 import { connectHost } from "./host"
-import { contains, emptyForest, forestContains, forestHasPanes, idsOf, localRoot, moveAcross, previewOwner, togglePaneIn, withLocalRoot, type LayoutForest, type LayoutNode, type PaneBox } from "./layout"
+import { contains, emptyForest, forestContains, forestHasPanes, hideInForest, idsOf, localRoot, moveAcross, previewOwner, togglePaneIn, withLocalRoot, type LayoutForest, type LayoutNode, type PaneBox } from "./layout"
 import { pageWindow } from "./pageWindow"
 import type { DockApi } from "./Dock"
 import { panelWatch, sameWatch } from "./panelWatch"
@@ -177,6 +178,8 @@ export function App() {
   const applyingView = useRef(false)
   const viewQueued = useRef(0)
   const dockApi = useRef<DockApi | null>(null)
+  const dragGate = useRef<DragGate>({ gen: 0, closed: true })
+  const dragEnded = useRef(new Map<string, number>())
   const dragging = useRef(false)
   const [dragAway, setDragAway] = useState(false)
   const [incoming, setIncoming] = useState<{ pane: string; x: number; y: number; width: number; height: number } | null>(null)
@@ -295,7 +298,7 @@ export function App() {
     const connection = connectHost((event) => applyRef.current(event))
     rawSend.current = connection.send
     setConnected(window.chrome?.webview != null)
-    connection.send({ type: "hello" })
+    connection.send({ type: "hello", window: pageWindow().id })
     return () => {
       window.clearTimeout(previewTimer.current)
       connection.close()
@@ -790,7 +793,7 @@ export function App() {
     const updated = withLocalRoot(forestRef.current, page.id, next)
     forestRef.current = updated
     setForestState(updated)
-    sendRef.current({ type: "layout", root: next, keepRatios: keep })
+    sendRef.current({ type: "layout", root: next, keepRatios: keep, window: page.id })
   }
 
   function commitForest(next: LayoutForest, keep = keepRatios.current) {
@@ -798,7 +801,7 @@ export function App() {
     keepRatios.current = keep
     forestRef.current = next
     setForestState(next)
-    sendRef.current({ type: "layout", root: next.root, windows: next.windows, keepRatios: keep, forest: true })
+    sendRef.current({ type: "layout", root: next.root, windows: next.windows, keepRatios: keep, forest: true, window: page.id })
   }
 
   function sendCatalog(group: string, command: { op: "rename"; name: string; to: string } | { op: "delete"; name: string } | { op: "move"; name: string; to: "up" | "down" }) {
@@ -896,14 +899,24 @@ export function App() {
     return hostToView(x, y, window.devicePixelRatio || 1, zoom)
   }
 
-  function onDragStart(pane: string, size: PaneBox) {
-    dragging.current = true
-    sendRef.current({ type: "paneDrag", op: "start", pane, width: size.width, height: size.height })
+  function hideOpenPane(id: string) {
+    commitForest(hideInForest(forestRef.current, id))
   }
 
-  function onPaneHover(event: { window: string; x: number; y: number; pane: string; width: number; height: number; from: string }) {
+  function onDragStart(pane: string, size: PaneBox) {
+    dragGate.current = openDrag(dragGate.current)
+    dragging.current = true
+    sendRef.current({ type: "paneDrag", op: "start", pane, width: size.width, height: size.height, gen: dragGate.current.gen, window: page.id })
+  }
+
+  function dragEndedAt(from: string) {
+    return dragEnded.current.get(from) ?? 0
+  }
+
+  function onPaneHover(event: { window: string; x: number; y: number; pane: string; width: number; height: number; from: string; gen: number }) {
+    if (event.gen > 0 && event.gen <= dragEndedAt(event.from)) return
     const at = viewPoint(event.x, event.y)
-    if (event.from === page.id && dragging.current) {
+    if (event.from === page.id && dragging.current && dragOpen(dragGate.current, event.gen)) {
       setDragAway(event.window !== page.id && event.window !== "")
       setIncoming(null)
       return
@@ -916,31 +929,46 @@ export function App() {
     setIncoming(null)
   }
 
-  function onPaneDrop(event: { window: string; x: number; y: number; pane: string; width: number; height: number; from: string }) {
+  function onPaneDrop(event: { window: string; x: number; y: number; pane: string; width: number; height: number; from: string; gen: number }) {
     setIncoming(null)
-    if (event.window !== page.id || event.from === page.id) return
+    if (event.gen > 0 && event.gen <= dragEndedAt(event.from)) return
+    const reply = (op: "cancel" | "placed") => sendRef.current({ type: "paneDrag", op, gen: event.gen, window: page.id })
+    if (event.window !== page.id || event.from === page.id) {
+      reply("cancel")
+      return
+    }
     const at = viewPoint(event.x, event.y)
     const aim = dockApi.current?.aimForeign(event.pane, at.x, at.y)
     const span = dockApi.current?.span() ?? undefined
     if (!aim || (!aim.fill && (aim.edge == null || aim.targetIds.length === 0))) {
-      sendRef.current({ type: "paneDrag", op: "cancel" })
+      reply("cancel")
       return
     }
     const next = moveAcross(forestRef.current, event.from, page.id, event.pane, aim.targetIds, aim.edge, span, { width: event.width, height: event.height }, aim.fill)
     if (!next) {
-      sendRef.current({ type: "paneDrag", op: "cancel" })
+      reply("cancel")
       return
     }
     commitForest(next)
-    sendRef.current({ type: "paneDrag", op: "placed" })
+    reply("placed")
   }
 
-  function onPaneSignal(event: { op: "cancel" | "done" | "drop"; x?: number; y?: number }) {
-    if (event.op === "drop") dockApi.current?.finishAt(event.x ?? 0, event.y ?? 0)
-    else dockApi.current?.end(event.op === "cancel")
-    dragging.current = false
+  function onPaneSignal(event: { op: "cancel" | "done" | "drop"; x?: number; y?: number; gen: number; from: string }) {
+    if (event.from && event.gen > 0 && event.gen <= dragEndedAt(event.from)) return
+    const mine = event.from === page.id && dragOpen(dragGate.current, event.gen)
+    if (event.from && event.gen > 0) dragEnded.current.set(event.from, event.gen)
+    if (event.gen > 0) dragGate.current = closeDrag(dragGate.current, event.gen)
     setDragAway(false)
     setIncoming(null)
+    if (!mine) {
+      if (dragging.current && dragGate.current.closed) dragging.current = false
+      return
+    }
+    dragging.current = false
+    if (event.op === "drop") {
+      const at = viewPoint(event.x ?? 0, event.y ?? 0)
+      dockApi.current?.finishAt(at.x, at.y)
+    } else dockApi.current?.end(event.op === "cancel")
   }
 
   function touchRec<T>(apply: (value: T) => void) {
@@ -1359,6 +1387,7 @@ export function App() {
       dragAway={dragAway}
       incoming={incoming}
       onDragStart={onDragStart}
+      onHide={hideOpenPane}
       folder={folder}
       oto={oto}
       sendRef={sendRef}

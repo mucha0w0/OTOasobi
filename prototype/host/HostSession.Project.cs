@@ -44,6 +44,7 @@ sealed partial class HostSession
         PostPresetLists();
         PostKeptFiles();
         PostAppearance();
+        FlushPendingViews();
     }
 
     void RevealFolder()
@@ -66,6 +67,7 @@ sealed partial class HostSession
             return;
         if (_recordSession || _recording || _counting)
             StopRecord();
+        CancelDrag();
         _player.Stop();
         StopAudition();
         try
@@ -100,8 +102,8 @@ sealed partial class HostSession
         _wavPath = null;
         _listedNames = [];
         RetirePreview();
-        Post(new { type = "files", folder = "", voice = "", voices = Array.Empty<string>(), names = Array.Empty<string>(), tree = Array.Empty<VoiceFolder.VoiceFiles>(), file = _fileToken });
-        Post(new { type = "guide", playing = false });
+        Post(new { type = "files", folder = "", voice = "", voices = Array.Empty<string>(), names = Array.Empty<string>(), tree = Array.Empty<VoiceFolder.VoiceFiles>(), file = _fileToken }, target: "main");
+        Post(new { type = "guide", playing = false }, target: "main");
     }
 
     async Task OpenFolderAsync()

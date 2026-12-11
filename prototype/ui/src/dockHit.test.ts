@@ -15,6 +15,7 @@ describe("ホストの座標", () => {
   it("100% ではそのまま、画面の倍率だけ割る", () => {
     expect(hostToView(120, 40, 1, 1)).toEqual({ x: 120, y: 40 })
     expect(hostToView(150, 30, 1.5, 1)).toEqual({ x: 100, y: 20 })
+    expect(hostToView(150, 0, 1.5, 1.5)).toEqual({ x: 225, y: 0 })
   })
 })
 
