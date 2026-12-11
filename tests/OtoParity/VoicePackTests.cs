@@ -162,6 +162,61 @@ public class VoicePackTests
     }
 
     [Fact]
+    public void OmitsOriginalFoldersWithoutDeletingThem()
+    {
+        var root = TempRoot();
+        var source = Path.Combine(root, "bank");
+        Directory.CreateDirectory(Path.Combine(source, "original"));
+        Directory.CreateDirectory(Path.Combine(source, "sub", "Original"));
+        Directory.CreateDirectory(Path.Combine(source, "notes"));
+        File.WriteAllText(Path.Combine(source, "keep.wav"), "keep", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "original", "あ.wav"), "dry", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "sub", "Original", "い.wav"), "dry2", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "original.txt"), "txt", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "notes", "original"), "file", Encoding.UTF8);
+        var destination = Path.Combine(root, "out.zip");
+        try
+        {
+            VoicePack.WriteZip(source, destination, new PackOmit(Original: true));
+            using var zip = ZipFile.OpenRead(destination);
+            Assert.Equal("keep", ReadText(zip, "bank/keep.wav"));
+            Assert.Equal("txt", ReadText(zip, "bank/original.txt"));
+            Assert.Equal("file", ReadText(zip, "bank/notes/original"));
+            Assert.DoesNotContain(zip.Entries, entry =>
+            {
+                var parts = entry.FullName.Split('/');
+                return parts.Take(parts.Length - 1).Any(part => part.Equals("original", StringComparison.OrdinalIgnoreCase));
+            });
+            Assert.True(File.Exists(Path.Combine(source, "original", "あ.wav")));
+            Assert.True(File.Exists(Path.Combine(source, "sub", "Original", "い.wav")));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
+    public void KeepsOriginalFoldersWhenTheCheckIsOff()
+    {
+        var root = TempRoot();
+        var source = Path.Combine(root, "bank");
+        Directory.CreateDirectory(Path.Combine(source, "original"));
+        File.WriteAllText(Path.Combine(source, "original", "あ.wav"), "dry", Encoding.UTF8);
+        var destination = Path.Combine(root, "out.zip");
+        try
+        {
+            VoicePack.WriteZip(source, destination);
+            using var zip = ZipFile.OpenRead(destination);
+            Assert.Equal("dry", ReadText(zip, "bank/original/あ.wav"));
+        }
+        finally
+        {
+            Directory.Delete(root, true);
+        }
+    }
+
+    [Fact]
     public void KeepsJunkWhenTheChecksAreOff()
     {
         var root = TempRoot();

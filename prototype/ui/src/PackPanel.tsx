@@ -28,6 +28,7 @@ export function PackPanel({ folder, busy, send }: { folder: string; busy: boolea
   const [omit, setOmit] = useState<Record<OmitKey, boolean>>({ ocp: true, read: true, uspec: true, setParam: true, lbp: true, mac: true })
   const [pitch, setPitch] = useState<Record<PitchKey, boolean>>({ frq: false, pmk: true, frc: true, vs4u: true, w4u: true, llsm: true, mrq: true })
   const [formats, setFormats] = useState({ zip: true, uar: false })
+  const [original, setOriginal] = useState(true)
   const [installOn, setInstallOn] = useState(false)
   const [installFolder, setInstallFolder] = useState(name)
   const [installDescription, setInstallDescription] = useState("")
@@ -78,6 +79,13 @@ export function PackPanel({ folder, busy, send }: { folder: string; busy: boolea
           ))}
         </section>
         <section className="grid gap-2">
+          <h2 className="section-title">原音ファイルの削除</h2>
+          <label className="mt-2 flex gap-2">
+            <input type="checkbox" checked={original} onChange={(event) => setOriginal(event.target.checked)} />
+            エフェクト適用前の原音ファイルを削除
+          </label>
+        </section>
+        <section className="grid gap-2">
           <h2 className="section-title">install.txtの作成</h2>
           <label className="mt-2 flex gap-2">
             <input type="checkbox" checked={installOn} onChange={(event) => setInstallOn(event.target.checked)} />
@@ -94,7 +102,7 @@ export function PackPanel({ folder, busy, send }: { folder: string; busy: boolea
         </section>
       </div>
       <div className="border-t border-[var(--line)] p-3">
-        <button type="button" className="accent-button w-full" disabled={busy || folder.length === 0 || (!formats.zip && !formats.uar)} onClick={() => send({ type: "pack", op: "zip", zip: formats.zip, uar: formats.uar, ...omit, ...pitch, install: installOn, installFolder, installDescription })}>
+        <button type="button" className="accent-button w-full" disabled={busy || folder.length === 0 || (!formats.zip && !formats.uar)} onClick={() => send({ type: "pack", op: "zip", zip: formats.zip, uar: formats.uar, ...omit, ...pitch, original, install: installOn, installFolder, installDescription })}>
           zipを出力
         </button>
       </div>

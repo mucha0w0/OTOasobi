@@ -3,7 +3,7 @@ using System.Text;
 
 namespace OTOcetera;
 
-readonly record struct PackOmit(bool Ocp = false, bool Read = false, bool Uspec = false, bool SetParam = false, bool Lbp = false, bool Mac = false, bool Frq = false, bool Pmk = false, bool Frc = false, bool Vs4u = false, bool W4u = false, bool Llsm = false, bool Mrq = false);
+readonly record struct PackOmit(bool Ocp = false, bool Read = false, bool Uspec = false, bool SetParam = false, bool Lbp = false, bool Mac = false, bool Frq = false, bool Pmk = false, bool Frc = false, bool Vs4u = false, bool W4u = false, bool Llsm = false, bool Mrq = false, bool Original = false);
 
 // UTAU の install.txt。オンのときだけ zip の直下へ足し、音源フォルダには書かない。
 readonly record struct PackInstall(bool Enabled = false, string Folder = "", string Description = "");
@@ -117,6 +117,8 @@ static class VoicePack
             return true;
         if (directory)
         {
+            if (omit.Original && name.Equals("original", StringComparison.OrdinalIgnoreCase))
+                return true;
             if (omit.Lbp && name.EndsWith(".lbp.caches", StringComparison.OrdinalIgnoreCase))
                 return true;
             if (omit.Mac && name.Equals("__MACOSX", StringComparison.OrdinalIgnoreCase))
