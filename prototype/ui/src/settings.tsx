@@ -227,17 +227,11 @@ function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPa
                 }}
               >
                 <option value="">保存したテーマ</option>
-                {savedThemes.length === 0 ? (
-                  <option value="__empty" disabled>
-                    ありません
+                {savedThemes.map((item) => (
+                  <option key={item.path} value={item.path} title={item.path === "light" || item.path === "dark" ? undefined : item.path}>
+                    {item.label}
                   </option>
-                ) : (
-                  savedThemes.map((item) => (
-                    <option key={item.path} value={item.path} title={item.path}>
-                      {item.label}
-                    </option>
-                  ))
-                )}
+                ))}
               </select>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-20 shrink-0">アクセント</span>

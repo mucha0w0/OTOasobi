@@ -110,6 +110,17 @@ sealed partial class HostSession
 
     async Task ApplySavedThemeAsync(string? path)
     {
+        if (ThemeLibrary.TryBuiltIn(path, out var builtIn))
+        {
+            if (_disposed || !RgbColor.TryParse(builtIn.Accent, out var accent))
+                return;
+            AppAppearance.SaveTheme(builtIn.Theme);
+            AppAppearance.SaveAccent(accent);
+            AppAppearance.SaveColors(ThemeColors.Empty);
+            PostAppearance();
+            return;
+        }
+
         var saved = ThemeLibrary.Load();
         var index = RecListHistory.IndexOf(saved, path);
         if (index < 0 || _disposed)
@@ -150,11 +161,10 @@ sealed partial class HostSession
 
     void PostThemes()
     {
-        var paths = ThemeLibrary.Load();
         Post(new
         {
             type = "themes",
-            items = paths.Select(path => new { path, label = ThemeLibrary.Caption(path, paths) }).ToArray(),
+            items = ThemeLibrary.List(ThemeLibrary.Load()).Select(item => new { path = item.Path, label = item.Label }).ToArray(),
         });
     }
 }

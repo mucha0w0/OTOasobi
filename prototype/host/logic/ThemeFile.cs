@@ -165,9 +165,44 @@ static class ThemeFile
 }
 
 // 保存と読み込みで選んだテーマ。音源フォルダではなく、この PC に残す。
+// 先頭のライトとダークは付属で、ファイルにはしない。
 static class ThemeLibrary
 {
+    public readonly record struct BuiltInTheme(string Path, string Label, AppThemeChoice Theme, string Accent);
+
+    // 既定アクセントは theme.ts の defaultAccent。ライト #0f766e、ダーク #2bb8a0。
+    public static readonly BuiltInTheme[] BuiltIn =
+    [
+        new("light", "ライト", AppThemeChoice.Light, "#0F766E"),
+        new("dark", "ダーク", AppThemeChoice.Dark, "#2BB8A0"),
+    ];
+
     public static string FilePath { get; } = NamedList.DataFile("themes.json");
+
+    public static bool TryBuiltIn(string? path, out BuiltInTheme theme)
+    {
+        foreach (var item in BuiltIn)
+        {
+            if (string.Equals(item.Path, path, StringComparison.Ordinal))
+            {
+                theme = item;
+                return true;
+            }
+        }
+
+        theme = default;
+        return false;
+    }
+
+    public static IReadOnlyList<(string Path, string Label)> List(IReadOnlyList<string> saved)
+    {
+        var items = new List<(string Path, string Label)>();
+        foreach (var item in BuiltIn)
+            items.Add((item.Path, item.Label));
+        foreach (var path in saved)
+            items.Add((path, Caption(path, saved)));
+        return items;
+    }
 
     public static IReadOnlyList<string> Load()
     {

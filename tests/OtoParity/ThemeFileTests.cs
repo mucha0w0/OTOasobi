@@ -74,6 +74,24 @@ public class ThemeFileTests
     }
 
     [Fact]
+    public void BuiltInLightAndDarkLeadTheList()
+    {
+        Assert.Equal(["light", "dark"], ThemeLibrary.BuiltIn.Select(item => item.Path));
+        Assert.Equal(["ライト", "ダーク"], ThemeLibrary.BuiltIn.Select(item => item.Label));
+        Assert.Equal(AppThemeChoice.Light, ThemeLibrary.BuiltIn[0].Theme);
+        Assert.Equal("#0F766E", ThemeLibrary.BuiltIn[0].Accent);
+        Assert.Equal(AppThemeChoice.Dark, ThemeLibrary.BuiltIn[1].Theme);
+        Assert.Equal("#2BB8A0", ThemeLibrary.BuiltIn[1].Accent);
+
+        string[] saved = [@"C:\a\海.otctm"];
+        var listed = ThemeLibrary.List(saved);
+        Assert.Equal(["light", "dark", saved[0]], listed.Select(item => item.Path));
+        Assert.Equal(["ライト", "ダーク", "海"], listed.Select(item => item.Label));
+        Assert.True(ThemeLibrary.TryBuiltIn("light", out _));
+        Assert.False(ThemeLibrary.TryBuiltIn(saved[0], out _));
+    }
+
+    [Fact]
     public void CaptionUsesTheFileNameAndTheParentWhenNamesMatch()
     {
         string[] paths = [@"C:\a\海.otctm", @"D:\b\海.otm", @"C:\a\森.otctm"];

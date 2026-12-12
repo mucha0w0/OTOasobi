@@ -227,7 +227,10 @@ export function App() {
   const [templates, setTemplates] = useState<LayoutTemplateItem[] | null>(null)
   const [presetLists, setPresetLists] = useState(presetListFallback)
   const [keptFiles, setKeptFiles] = useState<{ lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }>({ lists: [], guides: [] })
-  const [savedThemes, setSavedThemes] = useState<{ path: string; label: string }[]>([])
+  const [savedThemes, setSavedThemes] = useState<{ path: string; label: string }[]>([
+    { path: "light", label: "ライト" },
+    { path: "dark", label: "ダーク" },
+  ])
   const [templateOpen, setTemplateOpen] = useState(false)
   const [templateName, setTemplateName] = useState("")
   const [plugins, setPlugins] = useState<PluginItem[]>([])
