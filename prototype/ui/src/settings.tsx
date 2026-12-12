@@ -217,22 +217,28 @@ function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPa
                   <IconLoad />
                 </IconButton>
               </div>
-              <details className="rounded border border-[var(--line)]">
-                <summary className="px-2 py-1">保存したテーマ</summary>
-                <ul className="grid border-t border-[var(--line)]">
-                  {savedThemes.length === 0 ? (
-                    <li className="px-2 py-1 text-[var(--muted)]">ありません</li>
-                  ) : (
-                    savedThemes.map((item) => (
-                      <li key={item.path}>
-                        <button type="button" className="block w-full truncate px-2 py-1 text-left hover:bg-[var(--hover)] active:bg-[var(--pressed)]" title={item.path} onClick={() => onApplyTheme(item.path)}>
-                          {item.label}
-                        </button>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              </details>
+              <select
+                className="field w-full"
+                aria-label="保存したテーマ"
+                value=""
+                onChange={(event) => {
+                  const path = event.target.value
+                  if (path) onApplyTheme(path)
+                }}
+              >
+                <option value="">保存したテーマ</option>
+                {savedThemes.length === 0 ? (
+                  <option value="__empty" disabled>
+                    ありません
+                  </option>
+                ) : (
+                  savedThemes.map((item) => (
+                    <option key={item.path} value={item.path} title={item.path}>
+                      {item.label}
+                    </option>
+                  ))
+                )}
+              </select>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="w-20 shrink-0">アクセント</span>
                 <input type="color" aria-label="アクセント" value={accent} onChange={(event) => onAccent(event.target.value)} />
