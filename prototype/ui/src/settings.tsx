@@ -3,7 +3,7 @@ import { IconButton, IconDown, IconLoad, IconPen, IconSave, IconTrash, IconUp } 
 import { paneTitles } from "./layout"
 import { explorerFileKinds, type DeviceInfo, type ExplorerFileKind, type StartupPanels, type WavConvert } from "./protocol"
 import { specPaletteGradient, specPaletteLabel, specPalettes } from "./specTone"
-import type { ThemeChoice } from "./theme"
+import { chromeKeys, chromeLabels, chromeShown, type ChromeKey, type ThemeChoice, type ThemeColors } from "./theme"
 
 export type SettingsTab = {
   id: string
@@ -13,7 +13,9 @@ export type SettingsTab = {
 
 type LookModel = {
   theme: ThemeChoice
+  tone: "light" | "dark"
   accent: string
+  colors: ThemeColors
   scale: number
   lockPanels: boolean
   startupPanels: StartupPanels
@@ -21,6 +23,9 @@ type LookModel = {
   templates: { name: string }[]
   onTheme: (theme: ThemeChoice) => void
   onAccent: (hex: string) => void
+  onChrome: (key: ChromeKey, hex: string) => void
+  onResetChrome: (key: ChromeKey) => void
+  onResetColors: () => void
   onScale: (scale: number) => void
   onLockPanels: (locked: boolean) => void
   onStartup: (mode: StartupPanels, template: string) => void
@@ -123,7 +128,7 @@ export function SettingsDialog({ tabs, onClose }: { tabs: SettingsTab[]; onClose
                   aria-selected={selected}
                   aria-controls={selected ? panelId : undefined}
                   tabIndex={selected ? 0 : -1}
-                  className={`min-h-7 rounded px-3 py-1 text-left text-sm ${selected ? "is-picked" : "text-[var(--text)] hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]"}`}
+                  className={`min-h-7 rounded px-3 py-1 text-left text-sm ${selected ? "is-picked" : "text-[var(--text)] hover:bg-[var(--hover)] active:bg-[var(--pressed)]"}`}
                   onClick={() => setPicked(tab.id)}
                 >
                   {tab.title}
@@ -160,7 +165,8 @@ export function Setting({ label, children, actions }: { label: string; children:
   )
 }
 
-function LookSettings({ theme, accent, scale, lockPanels, startupPanels, startupTemplate, templates, onTheme, onAccent, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
+function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupPanels, startupTemplate, templates, onTheme, onAccent, onChrome, onResetChrome, onResetColors, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
+  const custom = chromeKeys.some((key) => colors[tone][key] != null)
   return (
     <div className="flex flex-col gap-4 text-sm">
       <Setting label="明暗">
@@ -179,6 +185,30 @@ function LookSettings({ theme, accent, scale, lockPanels, startupPanels, startup
           <button type="button" className="ghost-button" onClick={onSystemAccent}>
             端末に合わせる
           </button>
+        </div>
+      </Setting>
+      <Setting
+        label="色"
+        actions={
+          custom ? (
+            <button type="button" className="ghost-button" onClick={onResetColors}>
+              規定に戻す
+            </button>
+          ) : undefined
+        }
+      >
+        <div className="grid gap-2">
+          {chromeKeys.map((key) => (
+            <div key={key} className="flex flex-wrap items-center gap-2">
+              <span className="w-16 shrink-0">{chromeLabels[key]}</span>
+              <input type="color" aria-label={chromeLabels[key]} value={chromeShown(tone, colors, key)} onChange={(event) => onChrome(key, event.target.value)} />
+              {colors[tone][key] != null && (
+                <button type="button" className="ghost-button" onClick={() => onResetChrome(key)}>
+                  戻す
+                </button>
+              )}
+            </div>
+          ))}
         </div>
       </Setting>
       <Setting label="倍率">

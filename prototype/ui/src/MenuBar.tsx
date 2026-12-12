@@ -158,7 +158,7 @@ function Flyout({ title, open, onOpen, children }: { title: string; open: boolea
     <div ref={rowRef} className="relative" onMouseEnter={onOpen}>
       <button
         type="button"
-        className={`flex w-full items-center px-3 py-1 text-left text-sm hover:bg-[var(--line)] ${open ? "bg-[var(--line)]" : ""}`}
+        className={`flex w-full items-center px-3 py-1 text-left text-sm hover:bg-[var(--hover)] active:bg-[var(--pressed)] ${open ? "bg-[var(--hover)]" : ""}`}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={(event) => {
@@ -184,7 +184,7 @@ function Chevron() {
 
 function Item({ children, onClick, disabled, checked }: { children: ReactNode; onClick?: () => void; disabled?: boolean; checked?: boolean }) {
   return (
-    <button type="button" disabled={disabled} className="flex w-full items-center px-3 py-1 text-left text-sm enabled:hover:bg-[var(--line)] disabled:text-[var(--muted)]" onClick={onClick}>
+    <button type="button" disabled={disabled} className="flex w-full items-center px-3 py-1 text-left text-sm enabled:hover:bg-[var(--hover)] enabled:active:bg-[var(--pressed)] disabled:text-[var(--muted)]" onClick={onClick}>
       {checked !== undefined && <span className="inline-block w-4 shrink-0">{checked ? "✓" : ""}</span>}
       {children}
     </button>

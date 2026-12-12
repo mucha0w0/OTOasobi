@@ -25,7 +25,7 @@ export function explorerShows(file: string, shown: readonly string[]) {
 
 const rowClass = "flex w-full min-w-0 items-center gap-1 truncate py-1 pr-3 text-left text-sm"
 const currentClass = `${rowClass} file-current`
-const idleClass = `${rowClass} text-[var(--text)] hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]`
+const idleClass = `${rowClass} text-[var(--text)] hover:bg-[var(--hover)] active:bg-[var(--pressed)]`
 
 export function Explorer({ folder, voice, tree, shown, current, onFile, onSelect }: Props) {
   const rootName = "root"

@@ -27,7 +27,7 @@ import { openPaneIds, PaneSlots } from "./paneSlots"
 import { SettingsDialog, settingsTabs, type TemplateGroup } from "./settings"
 import { GuidePanel, LevelPanel, MonitorPanel, RecPanel, type GuideFileState } from "./SidePanels"
 import type { PhoneSpan } from "./spans"
-import { defaultAccent, type ThemeChoice } from "./theme"
+import { defaultAccent, type ChromeKey, type ThemeChoice, type ThemeColors } from "./theme"
 import type { Range } from "./viewport"
 import type { FrqRadios } from "./history"
 
@@ -229,9 +229,14 @@ export type EditorProps = {
   sendRecord: (name?: string) => void
   settings: boolean
   theme: ThemeChoice
+  tone: "light" | "dark"
   accent: string | null
+  chrome: ThemeColors
   chooseTheme: (choice: ThemeChoice) => void
   chooseAccent: (value: string) => void
+  chooseChrome: (key: ChromeKey, hex: string) => void
+  resetChrome: (key: ChromeKey) => void
+  resetColors: () => void
   chooseScale: (value: number) => void
   chooseLock: (value: boolean) => void
   chooseShowWav: (on: boolean) => void
@@ -435,9 +440,14 @@ export function EditorView(props: EditorProps) {
     sendRecord,
     settings,
     theme,
+    tone,
     accent,
+    chrome,
     chooseTheme,
     chooseAccent,
+    chooseChrome,
+    resetChrome,
+    resetColors,
     chooseScale,
     chooseLock,
     chooseShowWav,
@@ -750,7 +760,7 @@ export function EditorView(props: EditorProps) {
           <div className="mt-4 w-full max-w-md text-left text-sm">
             <p className="mb-1 text-[var(--muted)]">最近開いたプロジェクト</p>
             {recentFolders.map((item) => (
-              <button key={item.path} type="button" className="block w-full truncate rounded px-2 py-1 text-left hover:bg-[var(--line)]" title={item.path} onClick={() => sendRef.current({ type: "openRecent", path: item.path })}>
+              <button key={item.path} type="button" className="block w-full truncate rounded px-2 py-1 text-left hover:bg-[var(--hover)] active:bg-[var(--pressed)]" title={item.path} onClick={() => sendRef.current({ type: "openRecent", path: item.path })}>
                 {item.name}
               </button>
             ))}
@@ -1045,7 +1055,9 @@ export function EditorView(props: EditorProps) {
           tabs={settingsTabs(
             {
               theme,
+              tone,
               accent: accent ?? defaultAccent(resolved),
+              colors: chrome,
               scale,
               lockPanels,
               startupPanels,
@@ -1053,6 +1065,9 @@ export function EditorView(props: EditorProps) {
               templates: layoutTemplates,
               onTheme: chooseTheme,
               onAccent: chooseAccent,
+              onChrome: chooseChrome,
+              onResetChrome: resetChrome,
+              onResetColors: resetColors,
               onScale: chooseScale,
               onLockPanels: chooseLock,
               onStartup: chooseStartup,

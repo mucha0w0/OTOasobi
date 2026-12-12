@@ -36,7 +36,7 @@ import {
 } from "./protocol"
 import type { GuideFileState } from "./SidePanels"
 import type { PhoneSpan } from "./spans"
-import type { ThemeChoice } from "./theme"
+import type { ThemeChoice, ThemeColors } from "./theme"
 import type { Range } from "./viewport"
 import type { PresetLists } from "./previewKeep"
 import type { VoiceTree } from "./Explorer"
@@ -132,6 +132,7 @@ export type HostApply = {
   applyPanelsLocked: (locked: boolean) => void
   accentCustom: { current: boolean }
   setAccent: Dispatch<SetStateAction<string | null>>
+  setChrome: Dispatch<SetStateAction<ThemeColors>>
   setUpdatePrompt: Dispatch<SetStateAction<{ phase: string; title: string; body: string } | null>>
   setPluginPrompt: Dispatch<SetStateAction<{ phase: "replace" | "failed" | "clear"; title: string; body: string } | null>>
   setAbout: Dispatch<SetStateAction<{ version: string; engine: string } | null>>
@@ -438,6 +439,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
           showWav: event.showWav,
           explorerFiles: event.explorerFiles,
           specPalette: event.specPalette,
+          colors: event.colors,
         },
       }
       ctx.setTheme(event.theme)
@@ -458,6 +460,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
         ctx.accentCustom.current = false
         ctx.setAccent(null)
       }
+      ctx.setChrome(event.colors)
       break
     case "update":
       ctx.setUpdatePrompt({ phase: event.phase, title: event.title, body: event.body })

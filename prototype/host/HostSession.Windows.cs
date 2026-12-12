@@ -290,11 +290,11 @@ sealed partial class HostSession
         }
     }
 
-    void PaintAll(bool dark)
+    void PaintAll(bool dark, WindowChrome.CaptionPaint? paint = null)
     {
-        _window.PaintCaption(dark);
+        _window.PaintCaption(dark, paint);
         foreach (var sub in _subs)
-            sub.Window.PaintCaption(dark);
+            sub.Window.PaintCaption(dark, paint);
     }
 
     void PersistForest()

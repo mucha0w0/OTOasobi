@@ -51,7 +51,7 @@ import { installSpecPalette, parseSpecPalette, type SpecPaletteId } from "./spec
 import { EditorView } from "./EditorView"
 import { presetListFallback, type KeptPicture } from "./previewKeep"
 import { useRecNav } from "./useRecNav"
-import { buttonColors, correctAccent, defaultAccent, resolveTheme, type ThemeChoice } from "./theme"
+import { applyChrome, buttonColors, captionPaint, clearChrome, correctAccent, defaultAccent, emptyThemeColors, putChrome, resolveTheme, type ChromeKey, type ThemeChoice, type ThemeColors } from "./theme"
 import type { Range } from "./viewport"
 
 function applyPageScale(scale: number) {
@@ -129,6 +129,9 @@ export function App() {
   const [startupTemplate, setStartupTemplate] = useState("")
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches)
   const [accent, setAccent] = useState<string | null>(null)
+  const [chrome, setChrome] = useState<ThemeColors>(emptyThemeColors)
+  const chromeRef = useRef(chrome)
+  chromeRef.current = chrome
   const pointerState = useRef<ReturnType<typeof createPointerBus> | null>(null)
   if (!pointerState.current) pointerState.current = createPointerBus()
   const pointerBus = pointerState.current
@@ -263,14 +266,16 @@ export function App() {
   if (!snapRef.current) {
     snapRef.current = {
       ...emptySnapshot(),
-      appearance: { theme, accent: null, scale, lockPanels, startupPanels, startupTemplate, showWav, explorerFiles, specPalette },
+      appearance: { theme, accent: null, scale, lockPanels, startupPanels, startupTemplate, showWav, explorerFiles, specPalette, colors: emptyThemeColors() },
       monitor,
       rec: { note, semitones, speed, volume, countBeats, countBeatsAfter, bpm, moras, moraBeats, advance, useGuide, analyzeAfter, recStartAfter, recEndBefore },
     }
   }
   const resolved = resolveTheme(theme, systemDark)
   const accentPaint = buttonColors(correctAccent(accent ?? defaultAccent(resolved), resolved), resolved)
+  const paint = captionPaint(resolved, chrome)
   document.documentElement.dataset.theme = resolved
+  applyChrome(resolved, chrome)
   document.documentElement.style.setProperty("--accent", accentPaint.fill)
   document.documentElement.style.setProperty("--on-accent", accentPaint.ink)
   pictureRef.current = picture
@@ -334,8 +339,8 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    sendRef.current({ type: "caption", theme: resolved })
-  }, [resolved])
+    sendRef.current({ type: "caption", theme: resolved, bg: paint.bg, panel: paint.panel, text: paint.text, muted: paint.muted, line: paint.line, hover: paint.hover, pressed: paint.pressed })
+  }, [resolved, paint.bg, paint.panel, paint.text, paint.muted, paint.line, paint.hover, paint.pressed])
 
   useEffect(() => {
     const blockZoom = (event: WheelEvent) => {
@@ -833,8 +838,29 @@ export function App() {
     setTemplateOpen(true)
   }
 
-  function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels, nextStartup = startupPanels, nextTemplate = startupTemplate, nextShowWav = showWav, nextFiles = explorerFiles, nextSpec = specPalette) {
-    sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock, startupPanels: nextStartup, startupTemplate: nextTemplate, showWav: nextShowWav, explorerFiles: nextFiles, specPalette: nextSpec })
+  function sendAppearance(nextTheme: ThemeChoice, nextAccent: string | null, nextScale = scale, nextLock = lockPanels, nextStartup = startupPanels, nextTemplate = startupTemplate, nextShowWav = showWav, nextFiles = explorerFiles, nextSpec = specPalette, nextColors = chrome) {
+    sendRef.current({ type: "appearance", theme: nextTheme, accent: nextAccent, scale: nextScale, lockPanels: nextLock, startupPanels: nextStartup, startupTemplate: nextTemplate, showWav: nextShowWav, explorerFiles: nextFiles, specPalette: nextSpec, colors: nextColors })
+  }
+
+  function chooseChrome(key: ChromeKey, hex: string) {
+    const next = putChrome(chromeRef.current, resolved, key, hex)
+    chromeRef.current = next
+    setChrome(next)
+    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, showWav, explorerFiles, specPalette, next)
+  }
+
+  function resetChrome(key: ChromeKey) {
+    const next = clearChrome(chromeRef.current, resolved, key)
+    chromeRef.current = next
+    setChrome(next)
+    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, showWav, explorerFiles, specPalette, next)
+  }
+
+  function resetColors() {
+    const next = clearChrome(chromeRef.current, resolved)
+    chromeRef.current = next
+    setChrome(next)
+    sendAppearance(theme, accentCustom.current ? accent : null, scale, lockPanels, startupPanels, startupTemplate, showWav, explorerFiles, specPalette, next)
   }
 
   function chooseStartup(mode: StartupPanels, template = startupTemplate) {
@@ -1117,6 +1143,7 @@ export function App() {
       setStartupTemplate(next.startupTemplate)
       accentCustom.current = next.accent != null
       setAccent(next.accent)
+      setChrome(next.colors)
     }
     if (commands.some((command) => command.type === "setDevices")) {
       setInputId(snap.devices.inputId)
@@ -1298,6 +1325,7 @@ export function App() {
       setStartupTemplate,
       accentCustom,
       setAccent,
+      setChrome,
       setUpdatePrompt,
       setPluginPrompt,
       setAbout,
@@ -1379,7 +1407,7 @@ export function App() {
   const recNext = recLine && recIndex != null ? (recList?.lines[nextShown(recIndex)]?.sing ?? "") : ""
   const recOutside = !recLine && (recList?.outside.some((name) => sameName(name, fileName)) ?? false) ? fileName : ""
   installSpecPalette(specPalette)
-  const appearance = `${resolved}-${accentPaint.fill}-${scale}-${specPalette}`
+  const appearance = `${resolved}-${accentPaint.fill}-${paint.bg}-${paint.text}-${scale}-${specPalette}`
   const layoutTemplates = templates ?? [
     { name: "録音", builtIn: true },
     { name: "原音設定の推定", builtIn: true },
@@ -1570,9 +1598,14 @@ export function App() {
       sendRecord={sendRecord}
       settings={settings}
       theme={theme}
+      tone={resolved}
       accent={accent}
+      chrome={chrome}
       chooseTheme={chooseTheme}
       chooseAccent={chooseAccent}
+      chooseChrome={chooseChrome}
+      resetChrome={resetChrome}
+      resetColors={resetColors}
       chooseScale={chooseScale}
       chooseLock={chooseLock}
       chooseShowWav={chooseShowWav}

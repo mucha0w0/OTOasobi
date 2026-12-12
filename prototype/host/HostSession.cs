@@ -392,7 +392,8 @@ sealed partial class HostSession : IDisposable
                     _window.Close();
                     break;
                 case "caption":
-                    PaintAll(Text(root, "theme") == "dark");
+                    var captionDark = Text(root, "theme") == "dark";
+                    PaintAll(captionDark, ReadCaption(root, captionDark));
                     break;
                 case "layout":
                     if (viewId != null)
@@ -990,6 +991,11 @@ sealed partial class HostSession : IDisposable
             showWav = AppAppearance.ShowWav,
             explorerFiles = AppAppearance.ExplorerFiles,
             specPalette = AppAppearance.SpecPalette,
+            colors = new
+            {
+                light = ThemeColorText.Map(AppAppearance.Colors.Light),
+                dark = ThemeColorText.Map(AppAppearance.Colors.Dark),
+            },
         });
     }
 
@@ -1028,6 +1034,33 @@ sealed partial class HostSession : IDisposable
         }
         if (root.TryGetProperty("specPalette", out var specPalette) && specPalette.ValueKind == JsonValueKind.String)
             AppAppearance.SaveSpecPalette(specPalette.GetString());
+        if (root.TryGetProperty("colors", out var colors))
+            AppAppearance.SaveColors(ThemeColorText.Parse(colors));
+    }
+
+    static WindowChrome.CaptionPaint ReadCaption(JsonElement root, bool dark)
+    {
+        var fallback = WindowChrome.Defaults(dark);
+        var line = ReadCaptionColor(root, "line") ?? fallback.Line;
+        var hover = ReadCaptionColor(root, "hover") ?? line;
+        var pressed = ReadCaptionColor(root, "pressed") ?? hover;
+        return new WindowChrome.CaptionPaint(
+            ReadCaptionColor(root, "bg") ?? fallback.Bg,
+            ReadCaptionColor(root, "panel") ?? fallback.Panel,
+            ReadCaptionColor(root, "text") ?? fallback.Text,
+            ReadCaptionColor(root, "muted") ?? fallback.Muted,
+            line,
+            hover,
+            pressed);
+    }
+
+    static Windows.UI.Color? ReadCaptionColor(JsonElement root, string name)
+    {
+        if (!root.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+            return null;
+        if (!RgbColor.TryParse(value.GetString(), out var color))
+            return null;
+        return Windows.UI.Color.FromArgb(255, color.R, color.G, color.B);
     }
 
     void StopEngines()

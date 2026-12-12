@@ -78,20 +78,52 @@ export function oklchOf(hex: string): Oklch | null {
   return rgb ? rgbToOklch(rgb) : null
 }
 
-function rgbToOklch({ r, g, b }: Rgb): Oklch {
+type Oklab = { L: number; a: number; b: number }
+
+function rgbToOklab({ r, g, b }: Rgb): Oklab {
   const rl = linearize(r / 255)
   const gl = linearize(g / 255)
   const bl = linearize(b / 255)
   const l = Math.cbrt(0.4122214708 * rl + 0.5363325363 * gl + 0.0514459929 * bl)
   const m = Math.cbrt(0.2119034982 * rl + 0.6806995451 * gl + 0.1073969566 * bl)
   const s = Math.cbrt(0.0883024619 * rl + 0.2817188376 * gl + 0.6299787005 * bl)
-  const L = 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s
-  const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s
-  const b2 = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s
-  const C = Math.hypot(a, b2)
-  let H = (Math.atan2(b2, a) * 180) / Math.PI
+  return {
+    L: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    a: 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    b: 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  }
+}
+
+function oklabToRgb({ L, a, b }: Oklab): Rgb {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3
+  return {
+    r: channel(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
+    g: channel(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
+    b: channel(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+  }
+}
+
+function rgbToOklch(rgb: Rgb): Oklch {
+  const { L, a, b } = rgbToOklab(rgb)
+  const C = Math.hypot(a, b)
+  let H = (Math.atan2(b, a) * 180) / Math.PI
   if (H < 0) H += 360
   return { L, C, H }
+}
+
+function mixOklab(base: string, tint: string, tintAmount: number): string {
+  const left = rgbToOklab(parseHex(base) ?? { r: 0, g: 0, b: 0 })
+  const right = rgbToOklab(parseHex(tint) ?? { r: 0, g: 0, b: 0 })
+  const t = Math.min(1, Math.max(0, tintAmount))
+  return toHex(
+    oklabToRgb({
+      L: left.L * (1 - t) + right.L * t,
+      a: left.a * (1 - t) + right.a * t,
+      b: left.b * (1 - t) + right.b * t,
+    }),
+  )
 }
 
 function oklchToRgb({ L, C, H }: Oklch): Rgb {
@@ -121,6 +153,137 @@ function channel(value: number) {
 export function resolveTheme(choice: ThemeChoice, systemDark: boolean): "light" | "dark" {
   if (choice === "system") return systemDark ? "dark" : "light"
   return choice
+}
+
+export const chromeKeys = ["bg", "panel", "title", "text", "muted", "line", "hover", "pressed", "danger", "success"] as const
+
+export type ChromeKey = (typeof chromeKeys)[number]
+
+export type ChromeColors = Partial<Record<ChromeKey, string>>
+
+export type ThemeColors = { light: ChromeColors; dark: ChromeColors }
+
+export type CaptionPaint = {
+  bg: string
+  panel: string
+  text: string
+  muted: string
+  line: string
+  hover: string
+  pressed: string
+}
+
+const solidKeys = ["bg", "panel", "title", "text", "muted", "line", "danger", "success"] as const
+
+type SolidKey = (typeof solidKeys)[number]
+
+export const chromeLabels: Record<ChromeKey, string> = {
+  bg: "背景",
+  panel: "パネル",
+  title: "見出し",
+  text: "文字",
+  muted: "補助文字",
+  line: "境界",
+  hover: "ホバー",
+  pressed: "押下",
+  danger: "エラー",
+  success: "成功",
+}
+
+const chromeDefaults: Record<"light" | "dark", Record<SolidKey, string>> = {
+  light: {
+    bg: "#f4f4f5",
+    panel: "#ffffff",
+    title: "#e4e4e7",
+    text: "#1f2937",
+    muted: "#4b5563",
+    line: "#d4d4d8",
+    danger: "#dc2626",
+    success: "#15803d",
+  },
+  dark: {
+    bg: "#161616",
+    panel: "#222226",
+    title: "#3a3a40",
+    text: "#e4e7eb",
+    muted: "#9aa3ae",
+    line: "#3f3f46",
+    danger: "#f87171",
+    success: "#4ade80",
+  },
+}
+
+export function emptyThemeColors(): ThemeColors {
+  return { light: {}, dark: {} }
+}
+
+export function normalizeHex(value: unknown): string | null {
+  if (typeof value !== "string") return null
+  const rgb = parseHex(value)
+  return rgb ? toHex(rgb) : null
+}
+
+export function readThemeColors(value: unknown): ThemeColors {
+  if (!value || typeof value !== "object") return emptyThemeColors()
+  const record = value as Record<string, unknown>
+  return { light: readChrome(record.light), dark: readChrome(record.dark) }
+}
+
+export function cloneThemeColors(colors: ThemeColors): ThemeColors {
+  return { light: { ...colors.light }, dark: { ...colors.dark } }
+}
+
+export function putChrome(colors: ThemeColors, theme: "light" | "dark", key: ChromeKey, hex: string): ThemeColors {
+  const next = normalizeHex(hex)
+  if (!next) return colors
+  return { ...colors, [theme]: { ...colors[theme], [key]: next } }
+}
+
+export function clearChrome(colors: ThemeColors, theme: "light" | "dark", key?: ChromeKey): ThemeColors {
+  if (!key) return { ...colors, [theme]: {} }
+  const side = { ...colors[theme] }
+  delete side[key]
+  return { ...colors, [theme]: side }
+}
+
+export function chromeShown(theme: "light" | "dark", colors: ThemeColors, key: ChromeKey): string {
+  const set = normalizeHex(colors[theme][key])
+  if (set) return set
+  if (key === "hover" || key === "pressed") return mixOklab(chromeShown(theme, colors, "panel"), chromeShown(theme, colors, "text"), key === "hover" ? 0.08 : 0.14)
+  return chromeDefaults[theme][key]
+}
+
+export function captionPaint(theme: "light" | "dark", colors: ThemeColors): CaptionPaint {
+  return {
+    bg: chromeShown(theme, colors, "bg"),
+    panel: chromeShown(theme, colors, "panel"),
+    text: chromeShown(theme, colors, "text"),
+    muted: chromeShown(theme, colors, "muted"),
+    line: chromeShown(theme, colors, "line"),
+    hover: chromeShown(theme, colors, "hover"),
+    pressed: chromeShown(theme, colors, "pressed"),
+  }
+}
+
+export function applyChrome(theme: "light" | "dark", colors: ThemeColors) {
+  const root = document.documentElement
+  const side = colors[theme]
+  for (const key of chromeKeys) {
+    const hex = normalizeHex(side[key])
+    if (hex) root.style.setProperty(`--${key}`, hex)
+    else root.style.removeProperty(`--${key}`)
+  }
+}
+
+function readChrome(value: unknown): ChromeColors {
+  if (!value || typeof value !== "object") return {}
+  const record = value as Record<string, unknown>
+  const next: ChromeColors = {}
+  for (const key of chromeKeys) {
+    const hex = normalizeHex(record[key])
+    if (hex) next[key] = hex
+  }
+  return next
 }
 
 function toHex({ r, g, b }: Rgb): string {

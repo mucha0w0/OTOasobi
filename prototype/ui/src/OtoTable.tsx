@@ -650,7 +650,7 @@ function SheetMenuItem({ children, disabled, onClick }: { children: string; disa
       type="button"
       role="menuitem"
       disabled={disabled}
-      className="flex w-full cursor-pointer items-center px-3 py-1 text-left enabled:hover:bg-[var(--line)] disabled:cursor-default disabled:text-[var(--muted)]"
+      className="flex w-full cursor-pointer items-center px-3 py-1 text-left enabled:hover:bg-[var(--hover)] enabled:active:bg-[var(--pressed)] disabled:cursor-default disabled:text-[var(--muted)]"
       onPointerDown={(event) => {
         event.preventDefault()
         event.stopPropagation()

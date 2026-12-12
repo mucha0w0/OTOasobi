@@ -3,7 +3,7 @@ import { otoField } from "./otoFields"
 import { applyCellEdits, withInsertedRow, withoutRows } from "./otoSheet"
 import type { BankEvent, BankLocale, BankRow, EffectsEvent, ExplorerFileKind, OtoMark, OtoState, PageCommand, PrefixColor, PrefixEvent, SpecPaletteId, StartupPanels, WavConvert } from "./protocol"
 import type { PhoneSpan } from "./spans"
-import type { ThemeChoice } from "./theme"
+import { chromeKeys, cloneThemeColors, type ThemeChoice, type ThemeColors } from "./theme"
 
 export const historyLimit = 100
 export const coalesceMs = 400
@@ -59,6 +59,7 @@ export type AppearanceSnapshot = {
   showWav: boolean
   explorerFiles: ExplorerFileKind[]
   specPalette: SpecPaletteId
+  colors: ThemeColors
 }
 
 export type FrqSnapshot = {
@@ -113,7 +114,7 @@ export function emptySnapshot(): EditSnapshot {
     effects: null,
     bank: null,
     prefix: [],
-    appearance: { theme: "system", accent: null, scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "", showWav: true, explorerFiles: ["wav"], specPalette: "flame" },
+    appearance: { theme: "system", accent: null, scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "", showWav: true, explorerFiles: ["wav"], specPalette: "flame", colors: { light: {}, dark: {} } },
     devices: { inputId: "", outputId: "" },
     wav: { mono: true, rate: true, bits: true, dc: false },
     monitor: false,
@@ -339,7 +340,18 @@ export function applySnapshot(snapshot: EditSnapshot, command: PageCommand): Edi
     case "appearance":
       return {
         ...snapshot,
-        appearance: { theme: command.theme, accent: command.accent, scale: command.scale, lockPanels: command.lockPanels, startupPanels: command.startupPanels, startupTemplate: command.startupTemplate, showWav: command.showWav, explorerFiles: [...command.explorerFiles], specPalette: command.specPalette },
+        appearance: {
+          theme: command.theme,
+          accent: command.accent,
+          scale: command.scale,
+          lockPanels: command.lockPanels,
+          startupPanels: command.startupPanels,
+          startupTemplate: command.startupTemplate,
+          showWav: command.showWav,
+          explorerFiles: [...command.explorerFiles],
+          specPalette: command.specPalette,
+          colors: cloneThemeColors(command.colors),
+        },
       }
     case "setDevices":
       return { ...snapshot, devices: { inputId: command.inputId, outputId: command.outputId } }
@@ -1022,8 +1034,21 @@ function describeBank(command: Extract<PageCommand, { type: "bank" }>, snapshot:
   return edit(key, changed.length === 1, [bankCommand(bank)], [command])
 }
 
+function chromeChange(next: ThemeColors, current: ThemeColors): string {
+  const changed: string[] = []
+  for (const side of ["light", "dark"] as const) {
+    for (const key of chromeKeys) {
+      if (next[side][key] !== current[side][key]) changed.push(`${side}.${key}`)
+    }
+  }
+  if (changed.length === 0) return ""
+  if (changed.length === 1) return `appearance.colors.${changed[0]}`
+  return "appearance.colors"
+}
+
 function describeAppearance(command: Extract<PageCommand, { type: "appearance" }>, snapshot: EditSnapshot): PendingEdit | null {
   const current = snapshot.appearance
+  const colorKey = chromeChange(command.colors, current.colors)
   const changed = [
     command.theme !== current.theme ? "theme" : "",
     command.accent !== current.accent ? "accent" : "",
@@ -1034,12 +1059,13 @@ function describeAppearance(command: Extract<PageCommand, { type: "appearance" }
     command.showWav !== current.showWav ? "showWav" : "",
     command.explorerFiles.join() !== current.explorerFiles.join() ? "explorerFiles" : "",
     command.specPalette !== current.specPalette ? "specPalette" : "",
+    colorKey ? "colors" : "",
   ].filter((item) => item.length > 0)
   if (changed.length === 0) return null
-  const key = changed.length === 1 ? `appearance.${changed[0]}` : `appearance.${changed.join("+")}`
+  const key = changed.length === 1 && changed[0] === "colors" ? colorKey : `appearance.${changed.join("+")}`
   return edit(
     key,
-    changed.length === 1 && changed[0] === "scale",
+    changed.length === 1 && (changed[0] === "scale" || (changed[0] === "colors" && colorKey !== "appearance.colors")),
     [
       {
         type: "appearance",
@@ -1052,6 +1078,7 @@ function describeAppearance(command: Extract<PageCommand, { type: "appearance" }
         showWav: current.showWav,
         explorerFiles: [...current.explorerFiles],
         specPalette: current.specPalette,
+        colors: cloneThemeColors(current.colors),
       },
     ],
     [command],

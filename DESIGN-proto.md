@@ -21,8 +21,8 @@
 
 | 状態 | ghost / field | accent-button |
 |---|---|---|
-| hover | 地を `color-mix(in oklab, var(--panel), var(--text) 8%)` | 地を `color-mix(in oklab, var(--accent), var(--on-accent) 12%)` |
-| active(押下) | 地を `color-mix(in oklab, var(--panel), var(--text) 14%)` | 地を `color-mix(in oklab, var(--accent), var(--on-accent) 22%)` |
+| hover | `var(--hover)`。規定は地を `color-mix(in oklab, var(--panel), var(--text) 8%)` | 地を `color-mix(in oklab, var(--accent), var(--on-accent) 12%)` |
+| active(押下) | `var(--pressed)`。規定は地を `color-mix(in oklab, var(--panel), var(--text) 14%)` | 地を `color-mix(in oklab, var(--accent), var(--on-accent) 22%)` |
 | focus-visible | `outline: 2px solid var(--accent); outline-offset: 1px` | `outline: 2px solid var(--text); outline-offset: 2px` |
 | disabled | `opacity: .45`、カーソルは既定 | 同じ |
 
@@ -74,6 +74,12 @@
 | `--danger` | `#dc2626` | `#f87171` | エラー表示 |
 | `--success` | `#15803d` | `#4ade80` | 成功表示 |
 | `--accent-subtle` | accent 16% + panel | accent 20% + panel | 選択行・選択タブの背景 |
+| `--hover` | panel に text を 8% | 同じ | 枠線ボタン、入力、メニュー、一覧、セグメント未選択のホバー。上書きがあるときだけ単色 |
+| `--pressed` | panel に text を 14% | 同じ | 同じ面の押下。上書きがあるときだけ単色 |
+
+### 2.5 共通色
+
+環境設定の「見た目」の「色」で、見えている明暗ごとに上書きできます。項目は背景、パネル、見出し、文字、補助文字、境界、ホバー、押下、エラー、成功です。書いた項目だけを `appearance.json` の `colors.light` と `colors.dark` に残します。グラフの地 `--canvas` は背景に合わせます。アクセント、選択行、主ボタンのホバーは今までどおりです。スペクトログラム、`--mark-*`、波形の線、frqエディターの内部、レベルメーターの色はここではありません。
 
 ## 3. アクセントの使いどころ(整理)
 

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 
 namespace OTOcetera;
 
@@ -103,6 +104,84 @@ static class ExplorerFileSet
     }
 }
 
+readonly record struct ChromeColorSet(
+    string? Bg = null,
+    string? Panel = null,
+    string? Title = null,
+    string? Text = null,
+    string? Muted = null,
+    string? Line = null,
+    string? Hover = null,
+    string? Pressed = null,
+    string? Danger = null,
+    string? Success = null)
+{
+    public bool IsEmpty => Bg == null && Panel == null && Title == null && Text == null && Muted == null && Line == null && Hover == null && Pressed == null && Danger == null && Success == null;
+}
+
+readonly record struct ThemeColors(ChromeColorSet Light, ChromeColorSet Dark)
+{
+    public static ThemeColors Empty => new(new ChromeColorSet(), new ChromeColorSet());
+
+    public bool IsEmpty => Light.IsEmpty && Dark.IsEmpty;
+}
+
+static class ThemeColorText
+{
+    public static ThemeColors Parse(JsonElement root)
+    {
+        if (root.ValueKind != JsonValueKind.Object)
+            return ThemeColors.Empty;
+        return new ThemeColors(ReadSide(root, "light"), ReadSide(root, "dark"));
+    }
+
+    public static Dictionary<string, string> Map(ChromeColorSet set)
+    {
+        var map = new Dictionary<string, string>();
+        Add(map, "bg", set.Bg);
+        Add(map, "panel", set.Panel);
+        Add(map, "title", set.Title);
+        Add(map, "text", set.Text);
+        Add(map, "muted", set.Muted);
+        Add(map, "line", set.Line);
+        Add(map, "hover", set.Hover);
+        Add(map, "pressed", set.Pressed);
+        Add(map, "danger", set.Danger);
+        Add(map, "success", set.Success);
+        return map;
+    }
+
+    static void Add(Dictionary<string, string> map, string key, string? value)
+    {
+        if (value != null)
+            map[key] = value;
+    }
+
+    static ChromeColorSet ReadSide(JsonElement root, string name)
+    {
+        if (!root.TryGetProperty(name, out var side) || side.ValueKind != JsonValueKind.Object)
+            return new ChromeColorSet();
+        return new ChromeColorSet(
+            Hex(side, "bg"),
+            Hex(side, "panel"),
+            Hex(side, "title"),
+            Hex(side, "text"),
+            Hex(side, "muted"),
+            Hex(side, "line"),
+            Hex(side, "hover"),
+            Hex(side, "pressed"),
+            Hex(side, "danger"),
+            Hex(side, "success"));
+    }
+
+    static string? Hex(JsonElement side, string name)
+    {
+        if (!side.TryGetProperty(name, out var value) || value.ValueKind != JsonValueKind.String)
+            return null;
+        return RgbColor.TryParse(value.GetString(), out var color) ? color.ToHex() : null;
+    }
+}
+
 readonly record struct AppAppearanceState(
     AppThemeChoice Theme,
     RgbColor? Accent,
@@ -112,7 +191,8 @@ readonly record struct AppAppearanceState(
     string StartupTemplate = "",
     bool ShowWav = true,
     string[]? ExplorerFiles = null,
-    string SpecPalette = SpecPalettes.Default);
+    string SpecPalette = SpecPalettes.Default,
+    ThemeColors Colors = default);
 
 // 配布画面の全体倍率。50% から 200% まで、10% 刻み。
 static class UiScale
@@ -302,8 +382,35 @@ static class AppAppearanceStore
             file?.StartupTemplate?.Trim() ?? "",
             file?.ShowWav != false,
             ExplorerFileSet.Normalize(file?.ExplorerFiles),
-            SpecPalettes.Parse(file?.SpecPalette));
+            SpecPalettes.Parse(file?.SpecPalette),
+            ReadColors(file?.Colors));
     }
+
+    static ThemeColors ReadColors(ThemeColorsFile? file)
+    {
+        if (file == null)
+            return ThemeColors.Empty;
+        return new ThemeColors(ReadSet(file.Light), ReadSet(file.Dark));
+    }
+
+    static ChromeColorSet ReadSet(ChromeColorsFile? file)
+    {
+        if (file == null)
+            return new ChromeColorSet();
+        return new ChromeColorSet(
+            Hex(file.Bg),
+            Hex(file.Panel),
+            Hex(file.Title),
+            Hex(file.Text),
+            Hex(file.Muted),
+            Hex(file.Line),
+            Hex(file.Hover),
+            Hex(file.Pressed),
+            Hex(file.Danger),
+            Hex(file.Success));
+    }
+
+    static string? Hex(string? text) => RgbColor.TryParse(text, out var color) ? color.ToHex() : null;
 
     public static void Write(string path, AppAppearanceState state)
     {
@@ -318,7 +425,31 @@ static class AppAppearanceStore
             ShowWav = state.ShowWav,
             ExplorerFiles = state.ExplorerFiles,
             SpecPalette = state.SpecPalette,
+            Colors = state.Colors.IsEmpty ? null : new ThemeColorsFile
+            {
+                Light = WriteSet(state.Colors.Light),
+                Dark = WriteSet(state.Colors.Dark),
+            },
         }, JsonFiles.OptionsIgnoringNull);
+    }
+
+    static ChromeColorsFile? WriteSet(ChromeColorSet set)
+    {
+        if (set.IsEmpty)
+            return null;
+        return new ChromeColorsFile
+        {
+            Bg = set.Bg,
+            Panel = set.Panel,
+            Title = set.Title,
+            Text = set.Text,
+            Muted = set.Muted,
+            Line = set.Line,
+            Hover = set.Hover,
+            Pressed = set.Pressed,
+            Danger = set.Danger,
+            Success = set.Success,
+        };
     }
 
     sealed class AppAppearanceFile
@@ -340,6 +471,38 @@ static class AppAppearanceStore
         public string[]? ExplorerFiles { get; set; }
 
         public string? SpecPalette { get; set; }
+
+        public ThemeColorsFile? Colors { get; set; }
+    }
+
+    sealed class ThemeColorsFile
+    {
+        public ChromeColorsFile? Light { get; set; }
+
+        public ChromeColorsFile? Dark { get; set; }
+    }
+
+    sealed class ChromeColorsFile
+    {
+        public string? Bg { get; set; }
+
+        public string? Panel { get; set; }
+
+        public string? Title { get; set; }
+
+        public string? Text { get; set; }
+
+        public string? Muted { get; set; }
+
+        public string? Line { get; set; }
+
+        public string? Hover { get; set; }
+
+        public string? Pressed { get; set; }
+
+        public string? Danger { get; set; }
+
+        public string? Success { get; set; }
     }
 }
 
@@ -361,6 +524,8 @@ static class AppAppearance
 
     public static string SpecPalette { get; private set; } = SpecPalettes.Default;
 
+    public static ThemeColors Colors { get; private set; } = ThemeColors.Empty;
+
     public static bool ShowWav { get; private set; } = true;
 
     public static event Action? Changed;
@@ -377,6 +542,7 @@ static class AppAppearance
         ShowWav = state.ShowWav;
         ExplorerFiles = state.ExplorerFiles ?? ["wav"];
         SpecPalette = state.SpecPalette;
+        Colors = state.Colors;
     }
 
     public static void SaveTheme(AppThemeChoice theme)
@@ -439,6 +605,14 @@ static class AppAppearance
         AppAppearanceStore.Write(AppPaths.AppearanceFile, Current());
     }
 
+    public static void SaveColors(ThemeColors colors)
+    {
+        if (Colors == colors)
+            return;
+        Colors = colors;
+        AppAppearanceStore.Write(AppPaths.AppearanceFile, Current());
+    }
+
     public static void SaveSpecPalette(string? palette)
     {
         palette = SpecPalettes.Parse(palette);
@@ -461,7 +635,7 @@ static class AppAppearance
         return true;
     }
 
-    static AppAppearanceState Current() => new(Theme, Accent, Scale, LockPanels, StartupPanels, StartupTemplate, ShowWav, ExplorerFiles, SpecPalette);
+    static AppAppearanceState Current() => new(Theme, Accent, Scale, LockPanels, StartupPanels, StartupTemplate, ShowWav, ExplorerFiles, SpecPalette, Colors);
 
     public static void RaiseChanged() => Changed?.Invoke();
 }

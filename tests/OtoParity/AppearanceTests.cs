@@ -119,6 +119,22 @@ public class AppearanceTests
             File.WriteAllText(path, """{ "theme": "light", "startupPanels": "nope" }""");
             Assert.Equal(PanelStartup.None, AppAppearanceStore.Read(path).StartupPanels);
 
+            File.WriteAllText(path, """{ "colors": { "light": { "bg": "#abcdef", "nope": "#111111", "hover": "red" }, "dark": { "panel": "222226" } } }""");
+            loaded = AppAppearanceStore.Read(path);
+            Assert.Equal("#ABCDEF", loaded.Colors.Light.Bg);
+            Assert.Null(loaded.Colors.Light.Hover);
+            Assert.Null(loaded.Colors.Light.Panel);
+            Assert.Equal("#222226", loaded.Colors.Dark.Panel);
+            Assert.True(loaded.Colors.Dark.Bg == null);
+
+            AppAppearanceStore.Write(path, loaded);
+            loaded = AppAppearanceStore.Read(path);
+            Assert.Equal("#ABCDEF", loaded.Colors.Light.Bg);
+            Assert.Equal("#222226", loaded.Colors.Dark.Panel);
+
+            File.WriteAllText(path, """{ "theme": "light" }""");
+            Assert.True(AppAppearanceStore.Read(path).Colors.IsEmpty);
+
             File.WriteAllText(path, """{ "theme": "light", "scale": 9 }""");
             Assert.Equal(2, AppAppearanceStore.Read(path).Scale);
             File.WriteAllText(path, """{ "theme": "light", "scale": 0.1 }""");

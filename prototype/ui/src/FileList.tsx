@@ -31,7 +31,7 @@ export type FileListHandle = {
 const rowClass = "block w-full truncate px-3 py-1 text-left text-sm"
 const currentClass = `${rowClass} file-current`
 const selectedClass = `${rowClass} file-selected`
-const idleClass = `${rowClass} text-[var(--text)] hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)]`
+const idleClass = `${rowClass} text-[var(--text)] hover:bg-[var(--hover)] active:bg-[var(--pressed)]`
 const rowFallback = 28
 
 const PickList = forwardRef<FileListHandle, PickProps>(function PickList({ count, at, indexOf, empty, selected, current, onSelect, onSelectAll }, ref) {

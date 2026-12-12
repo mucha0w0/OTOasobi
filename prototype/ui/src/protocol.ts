@@ -1,6 +1,7 @@
 import { isPluginFolderId, isSubWindowId, parseForest, type LayoutNode, type LayoutWindow } from "./layout"
 import { decodeBase64, parseSpecPalette, type SpecPaletteId } from "./specTone"
 import type { PhoneSpan } from "./spans"
+import { readThemeColors, type ThemeColors } from "./theme"
 
 export type { SpecPaletteId }
 
@@ -111,7 +112,7 @@ export type PageCommand =
   | { type: "watchMic"; on: boolean }
   | { type: "watchPanels"; frq: boolean; oto: boolean }
   | { type: "close" }
-  | { type: "caption"; theme: "light" | "dark" }
+  | { type: "caption"; theme: "light" | "dark"; bg: string; panel: string; text: string; muted: string; line: string; hover: string; pressed: string }
   | { type: "layout"; root: LayoutNode | null; windows?: LayoutWindow[]; keepRatios?: boolean; forest?: boolean; window?: string }
   | { type: "openSub" }
   | { type: "view"; selected: string[]; active: string; anchor: string; focus: number; pinnedAlias: string; t0: number; t1: number }
@@ -129,7 +130,7 @@ export type PageCommand =
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "move"; name: string; to: "up" | "down" }
   | { type: "recentFile"; group: "recLists" | "guides"; op: "delete"; path: string }
   | { type: "recentFile"; group: "recLists" | "guides"; op: "move"; path: string; to: "up" | "down" }
-  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId }
+  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId; colors: ThemeColors }
   | { type: "update"; op: "file" | "folder" }
   | { type: "about" }
   | { type: "oto"; op: "mode"; mode: string }
@@ -242,7 +243,7 @@ export type HostEvent =
   | { type: "templates"; items: LayoutTemplateItem[] }
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
-  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId }
+  | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId; colors: ThemeColors }
   | { type: "update"; phase: "progress" | "done" | "failed"; title: string; body: string }
   | { type: "about"; version: string; engine: string }
   | SavedEvent
@@ -804,6 +805,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         showWav: value.showWav !== false,
         explorerFiles: readExplorerFiles(value.explorerFiles),
         specPalette: parseSpecPalette(typeof value.specPalette === "string" ? value.specPalette : ""),
+        colors: readThemeColors(value.colors),
       }
     case "update":
       return {

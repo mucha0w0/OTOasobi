@@ -505,7 +505,7 @@ function Node({ layout, node, path, locked, gesture, onRatio, onResizing, onTitl
             <span className="min-w-0 flex-1 truncate px-2 text-xs leading-none text-[var(--muted)]">{title}</span>
             <button
               type="button"
-              className="mr-0.5 grid h-full w-[18px] place-items-center rounded text-sm leading-none text-[var(--muted)] hover:bg-[var(--line)]"
+              className="mr-0.5 grid h-full w-[18px] place-items-center rounded text-sm leading-none text-[var(--muted)] hover:bg-[var(--hover)] active:bg-[var(--pressed)]"
               aria-label={`${title}を閉じる`}
               title="閉じます"
               onPointerDown={(event) => {

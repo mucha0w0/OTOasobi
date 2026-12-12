@@ -14,7 +14,9 @@
   --panel: #ffffff;
   --title: #e4e4e7;
   --line: #d4d4d8;
-  --canvas: #f4f4f5;
+  --canvas: var(--bg);
+  --hover: color-mix(in oklab, var(--panel), var(--text) 8%);
+  --pressed: color-mix(in oklab, var(--panel), var(--text) 14%);
   --wave: #2b3038;
   --accent: #0f766e;
   --on-accent: #ffffff;
@@ -37,7 +39,6 @@
   --panel: #222226;
   --title: #3a3a40;
   --line: #3f3f46;
-  --canvas: #161616;
   --wave: #cfd4da;
   --danger: #f87171;
   --success: #4ade80;
@@ -496,12 +497,12 @@ select.field {
 
 .ghost-button:hover:not(:disabled),
 .field:hover:not(:disabled) {
-  background: color-mix(in oklab, var(--panel), var(--text) 8%);
+  background: var(--hover);
 }
 
 .ghost-button:active:not(:disabled),
 .field:active:not(:disabled) {
-  background: color-mix(in oklab, var(--panel), var(--text) 14%);
+  background: var(--pressed);
 }
 
 .accent-button:hover:not(:disabled) {
@@ -552,12 +553,12 @@ select.field {
 }
 
 .segment-item:hover:not(:disabled):not(.is-on) {
-  background: color-mix(in oklab, transparent, var(--text) 10%);
+  background: var(--hover);
   color: var(--text);
 }
 
 .segment-item:active:not(:disabled):not(.is-on) {
-  background: color-mix(in oklab, transparent, var(--text) 16%);
+  background: var(--pressed);
   color: var(--text);
 }
 

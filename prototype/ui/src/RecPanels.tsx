@@ -77,7 +77,7 @@ export function RecListPanel({
             <p className="p-3 text-[var(--muted)]">リストに無い WAV はありません。</p>
           ) : (
             list?.outside.map((wav) => (
-              <button key={wav} type="button" className={`block w-full px-3 py-2 text-left ${sameName(wav, activeWav) ? "is-picked" : "hover:bg-[var(--line)]"}`} onClick={() => onSelect(null, wav)}>
+              <button key={wav} type="button" className={`block w-full px-3 py-2 text-left ${sameName(wav, activeWav) ? "is-picked" : "hover:bg-[var(--hover)] active:bg-[var(--pressed)]"}`} onClick={() => onSelect(null, wav)}>
                 <span className="flex w-full min-w-0 items-baseline justify-between gap-2">
                   <span className="min-w-0 truncate">{wavStem(wav)}</span>
                   <span className="shrink-0 text-right text-xs text-[var(--muted)]">リスト外</span>
@@ -89,7 +89,7 @@ export function RecListPanel({
           shown.map(({ line, index }) => {
             const status = line.error ?? (line.recorded ? "録音済み" : "未録音")
             return (
-              <button key={`${line.wav}-${index}`} type="button" className={`block w-full px-3 py-2 text-left ${selected === index ? "is-picked" : "hover:bg-[var(--line)]"}`} onClick={() => onSelect(index, line.wav)}>
+              <button key={`${line.wav}-${index}`} type="button" className={`block w-full px-3 py-2 text-left ${selected === index ? "is-picked" : "hover:bg-[var(--hover)] active:bg-[var(--pressed)]"}`} onClick={() => onSelect(index, line.wav)}>
                 <span className="flex w-full min-w-0 items-baseline justify-between gap-2">
                   <span className="min-w-0 truncate">{line.sing}</span>
                   <span className="shrink-0 text-right text-xs text-[var(--muted)]">

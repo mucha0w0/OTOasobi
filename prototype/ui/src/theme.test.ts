@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buttonColors, contrastRatio, correctAccent, defaultAccent, oklchOf, parseHex } from "./theme"
+import { buttonColors, captionPaint, chromeShown, clearChrome, contrastRatio, correctAccent, defaultAccent, emptyThemeColors, oklchOf, parseHex, putChrome, readThemeColors } from "./theme"
 
 describe("アクセントの文字色", () => {
   it("ライトでは文字を白にし、白とのコントラストを 4.5 以上にする", () => {
@@ -58,6 +58,49 @@ describe("アクセントの明度", () => {
     expect(light!.L).toBeGreaterThanOrEqual(0.38 - 0.02)
   })
 })
+
+describe("共通色", () => {
+  it("書いていない項目は、その明暗の規定", () => {
+    const colors = emptyThemeColors()
+    expect(chromeShown("light", colors, "bg")).toBe("#f4f4f5")
+    expect(chromeShown("dark", colors, "panel")).toBe("#222226")
+    expect(chromeShown("light", colors, "danger")).toBe("#dc2626")
+    expect(chromeShown("dark", colors, "success")).toBe("#4ade80")
+    const hover = chromeShown("light", colors, "hover")
+    const pressed = chromeShown("light", colors, "pressed")
+    expect(hover).not.toBe("#ffffff")
+    expect(hover).not.toBe("#1f2937")
+    expect(relativeOf(pressed)).toBeLessThan(relativeOf(hover))
+  })
+
+  it("上書きは、その明暗だけに効く", () => {
+    const colors = putChrome(emptyThemeColors(), "dark", "bg", "#112233")
+    expect(chromeShown("dark", colors, "bg")).toBe("#112233")
+    expect(chromeShown("light", colors, "bg")).toBe("#f4f4f5")
+    expect(clearChrome(colors, "dark", "bg")).toEqual(emptyThemeColors())
+  })
+
+  it("16進6桁以外は捨てる", () => {
+    expect(readThemeColors({ light: { bg: "#abc", nope: "#112233", text: "ABCDEF" }, dark: { hover: "red", pressed: "#ff00ff" } })).toEqual({
+      light: { text: "#abcdef" },
+      dark: { pressed: "#ff00ff" },
+    })
+    expect(readThemeColors(null)).toEqual(emptyThemeColors())
+  })
+
+  it("タイトルバーへ渡す色は、上書きと規定を合わせた単色", () => {
+    const paint = captionPaint("light", putChrome(emptyThemeColors(), "light", "panel", "#eeeeee"))
+    expect(paint.panel).toBe("#eeeeee")
+    expect(paint.bg).toBe("#f4f4f5")
+    expect(paint.hover).toMatch(/^#[0-9a-f]{6}$/)
+  })
+})
+
+function relativeOf(hex: string) {
+  const rgb = parseHex(hex)
+  expect(rgb).not.toBeNull()
+  return rgb!.r + rgb!.g + rgb!.b
+}
 
 function hueGap(left: number, right: number) {
   const gap = Math.abs(left - right) % 360

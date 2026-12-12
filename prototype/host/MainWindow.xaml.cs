@@ -27,7 +27,7 @@ public sealed partial class MainWindow : Window
         _ = _session.AttachAsync();
     }
 
-    public void PaintCaption(bool dark) => WindowChrome.Paint(this, Root, dark);
+    internal void PaintCaption(bool dark, WindowChrome.CaptionPaint? paint = null) => WindowChrome.Paint(this, Root, dark, paint);
 
     void ShowMissing(string message)
     {

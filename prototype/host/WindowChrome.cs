@@ -15,38 +15,54 @@ static class WindowChrome
     const int BorderColor = 34;
     const int ImmersiveDarkMode = 20;
 
-    // メニューバー（--panel）と同じ色。中身の地は --bg のまま。
-    public static void Paint(Window window, Grid root, bool dark)
+    public readonly record struct CaptionPaint(Color Bg, Color Panel, Color Text, Color Muted, Color Line, Color Hover, Color Pressed);
+
+    public static CaptionPaint Defaults(bool dark) => dark
+        ? new(
+            Color.FromArgb(255, 22, 22, 22),
+            Color.FromArgb(255, 34, 34, 38),
+            Color.FromArgb(255, 228, 231, 235),
+            Color.FromArgb(255, 154, 163, 174),
+            Color.FromArgb(255, 63, 63, 70),
+            Color.FromArgb(255, 63, 63, 70),
+            Color.FromArgb(255, 63, 63, 70))
+        : new(
+            Color.FromArgb(255, 244, 244, 245),
+            Color.FromArgb(255, 255, 255, 255),
+            Color.FromArgb(255, 31, 41, 55),
+            Color.FromArgb(255, 75, 85, 99),
+            Color.FromArgb(255, 212, 212, 216),
+            Color.FromArgb(255, 212, 212, 216),
+            Color.FromArgb(255, 212, 212, 216));
+
+    // メニューバー（パネル）と同じ色。枠もパネル。中身の地は背景。
+    public static void Paint(Window window, Grid root, bool dark, CaptionPaint? paint = null)
     {
-        var page = dark ? Color.FromArgb(255, 22, 22, 22) : Color.FromArgb(255, 244, 244, 245);
-        var ground = dark ? Color.FromArgb(255, 34, 34, 38) : Color.FromArgb(255, 255, 255, 255);
-        var ink = dark ? Color.FromArgb(255, 228, 231, 235) : Color.FromArgb(255, 31, 41, 55);
-        var muted = dark ? Color.FromArgb(255, 154, 163, 174) : Color.FromArgb(255, 75, 85, 99);
-        var hover = dark ? Color.FromArgb(255, 63, 63, 70) : Color.FromArgb(255, 212, 212, 216);
-        root.Background = new SolidColorBrush(page);
+        var colors = paint ?? Defaults(dark);
+        root.Background = new SolidColorBrush(colors.Bg);
 
         if (AppWindowTitleBar.IsCustomizationSupported())
         {
             var bar = window.AppWindow.TitleBar;
             bar.PreferredTheme = dark ? TitleBarTheme.Dark : TitleBarTheme.Light;
-            bar.BackgroundColor = ground;
-            bar.ForegroundColor = ink;
-            bar.InactiveBackgroundColor = ground;
-            bar.InactiveForegroundColor = muted;
-            bar.ButtonBackgroundColor = ground;
-            bar.ButtonForegroundColor = ink;
-            bar.ButtonInactiveBackgroundColor = ground;
-            bar.ButtonInactiveForegroundColor = muted;
-            bar.ButtonHoverBackgroundColor = hover;
-            bar.ButtonHoverForegroundColor = ink;
-            bar.ButtonPressedBackgroundColor = hover;
-            bar.ButtonPressedForegroundColor = ink;
+            bar.BackgroundColor = colors.Panel;
+            bar.ForegroundColor = colors.Text;
+            bar.InactiveBackgroundColor = colors.Panel;
+            bar.InactiveForegroundColor = colors.Muted;
+            bar.ButtonBackgroundColor = colors.Panel;
+            bar.ButtonForegroundColor = colors.Text;
+            bar.ButtonInactiveBackgroundColor = colors.Panel;
+            bar.ButtonInactiveForegroundColor = colors.Muted;
+            bar.ButtonHoverBackgroundColor = colors.Hover;
+            bar.ButtonHoverForegroundColor = colors.Text;
+            bar.ButtonPressedBackgroundColor = colors.Pressed;
+            bar.ButtonPressedForegroundColor = colors.Text;
         }
 
         var hwnd = WindowNative.GetWindowHandle(window);
         var mode = dark ? 1 : 0;
         DwmSetWindowAttribute(hwnd, ImmersiveDarkMode, ref mode, sizeof(int));
-        var color = ColorRef(ground);
+        var color = ColorRef(colors.Panel);
         DwmSetWindowAttribute(hwnd, CaptionColor, ref color, sizeof(int));
         DwmSetWindowAttribute(hwnd, BorderColor, ref color, sizeof(int));
     }

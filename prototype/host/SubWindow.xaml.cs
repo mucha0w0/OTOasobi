@@ -23,5 +23,5 @@ public sealed partial class SubWindow : Window
         _ = session.AttachSubAsync(this, View, id);
     }
 
-    public void PaintCaption(bool dark) => WindowChrome.Paint(this, Root, dark);
+    internal void PaintCaption(bool dark, WindowChrome.CaptionPaint? paint = null) => WindowChrome.Paint(this, Root, dark, paint);
 }
