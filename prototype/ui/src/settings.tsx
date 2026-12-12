@@ -168,27 +168,18 @@ export function Setting({ label, children, actions }: { label: string; children:
 }
 
 function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupPanels, startupTemplate, templates, onTheme, onAccent, onChrome, onResetChrome, onResetColors, onSaveTheme, onLoadTheme, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
+  const [detail, setDetail] = useState(false)
   const custom = chromeKeys.some((key) => colors[tone][key] != null)
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <Setting label="明暗">
-        <fieldset className="flex flex-wrap gap-3">
-          {themes.map((choice) => (
-            <label key={choice.id} className="flex items-center gap-1">
-              <input type="radio" name="theme" checked={theme === choice.id} onChange={() => onTheme(choice.id)} />
-              {choice.label}
-            </label>
-          ))}
-        </fieldset>
-      </Setting>
       <Setting
-        label="色"
+        label="テーマ"
         actions={
           <div className="flex shrink-0 items-center gap-1">
-            <IconButton label="色を保存" onClick={onSaveTheme}>
+            <IconButton label="テーマを保存" onClick={onSaveTheme}>
               <IconSave />
             </IconButton>
-            <IconButton label="色を読み込む" onClick={onLoadTheme}>
+            <IconButton label="テーマを読み込む" onClick={onLoadTheme}>
               <IconLoad />
             </IconButton>
             {custom && (
@@ -200,6 +191,14 @@ function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupP
         }
       >
         <div className="grid gap-2">
+          <fieldset className="flex flex-wrap gap-3" aria-label="明暗">
+            {themes.map((choice) => (
+              <label key={choice.id} className="flex items-center gap-1">
+                <input type="radio" name="theme" checked={theme === choice.id} onChange={() => onTheme(choice.id)} />
+                {choice.label}
+              </label>
+            ))}
+          </fieldset>
           <div className="flex flex-wrap items-center gap-2">
             <span className="w-20 shrink-0">アクセント</span>
             <input type="color" value={accent} aria-label="アクセント" onChange={(event) => onAccent(event.target.value)} />
@@ -207,17 +206,22 @@ function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupP
               端末に合わせる
             </button>
           </div>
-          {chromeKeys.map((key) => (
-            <div key={key} className="flex flex-wrap items-center gap-2">
-              <span className="w-20 shrink-0">{chromeLabels[key]}</span>
-              <input type="color" aria-label={chromeLabels[key]} value={chromeShown(tone, colors, key)} onChange={(event) => onChrome(key, event.target.value)} />
-              {colors[tone][key] != null && (
-                <button type="button" className="ghost-button" onClick={() => onResetChrome(key)}>
-                  戻す
-                </button>
-              )}
-            </div>
-          ))}
+          <label className="flex items-center gap-1">
+            <input type="checkbox" checked={detail} onChange={(event) => setDetail(event.target.checked)} />
+            詳細設定
+          </label>
+          {detail &&
+            chromeKeys.map((key) => (
+              <div key={key} className="flex flex-wrap items-center gap-2">
+                <span className="w-20 shrink-0">{chromeLabels[key]}</span>
+                <input type="color" aria-label={chromeLabels[key]} value={chromeShown(tone, colors, key)} onChange={(event) => onChrome(key, event.target.value)} />
+                {colors[tone][key] != null && (
+                  <button type="button" className="ghost-button" onClick={() => onResetChrome(key)}>
+                    戻す
+                  </button>
+                )}
+              </div>
+            ))}
         </div>
       </Setting>
       <Setting label="倍率">
