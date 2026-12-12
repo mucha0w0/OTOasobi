@@ -133,6 +133,7 @@ export type HostApply = {
   accentCustom: { current: boolean }
   setAccent: Dispatch<SetStateAction<string | null>>
   setChrome: Dispatch<SetStateAction<ThemeColors>>
+  applyTheme: (accent: string | null, colors: ThemeColors) => void
   setUpdatePrompt: Dispatch<SetStateAction<{ phase: string; title: string; body: string } | null>>
   setPluginPrompt: Dispatch<SetStateAction<{ phase: "replace" | "failed" | "clear"; title: string; body: string } | null>>
   setAbout: Dispatch<SetStateAction<{ version: string; engine: string } | null>>
@@ -461,6 +462,9 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
         ctx.setAccent(null)
       }
       ctx.setChrome(event.colors)
+      break
+    case "themeFile":
+      ctx.applyTheme(event.accent, event.colors)
       break
     case "update":
       ctx.setUpdatePrompt({ phase: event.phase, title: event.title, body: event.body })

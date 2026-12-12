@@ -26,6 +26,8 @@ type LookModel = {
   onChrome: (key: ChromeKey, hex: string) => void
   onResetChrome: (key: ChromeKey) => void
   onResetColors: () => void
+  onSaveTheme: () => void
+  onLoadTheme: () => void
   onScale: (scale: number) => void
   onLockPanels: (locked: boolean) => void
   onStartup: (mode: StartupPanels, template: string) => void
@@ -165,7 +167,7 @@ export function Setting({ label, children, actions }: { label: string; children:
   )
 }
 
-function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupPanels, startupTemplate, templates, onTheme, onAccent, onChrome, onResetChrome, onResetColors, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
+function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupPanels, startupTemplate, templates, onTheme, onAccent, onChrome, onResetChrome, onResetColors, onSaveTheme, onLoadTheme, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
   const custom = chromeKeys.some((key) => colors[tone][key] != null)
   return (
     <div className="flex flex-col gap-4 text-sm">
@@ -182,11 +184,19 @@ function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupP
       <Setting
         label="色"
         actions={
-          custom ? (
-            <button type="button" className="ghost-button" onClick={onResetColors}>
-              規定に戻す
-            </button>
-          ) : undefined
+          <div className="flex shrink-0 items-center gap-1">
+            <IconButton label="色を保存" onClick={onSaveTheme}>
+              <IconSave />
+            </IconButton>
+            <IconButton label="色を読み込む" onClick={onLoadTheme}>
+              <IconLoad />
+            </IconButton>
+            {custom && (
+              <button type="button" className="ghost-button" onClick={onResetColors}>
+                規定に戻す
+              </button>
+            )}
+          </div>
         }
       >
         <div className="grid gap-2">

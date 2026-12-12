@@ -1,7 +1,7 @@
 import { isPluginFolderId, isSubWindowId, parseForest, type LayoutNode, type LayoutWindow } from "./layout"
 import { decodeBase64, parseSpecPalette, type SpecPaletteId } from "./specTone"
 import type { PhoneSpan } from "./spans"
-import { readThemeColors, type ThemeColors } from "./theme"
+import { normalizeHex, readThemeColors, type ThemeColors } from "./theme"
 
 export type { SpecPaletteId }
 
@@ -125,6 +125,7 @@ export type PageCommand =
   | { type: "template"; op: "rename"; name: string; to: string }
   | { type: "template"; op: "move"; name: string; to: "up" | "down" }
   | { type: "templateFile"; op: "save" | "load"; group: "layout" | "oto" | "cvvc" | "effects" | "recLists" | "guides"; names?: string[]; fileName?: string }
+  | { type: "themeFile"; op: "save" | "load" }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "rename"; name: string; to: string }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "delete"; name: string }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "move"; name: string; to: "up" | "down" }
@@ -244,6 +245,7 @@ export type HostEvent =
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId; colors: ThemeColors }
+  | { type: "themeFile"; accent: string | null; colors: ThemeColors }
   | { type: "update"; phase: "progress" | "done" | "failed"; title: string; body: string }
   | { type: "about"; version: string; engine: string }
   | SavedEvent
@@ -805,6 +807,12 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         showWav: value.showWav !== false,
         explorerFiles: readExplorerFiles(value.explorerFiles),
         specPalette: parseSpecPalette(typeof value.specPalette === "string" ? value.specPalette : ""),
+        colors: readThemeColors(value.colors),
+      }
+    case "themeFile":
+      return {
+        type: "themeFile",
+        accent: normalizeHex(value.accent),
         colors: readThemeColors(value.colors),
       }
     case "update":

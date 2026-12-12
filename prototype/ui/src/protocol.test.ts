@@ -370,6 +370,12 @@ describe("ホストのメッセージ", () => {
     expect(parseHostEvent({ type: "appearance", theme: "light", accent: null, colors: { light: { bg: "#ABCDEF", nope: "#111111", hover: "red" }, dark: { panel: "222226" } } })).toMatchObject({
       colors: { light: { bg: "#abcdef" }, dark: { panel: "#222226" } },
     })
+    expect(parseHostEvent({ type: "themeFile", accent: "#ABCDEF", colors: { light: { bg: "#112233" }, dark: { nope: "red" } } })).toEqual({
+      type: "themeFile",
+      accent: "#abcdef",
+      colors: { light: { bg: "#112233" }, dark: {} },
+    })
+    expect(parseHostEvent({ type: "themeFile" })).toEqual({ type: "themeFile", accent: null, colors: { light: {}, dark: {} } })
     expect(parseHostEvent({ type: "appearance", theme: "system", accent: null })).toMatchObject({ scale: 1, lockPanels: false, startupPanels: "none", startupTemplate: "", showWav: true, explorerFiles: ["wav"] })
     expect(parseHostEvent({ type: "appearance", theme: "light", accent: null, showWav: false })).toMatchObject({ showWav: false })
     expect(parseHostEvent({ type: "appearance", theme: "light", accent: null, specPalette: "SEA" })).toMatchObject({ specPalette: "sea" })

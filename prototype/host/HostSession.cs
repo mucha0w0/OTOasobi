@@ -420,6 +420,9 @@ sealed partial class HostSession : IDisposable
                 case "templateFile":
                     _ = TemplateFileAsync(root);
                     break;
+                case "themeFile":
+                    _ = ThemeFileAsync(root);
+                    break;
                 case "presetList":
                     EditPresetList(Text(root, "group"), Text(root, "op"), Text(root, "name"), Text(root, "to"));
                     break;

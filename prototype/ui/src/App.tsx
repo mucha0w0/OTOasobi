@@ -881,6 +881,14 @@ export function App() {
     sendAppearance(theme, value)
   }
 
+  function applyTheme(nextAccent: string | null, nextColors: ThemeColors) {
+    accentCustom.current = nextAccent != null
+    setAccent(nextAccent)
+    chromeRef.current = nextColors
+    setChrome(nextColors)
+    sendAppearance(theme, nextAccent, scale, lockPanels, startupPanels, startupTemplate, showWav, explorerFiles, specPalette, nextColors)
+  }
+
   function chooseScale(value: number) {
     const next = uiScale(value)
     setScale(next)
@@ -1143,6 +1151,7 @@ export function App() {
       setStartupTemplate(next.startupTemplate)
       accentCustom.current = next.accent != null
       setAccent(next.accent)
+      chromeRef.current = next.colors
       setChrome(next.colors)
     }
     if (commands.some((command) => command.type === "setDevices")) {
@@ -1326,6 +1335,7 @@ export function App() {
       accentCustom,
       setAccent,
       setChrome,
+      applyTheme,
       setUpdatePrompt,
       setPluginPrompt,
       setAbout,

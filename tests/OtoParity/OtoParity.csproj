@@ -72,6 +72,7 @@
     <Compile Include="..\..\prototype\host\logic\CompressorPreset.cs" Link="Logic\CompressorPreset.cs" />
     <Compile Include="..\..\prototype\host\logic\EffectRackPreset.cs" Link="Logic\EffectRackPreset.cs" />
     <Compile Include="..\..\prototype\host\logic\TemplateFile.cs" Link="Logic\TemplateFile.cs" />
+    <Compile Include="..\..\prototype\host\logic\ThemeFile.cs" Link="Logic\ThemeFile.cs" />
     <Compile Include="..\..\prototype\host\logic\RecFileExport.cs" Link="Logic\RecFileExport.cs" />
     <Compile Include="..\..\prototype\host\PluginCatalog.cs" Link="Host\PluginCatalog.cs" />
   </ItemGroup>

@@ -1068,6 +1068,8 @@ export function EditorView(props: EditorProps) {
               onChrome: chooseChrome,
               onResetChrome: resetChrome,
               onResetColors: resetColors,
+              onSaveTheme: () => sendRef.current({ type: "themeFile", op: "save" }),
+              onLoadTheme: () => sendRef.current({ type: "themeFile", op: "load" }),
               onScale: chooseScale,
               onLockPanels: chooseLock,
               onStartup: chooseStartup,
