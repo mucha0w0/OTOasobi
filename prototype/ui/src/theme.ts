@@ -59,7 +59,7 @@ function darkenForWhiteText(fill: Rgb): Rgb {
 }
 
 export function defaultAccent(theme: "light" | "dark"): string {
-  return theme === "dark" ? "#2bb8a0" : "#0f766e"
+  return theme === "dark" ? "#ff3a42" : "#e30024"
 }
 
 type Oklch = { L: number; C: number; H: number }
@@ -199,24 +199,24 @@ export const chromeLabels: Record<ChromeKey, string> = {
 
 const chromeDefaults: Record<"light" | "dark", Record<SolidKey, string>> = {
   light: {
-    bg: "#f4f4f5",
-    panel: "#ffffff",
-    title: "#e4e4e7",
-    text: "#1f2937",
-    muted: "#4b5563",
-    line: "#d4d4d8",
-    danger: "#dc2626",
-    success: "#15803d",
+    bg: "#f5efe4",
+    panel: "#fff8ee",
+    title: "#e7dcc8",
+    text: "#2c241c",
+    muted: "#5e5146",
+    line: "#d4c4ae",
+    danger: "#9b1c2c",
+    success: "#146c3e",
   },
   dark: {
-    bg: "#161616",
-    panel: "#222226",
-    title: "#3a3a40",
-    text: "#e4e7eb",
-    muted: "#9aa3ae",
-    line: "#3f3f46",
-    danger: "#f87171",
-    success: "#4ade80",
+    bg: "#1c1814",
+    panel: "#2a241e",
+    title: "#3a322b",
+    text: "#ede4d8",
+    muted: "#b3a394",
+    line: "#4a4038",
+    danger: "#ff8a7a",
+    success: "#6dcc8a",
   },
 }
 

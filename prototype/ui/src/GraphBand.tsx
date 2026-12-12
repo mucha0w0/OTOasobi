@@ -546,7 +546,6 @@ function drawSpans(ctx: CanvasRenderingContext2D, placed: { x: number; width: nu
   const span = source.t1 - source.t0
   if (!(span > 0) || spans.length === 0) return
   const xAtTime = (time: number) => placed.x + ((time - source.t0) / span) * placed.width
-  const dark = document.documentElement.dataset.theme === "dark"
   ctx.font = "12px sans-serif"
   ctx.textAlign = "center"
   ctx.textBaseline = "top"
@@ -560,7 +559,7 @@ function drawSpans(ctx: CanvasRenderingContext2D, placed: { x: number; width: nu
     ctx.fillStyle = fill
     ctx.fillRect(left, 0, width, height)
     if (width < 28) continue
-    ctx.fillStyle = dark ? "#f9fafb" : "#1f2937"
+    ctx.fillStyle = getCss("--text")
     ctx.fillText(spanCaption(item), (left + right) / 2, 8, Math.max(12, width - 4))
   }
 }
@@ -584,7 +583,6 @@ function drawMarks(ctx: CanvasRenderingContext2D, placed: { x: number; width: nu
   const span = source.t1 - source.t0
   if (!(span > 0) || marks.length === 0) return
   const xAtTime = (time: number) => placed.x + ((time - source.t0) / span) * placed.width
-  const dark = document.documentElement.dataset.theme === "dark"
   ctx.font = "12px sans-serif"
   ctx.textAlign = "center"
   ctx.textBaseline = "top"
@@ -598,7 +596,7 @@ function drawMarks(ctx: CanvasRenderingContext2D, placed: { x: number; width: nu
     ctx.fillStyle = "rgba(15, 157, 142, 0.25)"
     ctx.fillRect(left, 0, Math.max(1, right - left), height)
     strokePoints(ctx, xAtTime, mark, height, live, chosen)
-    ctx.fillStyle = dark ? "#f9fafb" : "#1f2937"
+    ctx.fillStyle = getCss("--text")
     ctx.fillText(mark.alias, (left + right) / 2, 4, Math.max(12, right - left - 4))
     ctx.restore()
   }

@@ -29,8 +29,8 @@ describe("アクセントの文字色", () => {
 describe("アクセントの明度", () => {
   it("範囲の中にある色は、その色のまま", () => {
     for (const [hex, theme] of [
-      ["#0f766e", "light"],
-      ["#2bb8a0", "dark"],
+      ["#e30024", "light"],
+      ["#ff3a42", "dark"],
     ] as const) {
       const oklch = oklchOf(hex)
       expect(oklch).not.toBeNull()
@@ -62,21 +62,21 @@ describe("アクセントの明度", () => {
 describe("共通色", () => {
   it("書いていない項目は、その明暗の規定", () => {
     const colors = emptyThemeColors()
-    expect(chromeShown("light", colors, "bg")).toBe("#f4f4f5")
-    expect(chromeShown("dark", colors, "panel")).toBe("#222226")
-    expect(chromeShown("light", colors, "danger")).toBe("#dc2626")
-    expect(chromeShown("dark", colors, "success")).toBe("#4ade80")
+    expect(chromeShown("light", colors, "bg")).toBe("#f5efe4")
+    expect(chromeShown("dark", colors, "panel")).toBe("#2a241e")
+    expect(chromeShown("light", colors, "danger")).toBe("#9b1c2c")
+    expect(chromeShown("dark", colors, "success")).toBe("#6dcc8a")
     const hover = chromeShown("light", colors, "hover")
     const pressed = chromeShown("light", colors, "pressed")
-    expect(hover).not.toBe("#ffffff")
-    expect(hover).not.toBe("#1f2937")
+    expect(hover).not.toBe("#fff8ee")
+    expect(hover).not.toBe("#2c241c")
     expect(relativeOf(pressed)).toBeLessThan(relativeOf(hover))
   })
 
   it("上書きは、その明暗だけに効く", () => {
     const colors = putChrome(emptyThemeColors(), "dark", "bg", "#112233")
     expect(chromeShown("dark", colors, "bg")).toBe("#112233")
-    expect(chromeShown("light", colors, "bg")).toBe("#f4f4f5")
+    expect(chromeShown("light", colors, "bg")).toBe("#f5efe4")
     expect(clearChrome(colors, "dark", "bg")).toEqual(emptyThemeColors())
   })
 
@@ -91,7 +91,7 @@ describe("共通色", () => {
   it("タイトルバーへ渡す色は、上書きと規定を合わせた単色", () => {
     const paint = captionPaint("light", putChrome(emptyThemeColors(), "light", "panel", "#eeeeee"))
     expect(paint.panel).toBe("#eeeeee")
-    expect(paint.bg).toBe("#f4f4f5")
+    expect(paint.bg).toBe("#f5efe4")
     expect(paint.hover).toMatch(/^#[0-9a-f]{6}$/)
   })
 })

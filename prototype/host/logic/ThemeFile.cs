@@ -170,11 +170,11 @@ static class ThemeLibrary
 {
     public readonly record struct BuiltInTheme(string Path, string Label, AppThemeChoice Theme, string Accent);
 
-    // 既定アクセントは theme.ts の defaultAccent。ライト #0f766e、ダーク #2bb8a0。
+    // 既定アクセントは theme.ts の defaultAccent。ライト #e30024、ダーク #ff3a42。
     public static readonly BuiltInTheme[] BuiltIn =
     [
-        new("light", "ライト", AppThemeChoice.Light, "#0F766E"),
-        new("dark", "ダーク", AppThemeChoice.Dark, "#2BB8A0"),
+        new("light", "ライト", AppThemeChoice.Light, "#E30024"),
+        new("dark", "ダーク", AppThemeChoice.Dark, "#FF3A42"),
     ];
 
     public static string FilePath { get; } = NamedList.DataFile("themes.json");

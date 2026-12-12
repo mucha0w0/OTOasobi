@@ -39,8 +39,8 @@ function localFrame(origin: HTMLDivElement, clientX: number, scrollLeft: number,
 }
 
 function keyColor(midi: number, dark: boolean) {
-  if (dark) return isBlack(midi) ? "#141416" : "#3a3a40"
-  return isBlack(midi) ? "#e5e7eb" : "#fafafa"
+  if (dark) return isBlack(midi) ? "#14110f" : "#3a322b"
+  return isBlack(midi) ? "#e4d7c3" : "#fff8ee"
 }
 
 // ファイルやフォルダを替えても残す。配置と履歴には入れない。
@@ -311,7 +311,7 @@ export function FrqEditor({ view, spec, fileName, folder, send, appearance }: { 
     if (!ctx) return
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     const dark = document.documentElement.dataset.theme === "dark"
-    ctx.fillStyle = dark ? "#161616" : "#f4f4f5"
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() || (dark ? "#1c1814" : "#f5efe4")
     ctx.fillRect(0, 0, width, pianoHeight)
     const chosen = new Set(selected)
     for (let midi = span.low; midi <= span.high; midi++) {
@@ -343,7 +343,7 @@ export function FrqEditor({ view, spec, fileName, folder, send, appearance }: { 
         ctx.restore()
       }
     }
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#0f766e"
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#e30024"
     frequency.forEach((hz, frame) => {
       if (!(hz > 0) || !Number.isFinite(hz)) return
       const x = frame * pixels
@@ -386,10 +386,10 @@ export function FrqEditor({ view, spec, fileName, folder, send, appearance }: { 
     if (!ctx) return
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
     const dark = document.documentElement.dataset.theme === "dark"
-    ctx.fillStyle = dark ? "#111827" : "#f3f4f6"
+    ctx.fillStyle = dark ? "#14110f" : "#e7dcc8"
     ctx.fillRect(0, 0, width, frqUnvoiced)
     const chosen = new Set(selected)
-    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#0f766e"
+    const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#e30024"
     frequency.forEach((hz, frame) => {
       if (hz > 0 && Number.isFinite(hz)) return
       const dotW = pixels >= 2 ? Math.max(2, pixels - 1) : 1

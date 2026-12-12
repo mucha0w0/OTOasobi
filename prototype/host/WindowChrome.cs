@@ -19,21 +19,21 @@ static class WindowChrome
 
     public static CaptionPaint Defaults(bool dark) => dark
         ? new(
-            Color.FromArgb(255, 22, 22, 22),
-            Color.FromArgb(255, 34, 34, 38),
-            Color.FromArgb(255, 228, 231, 235),
-            Color.FromArgb(255, 154, 163, 174),
-            Color.FromArgb(255, 63, 63, 70),
-            Color.FromArgb(255, 63, 63, 70),
-            Color.FromArgb(255, 63, 63, 70))
+            Color.FromArgb(255, 28, 24, 20),
+            Color.FromArgb(255, 42, 36, 30),
+            Color.FromArgb(255, 237, 228, 216),
+            Color.FromArgb(255, 179, 163, 148),
+            Color.FromArgb(255, 74, 64, 56),
+            Color.FromArgb(255, 74, 64, 56),
+            Color.FromArgb(255, 74, 64, 56))
         : new(
-            Color.FromArgb(255, 244, 244, 245),
-            Color.FromArgb(255, 255, 255, 255),
-            Color.FromArgb(255, 31, 41, 55),
-            Color.FromArgb(255, 75, 85, 99),
-            Color.FromArgb(255, 212, 212, 216),
-            Color.FromArgb(255, 212, 212, 216),
-            Color.FromArgb(255, 212, 212, 216));
+            Color.FromArgb(255, 245, 239, 228),
+            Color.FromArgb(255, 255, 248, 238),
+            Color.FromArgb(255, 44, 36, 28),
+            Color.FromArgb(255, 94, 81, 70),
+            Color.FromArgb(255, 212, 196, 174),
+            Color.FromArgb(255, 212, 196, 174),
+            Color.FromArgb(255, 212, 196, 174));
 
     // メニューバー（パネル）と同じ色。枠もパネル。中身の地は背景。
     public static void Paint(Window window, Grid root, bool dark, CaptionPaint? paint = null)
