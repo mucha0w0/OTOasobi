@@ -389,6 +389,29 @@ describe("ホストのメッセージ", () => {
       type: "plugins",
       items: [{ id: "sample", title: "見本", origin: "https://sample.plugins.otocetera.assets", entry: "index.html" }],
     })
+    expect(
+      parseHostEvent({
+        type: "plugins",
+        items: [{ id: "sample", title: "見本", origin: "https://sample.plugins.otocetera.assets", entry: "index.html", rev: 10 }],
+      }),
+    ).toEqual({
+      type: "plugins",
+      items: [{ id: "sample", title: "見本", origin: "https://sample.plugins.otocetera.assets", entry: "index.html", rev: 10 }],
+    })
+    expect(parseHostEvent({ type: "pluginInstall", phase: "replace", title: "見本" })).toEqual({
+      type: "pluginInstall",
+      phase: "replace",
+      title: "見本",
+      body: "",
+    })
+    expect(parseHostEvent({ type: "pluginInstall", phase: "failed", title: "追加できませんでした。", body: "読めませんでした。" })).toEqual({
+      type: "pluginInstall",
+      phase: "failed",
+      title: "追加できませんでした。",
+      body: "読めませんでした。",
+    })
+    expect(parseHostEvent({ type: "pluginInstall", phase: "clear" })).toEqual({ type: "pluginInstall", phase: "clear", title: "", body: "" })
+    expect(parseHostEvent({ type: "pluginInstall", phase: "nope" })).toBeNull()
     expect(parseHostEvent({ type: "paneDrag", op: "release", gen: 3, from: "main" })).toEqual({
       type: "paneDrag",
       op: "release",

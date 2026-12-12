@@ -229,6 +229,7 @@ sealed partial class HostSession : IDisposable
             if (pending != null)
                 StoreTake(pending);
         }
+        DiscardPendingPlugin();
         _pluginsRuntime.Dispose();
         _capture.Dispose();
         _player.Dispose();
@@ -439,6 +440,9 @@ sealed partial class HostSession : IDisposable
                 case "plugin":
                     StartPlugin(root);
                     break;
+                case "pluginInstall":
+                    HandlePluginInstall(Text(root, "op"));
+                    break;
             }
         }
     }
@@ -465,6 +469,7 @@ sealed partial class HostSession : IDisposable
                 title = item.Title,
                 origin = item.Origin,
                 entry = item.Entry,
+                rev = PluginRev(item),
             }).ToArray(),
         });
         if (_plugins.Errors.Count > 0)

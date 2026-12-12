@@ -252,6 +252,8 @@ export type EditorProps = {
   sendCatalog: (group: string, command: { op: "rename"; name: string; to: string } | { op: "delete"; name: string } | { op: "move"; name: string; to: "up" | "down" }) => void
   updatePrompt: { phase: string; title: string; body: string } | null
   setUpdatePrompt: Dispatch<SetStateAction<{ phase: string; title: string; body: string } | null>>
+  pluginPrompt: { phase: "replace" | "failed" | "clear"; title: string; body: string } | null
+  setPluginPrompt: Dispatch<SetStateAction<{ phase: "replace" | "failed" | "clear"; title: string; body: string } | null>>
   about: { version: string; engine: string } | null
   setAbout: Dispatch<SetStateAction<{ version: string; engine: string } | null>>
 }
@@ -456,6 +458,8 @@ export function EditorView(props: EditorProps) {
     sendCatalog,
     updatePrompt,
     setUpdatePrompt,
+    pluginPrompt,
+    setPluginPrompt,
     about,
     setAbout,
   } = props
@@ -504,6 +508,7 @@ export function EditorView(props: EditorProps) {
         onClosePanes={onClosePanes}
         onAbout={() => sendRef.current({ type: "about" })}
         onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}
+        onLoadPlugin={() => sendRef.current({ type: "pluginInstall", op: "file" })}
         plugins={plugins}
       />
       {folder || menu === "view" ? (
@@ -1116,6 +1121,70 @@ export function EditorView(props: EditorProps) {
             </dl>
             <div className="mt-4 flex justify-end">
               <button type="button" className="accent-button" autoFocus onClick={() => setAbout(null)}>
+                閉じる
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {pluginPrompt?.phase === "replace" && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={pluginPrompt.title}
+            className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return
+              event.preventDefault()
+              setPluginPrompt(null)
+              sendRef.current({ type: "pluginInstall", op: "cancel" })
+            }}
+          >
+            <h2 className="text-base font-semibold">{pluginPrompt.title}</h2>
+            <p className="mt-2 text-sm">同じプラグインを置き換えます。</p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                className="ghost-button flex-1"
+                onClick={() => {
+                  setPluginPrompt(null)
+                  sendRef.current({ type: "pluginInstall", op: "cancel" })
+                }}
+              >
+                キャンセル
+              </button>
+              <button
+                type="button"
+                className="accent-button flex-1"
+                onClick={() => {
+                  setPluginPrompt(null)
+                  sendRef.current({ type: "pluginInstall", op: "replace" })
+                }}
+              >
+                置き換える
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {pluginPrompt?.phase === "failed" && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-6">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={pluginPrompt.title}
+            className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4"
+            onKeyDown={(event) => {
+              if (event.key !== "Escape") return
+              event.preventDefault()
+              setPluginPrompt(null)
+            }}
+          >
+            <h2 className="text-base font-semibold">{pluginPrompt.title}</h2>
+            <p className="mt-2 whitespace-pre-wrap text-sm">{pluginPrompt.body}</p>
+            <div className="mt-4 flex justify-end">
+              <button type="button" className="ghost-button" onClick={() => setPluginPrompt(null)}>
                 閉じる
               </button>
             </div>

@@ -65,5 +65,6 @@ export function PluginFrame({ item, context, onCall, bind }: Props) {
     frame.current?.contentWindow?.postMessage({ type: "otocetera", context: contextRef.current }, item.origin)
   }, [item.origin, signature])
 
-  return <iframe ref={frame} title={item.title} src={`${item.origin}/${item.entry}`} sandbox="allow-scripts allow-same-origin" className="h-full w-full border-0 bg-[var(--panel)]" onLoad={() => frame.current?.contentWindow?.postMessage({ type: "otocetera", context: contextRef.current }, item.origin)} />
+  const src = `${item.origin}/${item.entry}${item.rev ? `?v=${item.rev}` : ""}`
+  return <iframe key={item.rev ?? 0} ref={frame} title={item.title} src={src} sandbox="allow-scripts allow-same-origin" className="h-full w-full border-0 bg-[var(--panel)]" onLoad={() => frame.current?.contentWindow?.postMessage({ type: "otocetera", context: contextRef.current }, item.origin)} />
 }

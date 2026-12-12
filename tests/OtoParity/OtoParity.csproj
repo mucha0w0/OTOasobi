@@ -55,6 +55,7 @@
     <Compile Include="..\..\prototype\host\logic\PrefixMap.cs" Link="Logic\PrefixMap.cs" />
     <Compile Include="..\..\prototype\host\logic\PrefixColors.cs" Link="Logic\PrefixColors.cs" />
     <Compile Include="..\..\prototype\host\logic\PluginPath.cs" Link="Logic\PluginPath.cs" />
+    <Compile Include="..\..\prototype\host\logic\PluginPackage.cs" Link="Logic\PluginPackage.cs" />
     <Compile Include="..\..\prototype\host\logic\OtoPreset.cs" Link="Logic\OtoPreset.cs" />
     <Compile Include="..\..\prototype\host\logic\CvvcPreset.cs" Link="Logic\CvvcPreset.cs" />
     <Compile Include="..\..\prototype\host\logic\AudioEffect.cs" Link="Logic\AudioEffect.cs" />

@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using OTOcetera;
 
 namespace OtoParity;
@@ -64,5 +65,167 @@ public class PluginTests
         {
             root.Delete(true);
         }
+    }
+
+    [Fact]
+    public void FolderPackageInstallsAndReplacesThatId()
+    {
+        var root = Directory.CreateTempSubdirectory("oto-plugin-ote");
+        try
+        {
+            var plugins = Path.Combine(root.FullName, "plugins");
+            var other = Directory.CreateDirectory(Path.Combine(plugins, "other"));
+            File.WriteAllText(Path.Combine(other.FullName, "manifest.json"), """{"title":"別","entry":"index.html"}""");
+            File.WriteAllText(Path.Combine(other.FullName, "index.html"), "keep");
+            var first = ZipFolder(root.FullName, "sample", """{"title":"見本","entry":"index.html"}""", "one");
+            var staged = Path.Combine(root.FullName, "plugin-staging-first");
+            var package = PluginPackage.Open(first, staged);
+            Assert.Equal("sample", package.Id);
+            Assert.Equal("見本", package.Title);
+            Assert.False(package.InstalledAt(plugins));
+            package.Commit(plugins);
+            package.Dispose();
+            Assert.Equal("one", File.ReadAllText(Path.Combine(plugins, "sample", "index.html")));
+            Assert.Equal("keep", File.ReadAllText(Path.Combine(plugins, "other", "index.html")));
+            Assert.False(Directory.Exists(staged));
+
+            var second = ZipFolder(root.FullName, "sample", """{"title":"見本2","entry":"index.html"}""", "two");
+            var again = PluginPackage.Open(second, Path.Combine(root.FullName, "plugin-staging-second"));
+            Assert.True(again.InstalledAt(plugins));
+            again.Dispose();
+            Assert.Equal("one", File.ReadAllText(Path.Combine(plugins, "sample", "index.html")));
+            var replaced = PluginPackage.Open(second, Path.Combine(root.FullName, "plugin-staging-third"));
+            replaced.Commit(plugins);
+            replaced.Dispose();
+            Assert.Equal("two", File.ReadAllText(Path.Combine(plugins, "sample", "index.html")));
+            Assert.Equal("見本2", PluginCatalog.Load(plugins).Items.Single(item => item.Id == "sample").Title);
+            Assert.Equal("keep", File.ReadAllText(Path.Combine(plugins, "other", "index.html")));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Fact]
+    public void FlatPackageUsesManifestId()
+    {
+        var root = Directory.CreateTempSubdirectory("oto-plugin-flat");
+        try
+        {
+            var zip = Path.Combine(root.FullName, "flat.ote");
+            using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+            {
+                WriteEntry(archive, "manifest.json", """{"id":"sample.checker","title":"検査","entry":"index.html"}""");
+                WriteEntry(archive, "index.html", "flat");
+                WriteEntry(archive, "__MACOSX/manifest.json", "junk");
+                WriteEntry(archive, ".DS_Store", "junk");
+            }
+
+            var plugins = Path.Combine(root.FullName, "plugins");
+            var package = PluginPackage.Open(zip, Path.Combine(root.FullName, "plugin-staging-flat"));
+            Assert.Equal("sample.checker", package.Id);
+            package.Commit(plugins);
+            package.Dispose();
+            Assert.Equal("flat", File.ReadAllText(Path.Combine(plugins, "sample.checker", "index.html")));
+            Assert.False(Directory.Exists(Path.Combine(plugins, "__MACOSX")));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    [Theory]
+    [InlineData("flat-id")]
+    [InlineData("mismatch")]
+    [InlineData("two")]
+    [InlineData("slip")]
+    [InlineData("missing")]
+    [InlineData("outside")]
+    [InlineData("many")]
+    public void PackageRejects(string kind)
+    {
+        var root = Directory.CreateTempSubdirectory("oto-plugin-bad");
+        try
+        {
+            var zip = Path.Combine(root.FullName, kind + ".ote");
+            using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
+            {
+                switch (kind)
+                {
+                    case "flat-id":
+                        WriteEntry(archive, "manifest.json", """{"title":"見本","entry":"index.html"}""");
+                        WriteEntry(archive, "index.html", "x");
+                        break;
+                    case "mismatch":
+                        WriteEntry(archive, "sample/manifest.json", """{"id":"other","title":"見本","entry":"index.html"}""");
+                        WriteEntry(archive, "sample/index.html", "x");
+                        break;
+                    case "two":
+                        WriteEntry(archive, "sample/manifest.json", """{"title":"見本","entry":"index.html"}""");
+                        WriteEntry(archive, "sample/index.html", "x");
+                        WriteEntry(archive, "other/manifest.json", """{"title":"別","entry":"index.html"}""");
+                        WriteEntry(archive, "other/index.html", "y");
+                        break;
+                    case "slip":
+                        WriteEntry(archive, "sample/manifest.json", """{"title":"見本","entry":"index.html"}""");
+                        WriteEntry(archive, "sample/index.html", "x");
+                        WriteEntry(archive, "sample/../../outside.txt", "no");
+                        break;
+                    case "missing":
+                        WriteEntry(archive, "sample/index.html", "x");
+                        break;
+                    case "outside":
+                        WriteEntry(archive, "sample/manifest.json", """{"title":"見本","entry":"index.html"}""");
+                        WriteEntry(archive, "sample/index.html", "x");
+                        WriteEntry(archive, "readme.txt", "no");
+                        break;
+                    case "many":
+                        WriteEntry(archive, "sample/manifest.json", """{"title":"見本","entry":"index.html"}""");
+                        WriteEntry(archive, "sample/index.html", "x");
+                        for (var i = 0; i < PluginPackage.MaxEntries; i++)
+                            archive.CreateEntry($"sample/f{i}.txt");
+                        break;
+                }
+            }
+
+            var error = Assert.ThrowsAny<Exception>(() => PluginPackage.Open(zip, Path.Combine(root.FullName, "plugin-staging-" + kind)));
+            var expected = kind switch
+            {
+                "flat-id" => "id がありません。",
+                "mismatch" => "id が違います。",
+                "two" => "プラグインが2件あります。",
+                "missing" => "manifest.json がありません。",
+                _ => "読めませんでした。",
+            };
+            Assert.Equal(expected, error.Message);
+            Assert.False(Directory.Exists(Path.Combine(root.FullName, "plugin-staging-" + kind)));
+            Assert.False(File.Exists(Path.Combine(root.FullName, "outside.txt")));
+        }
+        finally
+        {
+            root.Delete(true);
+        }
+    }
+
+    static string ZipFolder(string root, string id, string manifest, string body)
+    {
+        var parent = Path.Combine(root, id + "-src");
+        var folder = Directory.CreateDirectory(Path.Combine(parent, id));
+        File.WriteAllText(Path.Combine(folder.FullName, "manifest.json"), manifest);
+        File.WriteAllText(Path.Combine(folder.FullName, "index.html"), body);
+        var zip = Path.Combine(root, id + ".ote");
+        if (File.Exists(zip))
+            File.Delete(zip);
+        ZipFile.CreateFromDirectory(parent, zip);
+        return zip;
+    }
+
+    static void WriteEntry(ZipArchive archive, string name, string body)
+    {
+        var entry = archive.CreateEntry(name);
+        using var writer = new StreamWriter(entry.Open());
+        writer.Write(body);
     }
 }

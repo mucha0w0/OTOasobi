@@ -110,20 +110,32 @@ sealed class FileDrop : IDisposable
         {
             var count = DragQueryFile(medium.Data, 0xFFFFFFFF, null, 0);
             string? zip = null;
-            var found = 0;
+            string? ote = null;
+            var zips = 0;
+            var otes = 0;
             for (uint i = 0; i < count; i++)
             {
                 var length = (int)DragQueryFile(medium.Data, i, null, 0);
                 var builder = new StringBuilder(length + 1);
                 DragQueryFile(medium.Data, i, builder, builder.Capacity);
                 var path = builder.ToString();
-                if (!path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
-                    continue;
-                found++;
-                zip = path;
+                if (path.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+                {
+                    zips++;
+                    zip = path;
+                }
+                else if (path.EndsWith(".ote", StringComparison.OrdinalIgnoreCase))
+                {
+                    otes++;
+                    ote = path;
+                }
             }
 
-            return found == 1 ? zip : null;
+            if (zips == 1 && otes == 0)
+                return zip;
+            if (otes == 1 && zips == 0)
+                return ote;
+            return null;
         }
         finally
         {

@@ -47,6 +47,17 @@ sealed class PluginRuntime : IDisposable
         }
     }
 
+    public void Release(string id)
+    {
+        if (Volatile.Read(ref _disposed) == 1 || string.IsNullOrEmpty(id))
+            return;
+        lock (_gate)
+        {
+            if (_scripts.Remove(id, out var script))
+                script.Dispose();
+        }
+    }
+
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 1)

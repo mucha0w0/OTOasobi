@@ -155,6 +155,7 @@ export type PageCommand =
   | { type: "oto"; op: "insertRow"; file: string; index: number; anchor: string; after: boolean; alias: string; offset: number; overlap: number; preutter: number; consonant: number; blank: number; comment: string }
   | { type: "oto"; op: "deleteRows"; rows: { file: string; index: number; alias: string }[] }
   | { type: "plugin"; id: string; request: string; op: "list" | "read" | "write" | "run"; path?: string; text?: string; encoding?: "utf-8" | "cp932"; body?: unknown }
+  | { type: "pluginInstall"; op: "file" | "replace" | "cancel" }
 
 export type DeviceInfo = { id: string; label: string }
 
@@ -256,9 +257,10 @@ export type HostEvent =
   | { type: "paneDrag"; op: "cancel" | "done" | "drop" | "release"; x?: number; y?: number; gen: number; from: string }
   | { type: "plugins"; items: PluginItem[] }
   | { type: "plugin"; id: string; request: string; ok: boolean; result: unknown; error: string | null }
+  | { type: "pluginInstall"; phase: "replace" | "failed" | "clear"; title: string; body: string }
   | OtoState
 
-export type PluginItem = { id: string; title: string; origin: string; entry: string }
+export type PluginItem = { id: string; title: string; origin: string; entry: string; rev?: number }
 
 export type PluginReply = { type: "plugin"; id: string; request: string; ok: boolean; result: unknown; error: string | null }
 
@@ -692,6 +694,14 @@ export function parseHostEvent(value: unknown): HostEvent | null {
       return { type: "paneDrag", op: value.op, x: numberOr(value.x, 0), y: numberOr(value.y, 0), gen: numberOr(value.gen, 0), from: typeof value.from === "string" ? value.from : "" }
     case "plugins":
       return Array.isArray(value.items) ? { type: "plugins", items: value.items.flatMap(parsePluginItem) } : null
+    case "pluginInstall":
+      if (value.phase !== "replace" && value.phase !== "failed" && value.phase !== "clear") return null
+      return {
+        type: "pluginInstall",
+        phase: value.phase,
+        title: typeof value.title === "string" ? value.title : "",
+        body: typeof value.body === "string" ? value.body : "",
+      }
     case "plugin":
       if (typeof value.id !== "string" || !isPluginFolderId(value.id) || typeof value.request !== "string") return null
       return {
@@ -1064,7 +1074,9 @@ function parsePluginItem(value: unknown): PluginItem[] {
   if (!isRecord(value) || typeof value.id !== "string" || typeof value.title !== "string" || typeof value.origin !== "string" || typeof value.entry !== "string") return []
   const title = value.title.trim()
   if (!isPluginFolderId(value.id) || title.length === 0 || value.origin !== pluginOrigin(value.id) || !isPluginEntry(value.entry)) return []
-  return [{ id: value.id, title, origin: value.origin, entry: value.entry }]
+  const item: PluginItem = { id: value.id, title, origin: value.origin, entry: value.entry }
+  if (typeof value.rev === "number" && Number.isSafeInteger(value.rev) && value.rev > 0) item.rev = value.rev
+  return [item]
 }
 
 function isPluginEntry(entry: string): boolean {

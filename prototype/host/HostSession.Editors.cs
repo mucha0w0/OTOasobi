@@ -1293,6 +1293,12 @@ sealed partial class HostSession
     {
         if (_disposed)
             return;
+        if (path.EndsWith(".ote", StringComparison.OrdinalIgnoreCase))
+        {
+            _queue.TryEnqueue(() => _ = InstallPluginPathAsync(path));
+            return;
+        }
+
         await _update.InstallFromPackageAsync(path, PostUpdate, StopEngines);
     }
 

@@ -24,10 +24,11 @@ type Props = {
   onClosePanes: () => void
   onAbout: () => void
   onLoadEngine: () => void
+  onLoadPlugin: () => void
   plugins: { id: string; title: string }[]
 }
 
-export function MenuBar({ variant = "app", paneOpen, hasPanes, onOpenSub, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onClosePanes, onAbout, onLoadEngine, plugins }: Props) {
+export function MenuBar({ variant = "app", paneOpen, hasPanes, onOpenSub, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onClosePanes, onAbout, onLoadEngine, onLoadPlugin, plugins }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
   const barRef = useRef<HTMLElement>(null)
@@ -62,6 +63,7 @@ export function MenuBar({ variant = "app", paneOpen, hasPanes, onOpenSub, canEdi
               {canEdit && <Item onClick={onRevealFolder}>フォルダの場所を開く</Item>}
               {canEdit && <Item onClick={onLeaveFolder}>トップ画面へ戻る</Item>}
               <Item onClick={onLoadEngine}>エンジンを読み込む</Item>
+              <Item onClick={onLoadPlugin}>プラグインを読み込む</Item>
               <Item onClick={onClose}>終了</Item>
             </Menu>
             <Menu title="編集" open={open} setOpen={setOpen}>
