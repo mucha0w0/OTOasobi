@@ -231,6 +231,7 @@ export function App() {
     { path: "light", label: "ライト" },
     { path: "dark", label: "ダーク" },
   ])
+  const [themePick, setThemePick] = useState("")
   const [templateOpen, setTemplateOpen] = useState(false)
   const [templateName, setTemplateName] = useState("")
   const [plugins, setPlugins] = useState<PluginItem[]>([])
@@ -876,6 +877,7 @@ export function App() {
 
   function chooseTheme(choice: ThemeChoice) {
     setTheme(choice)
+    setThemePick((current) => (current !== "light" && current !== "dark" && current !== "" ? current : choice === "system" ? "" : choice))
     sendAppearance(choice, accentCustom.current ? accent : null)
   }
 
@@ -1327,6 +1329,7 @@ export function App() {
       setPresetLists,
       setKeptFiles,
       setSavedThemes,
+      setThemePick,
       setTheme,
       setScale,
       applyPageScale,
@@ -1637,6 +1640,8 @@ export function App() {
       presetLists={presetLists}
       keptFiles={keptFiles}
       savedThemes={savedThemes}
+      themePick={themePick}
+      setThemePick={setThemePick}
       sendCatalog={sendCatalog}
       updatePrompt={updatePrompt}
       setUpdatePrompt={setUpdatePrompt}

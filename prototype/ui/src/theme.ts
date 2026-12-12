@@ -155,6 +155,13 @@ export function resolveTheme(choice: ThemeChoice, systemDark: boolean): "light" 
   return choice
 }
 
+// 閉じたメニューに出すテーマ。保存ファイルを選んでいるときはそのパス、明暗がライトかダークのときはその名前、端末のときはいまの明暗。
+export function themeMenuValue(theme: ThemeChoice, tone: "light" | "dark", pick: string, paths: readonly string[]): string {
+  if (pick.length > 0 && paths.includes(pick)) return pick
+  if (theme === "light" || theme === "dark") return theme
+  return tone
+}
+
 export const chromeKeys = ["bg", "panel", "title", "text", "muted", "line", "hover", "pressed", "danger", "success"] as const
 
 export type ChromeKey = (typeof chromeKeys)[number]

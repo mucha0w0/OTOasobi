@@ -103,7 +103,11 @@ sealed partial class HostSession
         }
 
         ThemeLibrary.Remember(path);
-        PostThemePaint(loaded.paint);
+        var saved = ThemeLibrary.Load();
+        var index = RecListHistory.IndexOf(saved, path);
+        var stored = index >= 0 ? saved[index] : path;
+        ThemeLibrary.SaveCurrent(stored);
+        PostThemePaint(loaded.paint, stored);
         PostThemes();
         Post(new { type = "notice", message = "読み込みました。" });
     }
@@ -117,6 +121,7 @@ sealed partial class HostSession
             AppAppearance.SaveTheme(builtIn.Theme);
             AppAppearance.SaveAccent(accent);
             AppAppearance.SaveColors(ThemeColors.Empty);
+            ThemeLibrary.SaveCurrent(builtIn.Path);
             PostAppearance();
             return;
         }
@@ -144,13 +149,15 @@ sealed partial class HostSession
             return;
         }
 
-        PostThemePaint(loaded.paint);
+        ThemeLibrary.SaveCurrent(full);
+        PostThemePaint(loaded.paint, full);
     }
 
-    void PostThemePaint(ThemeFile.Paint paint) =>
+    void PostThemePaint(ThemeFile.Paint paint, string path) =>
         Post(new
         {
             type = "themeFile",
+            path,
             accent = paint.Accent,
             colors = new
             {
@@ -164,6 +171,7 @@ sealed partial class HostSession
         Post(new
         {
             type = "themes",
+            current = ThemeLibrary.LoadCurrent(),
             items = ThemeLibrary.List(ThemeLibrary.Load()).Select(item => new { path = item.Path, label = item.Label }).ToArray(),
         });
     }

@@ -121,6 +121,7 @@ export type HostApply = {
   setPresetLists: Dispatch<SetStateAction<PresetLists>>
   setKeptFiles: Dispatch<SetStateAction<{ lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }>>
   setSavedThemes: Dispatch<SetStateAction<{ path: string; label: string }[]>>
+  setThemePick: Dispatch<SetStateAction<string>>
   setTheme: Dispatch<SetStateAction<ThemeChoice>>
   setScale: Dispatch<SetStateAction<number>>
   applyPageScale: (scale: number) => void
@@ -430,6 +431,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       break
     case "themes":
       ctx.setSavedThemes(event.items)
+      if (event.current && event.current !== "light" && event.current !== "dark") ctx.setThemePick((current) => (current === "" ? event.current : current))
       break
     case "appearance":
       ctx.snapRef.current = {
@@ -468,6 +470,7 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       ctx.setChrome(event.colors)
       break
     case "themeFile":
+      if (event.path) ctx.setThemePick(event.path)
       ctx.applyTheme(event.accent, event.colors)
       break
     case "update":

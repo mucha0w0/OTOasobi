@@ -3,7 +3,7 @@ import { IconButton, IconDown, IconLoad, IconPen, IconSave, IconTrash, IconUp } 
 import { paneTitles } from "./layout"
 import { explorerFileKinds, type DeviceInfo, type ExplorerFileKind, type StartupPanels, type WavConvert } from "./protocol"
 import { specPaletteGradient, specPaletteLabel, specPalettes } from "./specTone"
-import { chromeKeys, chromeLabels, chromeShown, type ChromeKey, type ThemeChoice, type ThemeColors } from "./theme"
+import { chromeKeys, chromeLabels, chromeShown, themeMenuValue, type ChromeKey, type ThemeChoice, type ThemeColors } from "./theme"
 
 export type SettingsTab = {
   id: string
@@ -23,6 +23,7 @@ type LookModel = {
   startupTemplate: string
   templates: { name: string }[]
   savedThemes: { path: string; label: string }[]
+  themePick: string
   onTheme: (theme: ThemeChoice) => void
   onAccent: (hex: string) => void
   onChrome: (key: ChromeKey, hex: string) => void
@@ -170,7 +171,7 @@ export function Setting({ label, children, actions }: { label: string; children:
   )
 }
 
-function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPanels, startupPanels, startupTemplate, templates, savedThemes, onTheme, onAccent, onChrome, onResetChrome, onResetColors, onSaveTheme, onLoadTheme, onApplyTheme, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
+function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPanels, startupPanels, startupTemplate, templates, savedThemes, themePick, onTheme, onAccent, onChrome, onResetChrome, onResetColors, onSaveTheme, onLoadTheme, onApplyTheme, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
   const [detail, setDetail] = useState(false)
   const custom = chromeKeys.some((key) => colors[tone][key] != null)
   return (
@@ -220,13 +221,17 @@ function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPa
               <select
                 className="field w-full"
                 aria-label="保存したテーマ"
-                value=""
+                value={themeMenuValue(
+                  theme,
+                  tone,
+                  themePick,
+                  savedThemes.map((item) => item.path),
+                )}
                 onChange={(event) => {
                   const path = event.target.value
                   if (path) onApplyTheme(path)
                 }}
               >
-                <option value="">保存したテーマ</option>
                 {savedThemes.map((item) => (
                   <option key={item.path} value={item.path} title={item.path === "light" || item.path === "dark" ? undefined : item.path}>
                     {item.label}

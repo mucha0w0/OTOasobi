@@ -179,6 +179,30 @@ static class ThemeLibrary
 
     public static string FilePath { get; } = NamedList.DataFile("themes.json");
 
+    public static string CurrentFile { get; } = NamedList.DataFile("theme-current.json");
+
+    public static void SaveCurrent(string? path)
+    {
+        try
+        {
+            JsonFiles.Write(CurrentFile, new ThemePickFile { Path = NormalizeCurrent(path) });
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+        }
+    }
+
+    public static string LoadCurrent() => NormalizeCurrent(JsonFiles.Read<ThemePickFile>(CurrentFile)?.Path);
+
+    public static string NormalizeCurrent(string? path)
+    {
+        if (TryBuiltIn(path, out var builtIn))
+            return builtIn.Path;
+        var saved = Load();
+        var index = RecListHistory.IndexOf(saved, path);
+        return index < 0 ? "" : saved[index];
+    }
+
     public static bool TryBuiltIn(string? path, out BuiltInTheme theme)
     {
         foreach (var item in BuiltIn)
@@ -245,4 +269,9 @@ static class ThemeLibrary
     static bool IsTheme(string path) =>
         path.EndsWith(ThemeFile.Extension, StringComparison.OrdinalIgnoreCase)
         || path.EndsWith(ThemeFile.PreviousExtension, StringComparison.OrdinalIgnoreCase);
+}
+
+sealed class ThemePickFile
+{
+    public string Path { get; set; } = "";
 }

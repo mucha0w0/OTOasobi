@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { buttonColors, captionPaint, chromeShown, clearChrome, contrastRatio, correctAccent, defaultAccent, emptyThemeColors, oklchOf, parseHex, putChrome, readThemeColors } from "./theme"
+import { buttonColors, captionPaint, chromeShown, clearChrome, contrastRatio, correctAccent, defaultAccent, emptyThemeColors, oklchOf, parseHex, putChrome, readThemeColors, themeMenuValue } from "./theme"
 
 describe("アクセントの文字色", () => {
   it("ライトでは文字を白にし、白とのコントラストを 4.5 以上にする", () => {
@@ -93,6 +93,23 @@ describe("共通色", () => {
     expect(paint.panel).toBe("#eeeeee")
     expect(paint.bg).toBe("#f4f4f5")
     expect(paint.hover).toMatch(/^#[0-9a-f]{6}$/)
+  })
+})
+
+describe("テーマのメニュー", () => {
+  const paths = ["light", "dark", "C:/a/海.otctm"]
+
+  it("選んだ保存テーマの名前を出す", () => {
+    expect(themeMenuValue("light", "light", "C:/a/海.otctm", paths)).toBe("C:/a/海.otctm")
+  })
+
+  it("明暗がライトかダークのときは、その名前を出す", () => {
+    expect(themeMenuValue("dark", "dark", "", paths)).toBe("dark")
+    expect(themeMenuValue("light", "light", "missing", paths)).toBe("light")
+  })
+
+  it("端末に合わせているときは、いまの明暗の名前を出す", () => {
+    expect(themeMenuValue("system", "dark", "", paths)).toBe("dark")
   })
 })
 

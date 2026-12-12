@@ -89,6 +89,9 @@ public class ThemeFileTests
         Assert.Equal(["ライト", "ダーク", "海"], listed.Select(item => item.Label));
         Assert.True(ThemeLibrary.TryBuiltIn("light", out _));
         Assert.False(ThemeLibrary.TryBuiltIn(saved[0], out _));
+        Assert.Equal("light", ThemeLibrary.NormalizeCurrent("light"));
+        Assert.Equal("dark", ThemeLibrary.NormalizeCurrent("dark"));
+        Assert.Equal("", ThemeLibrary.NormalizeCurrent("missing"));
     }
 
     [Fact]

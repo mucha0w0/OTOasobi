@@ -256,6 +256,8 @@ export type EditorProps = {
   presetLists: PresetLists
   keptFiles: { lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
   savedThemes: { path: string; label: string }[]
+  themePick: string
+  setThemePick: Dispatch<SetStateAction<string>>
   sendCatalog: (group: string, command: { op: "rename"; name: string; to: string } | { op: "delete"; name: string } | { op: "move"; name: string; to: "up" | "down" }) => void
   updatePrompt: { phase: string; title: string; body: string } | null
   setUpdatePrompt: Dispatch<SetStateAction<{ phase: string; title: string; body: string } | null>>
@@ -468,6 +470,8 @@ export function EditorView(props: EditorProps) {
     presetLists,
     keptFiles,
     savedThemes,
+    themePick,
+    setThemePick,
     sendCatalog,
     updatePrompt,
     setUpdatePrompt,
@@ -1067,6 +1071,7 @@ export function EditorView(props: EditorProps) {
               startupTemplate,
               templates: layoutTemplates,
               savedThemes,
+              themePick,
               onTheme: chooseTheme,
               onAccent: chooseAccent,
               onChrome: chooseChrome,
@@ -1074,7 +1079,10 @@ export function EditorView(props: EditorProps) {
               onResetColors: resetColors,
               onSaveTheme: () => sendRef.current({ type: "themeFile", op: "save" }),
               onLoadTheme: () => sendRef.current({ type: "themeFile", op: "load" }),
-              onApplyTheme: (path) => sendRef.current({ type: "themeFile", op: "apply", path }),
+              onApplyTheme: (path) => {
+                setThemePick(path)
+                sendRef.current({ type: "themeFile", op: "apply", path })
+              },
               onScale: chooseScale,
               onLockPanels: chooseLock,
               onStartup: chooseStartup,

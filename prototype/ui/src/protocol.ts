@@ -245,9 +245,9 @@ export type HostEvent =
   | { type: "templates"; items: LayoutTemplateItem[] }
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
-  | { type: "themes"; items: { path: string; label: string }[] }
+  | { type: "themes"; current: string; items: { path: string; label: string }[] }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId; colors: ThemeColors }
-  | { type: "themeFile"; accent: string | null; colors: ThemeColors }
+  | { type: "themeFile"; path: string; accent: string | null; colors: ThemeColors }
   | { type: "update"; phase: "progress" | "done" | "failed"; title: string; body: string }
   | { type: "about"; version: string; engine: string }
   | SavedEvent
@@ -798,7 +798,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         guides: pathLabels(value.guides),
       }
     case "themes":
-      return { type: "themes", items: pathLabels(value.items) }
+      return { type: "themes", current: typeof value.current === "string" ? value.current : "", items: pathLabels(value.items) }
     case "appearance":
       return {
         type: "appearance",
@@ -816,6 +816,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
     case "themeFile":
       return {
         type: "themeFile",
+        path: typeof value.path === "string" ? value.path : "",
         accent: normalizeHex(value.accent),
         colors: readThemeColors(value.colors),
       }
