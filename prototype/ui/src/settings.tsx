@@ -179,14 +179,6 @@ function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupP
           ))}
         </fieldset>
       </Setting>
-      <Setting label="アクセント">
-        <div className="flex flex-wrap items-center gap-2">
-          <input type="color" value={accent} aria-label="アクセント" onChange={(event) => onAccent(event.target.value)} />
-          <button type="button" className="ghost-button" onClick={onSystemAccent}>
-            端末に合わせる
-          </button>
-        </div>
-      </Setting>
       <Setting
         label="色"
         actions={
@@ -198,9 +190,16 @@ function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupP
         }
       >
         <div className="grid gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-20 shrink-0">アクセント</span>
+            <input type="color" value={accent} aria-label="アクセント" onChange={(event) => onAccent(event.target.value)} />
+            <button type="button" className="ghost-button" onClick={onSystemAccent}>
+              端末に合わせる
+            </button>
+          </div>
           {chromeKeys.map((key) => (
             <div key={key} className="flex flex-wrap items-center gap-2">
-              <span className="w-16 shrink-0">{chromeLabels[key]}</span>
+              <span className="w-20 shrink-0">{chromeLabels[key]}</span>
               <input type="color" aria-label={chromeLabels[key]} value={chromeShown(tone, colors, key)} onChange={(event) => onChrome(key, event.target.value)} />
               {colors[tone][key] != null && (
                 <button type="button" className="ghost-button" onClick={() => onResetChrome(key)}>
