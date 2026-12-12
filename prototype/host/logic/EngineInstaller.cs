@@ -1,8 +1,6 @@
-using System.Net;
 using System.Net.Http;
 using System.IO.Compression;
 using System.Security.Cryptography;
-using System.Text.Json;
 
 namespace OTOcetera;
 
@@ -17,56 +15,6 @@ sealed class EngineRelease
     public long PythonBytes { get; init; }
 
     public long ModelBytes { get; init; }
-
-    public static async Task<EngineRelease?> LoadAsync(CancellationToken cancellationToken = default)
-    {
-        var feed = AppPaths.FeedDirectory;
-        if (feed != null)
-            return ReadFolder(feed);
-
-        using var response = await EngineInstaller.Api.GetAsync(AppPaths.LatestReleaseApi, cancellationToken);
-        if (response.StatusCode == HttpStatusCode.NotFound)
-            throw new IOException("公開されているリリースがありません。");
-        if (!response.IsSuccessStatusCode)
-            throw new IOException("更新情報を取得できませんでした。");
-
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
-        if (!doc.RootElement.TryGetProperty("assets", out var assets))
-            return null;
-
-        string? manifestUrl = null;
-        var files = new List<(string Name, long Size, string Url)>();
-        foreach (var asset in assets.EnumerateArray())
-        {
-            var name = asset.TryGetProperty("name", out var nameValue) ? nameValue.GetString() ?? "" : "";
-            var size = asset.TryGetProperty("size", out var sizeValue) ? sizeValue.GetInt64() : 0;
-            var url = asset.TryGetProperty("browser_download_url", out var urlValue) ? urlValue.GetString() ?? "" : "";
-            if (name.Length == 0 || url.Length == 0)
-                continue;
-            files.Add((name, size, url));
-            if (string.Equals(name, AppPaths.ManifestName, StringComparison.Ordinal))
-                manifestUrl = url;
-        }
-
-        if (manifestUrl == null)
-            return null;
-
-        var json = await EngineInstaller.Files.GetStringAsync(manifestUrl, cancellationToken);
-        var manifest = JsonSerializer.Deserialize<EngineManifest>(json, JsonFiles.Options)
-            ?? throw new InvalidDataException("engine.json を読めませんでした。");
-        manifest.EnsureValid();
-        var python = Require(files, manifest.Python);
-        var model = Require(files, manifest.Model);
-        return new EngineRelease
-        {
-            Manifest = manifest,
-            PythonLocation = python.Url,
-            ModelLocation = model.Url,
-            PythonBytes = manifest.PythonSize > 0 ? manifest.PythonSize : python.Size,
-            ModelBytes = manifest.ModelSize > 0 ? manifest.ModelSize : model.Size,
-        };
-    }
 
     public static EngineRelease ReadFolder(string feed)
     {
@@ -86,17 +34,6 @@ sealed class EngineRelease
             PythonBytes = manifest.PythonSize > 0 ? manifest.PythonSize : python.Size,
             ModelBytes = manifest.ModelSize > 0 ? manifest.ModelSize : model.Size,
         };
-    }
-
-    static (string Name, long Size, string Url) Require(List<(string Name, long Size, string Url)> files, string name)
-    {
-        foreach (var file in files)
-        {
-            if (string.Equals(file.Name, name, StringComparison.Ordinal))
-                return file;
-        }
-
-        throw new IOException($"{name} がリリースにありません。");
     }
 
     static (long Size, string Path) RequireFile(string directory, string name)
@@ -179,7 +116,6 @@ static class EnginePack
 
 static class EngineInstaller
 {
-    internal static readonly HttpClient Api = CreateApi();
     internal static readonly HttpClient Files = CreateFiles();
 
     public static async Task InstallZipAsync(
@@ -402,14 +338,6 @@ static class EngineInstaller
     static bool IsHttp(string location) =>
         location.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
         || location.StartsWith("http://", StringComparison.OrdinalIgnoreCase);
-
-    static HttpClient CreateApi()
-    {
-        var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("OTOcetera");
-        http.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
-        return http;
-    }
 
     static HttpClient CreateFiles()
     {

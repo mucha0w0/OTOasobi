@@ -16,7 +16,7 @@
 - `otocetera/` — 解析の Python。解析は `AnalysisClient` が `python -m otocetera.worker`、プレビューは `PreviewProcess` が `python -m otocetera.preview_worker` を起動し、UTF-8 の JSON 行で話します。起動の探し方は `PythonProcess` です。プロセスが終了していたら、次の要求で 1 回だけ起動し直します。フォルダ解析は、次の解析が始まったときファイルのあいだで止まります。WAV 一覧と 1 ファイルの解析結果 `AnalyzedFile` は `wavs.py` です。
 - `tests/OtoParity/` — xUnit。`prototype/host/logic` の純粋ロジックをプロジェクト参照ではなく `Compile Include` で直にコンパイルします。新しい純粋ロジックをテストするときは、この csproj にもリンクを足します。
 - `tests/test_*.py` — Python 側のテストです。
-- アプリデータは `%LocalAppData%\OTOcetera`。パネル配置は `editor-layout.json`、プロジェクトごとの最終配置は `project-layouts.json`、配置テンプレートは `layout-templates.json` と並びの `layout-template-order.json`、プリセットの並びは `presets-order.json`、`cvvc-presets-order.json`、`effect-rack-presets-order.json` です。高精度エンジンは「更新を確認」で GitHub の最新リリースから取ります。「エンジンを読み込む」とウィンドウへのドロップは、`engine.json` とそこに書かれた zip とモデルをまとめた 1 つの zip を、同じハッシュ確認で `engine` と `models` へ入れます。
+- アプリデータは `%LocalAppData%\OTOcetera`。パネル配置は `editor-layout.json`、プロジェクトごとの最終配置は `project-layouts.json`、配置テンプレートは `layout-templates.json` と並びの `layout-template-order.json`、プリセットの並びは `presets-order.json`、`cvvc-presets-order.json`、`effect-rack-presets-order.json` です。「エンジンを読み込む」とウィンドウへのドロップは、`engine.json` とそこに書かれた zip とモデルをまとめた 1 つの zip を、同じハッシュ確認で `engine` と `models` へ入れます。
 
 ## パネル
 

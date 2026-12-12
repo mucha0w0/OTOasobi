@@ -2,7 +2,6 @@ namespace OTOcetera;
 
 static class AppPaths
 {
-    public const string GitHubRepoUrl = "https://github.com/mucha0w0/OTOcetera";
     public const string PackId = "OTOcetera";
     public const string ManifestName = "engine.json";
 
@@ -22,22 +21,4 @@ static class AppPaths
     public static string EngineStateFile => Path.Combine(DataRoot, "engine-state.json");
 
     public static string AppearanceFile => Path.Combine(DataRoot, "appearance.json");
-
-    public static string? FeedDirectory
-    {
-        get
-        {
-            var value = Environment.GetEnvironmentVariable("OTOCETERA_UPDATE_DIR");
-            return string.IsNullOrWhiteSpace(value) ? null : value.Trim();
-        }
-    }
-
-    public static string LatestReleaseApi
-    {
-        get
-        {
-            var parts = new Uri(GitHubRepoUrl).AbsolutePath.Trim('/').Split('/');
-            return $"https://api.github.com/repos/{parts[0]}/{parts[1]}/releases/latest";
-        }
-    }
 }

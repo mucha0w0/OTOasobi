@@ -1252,9 +1252,7 @@ sealed partial class HostSession
 
     async Task HandleUpdateAsync(string? op)
     {
-        if (op == "apply")
-            await _update.ApplyAsync(PostUpdate, StopEngines);
-        else if (op is "file" or "folder")
+        if (op is "file" or "folder")
         {
             string? path;
             try
@@ -1271,8 +1269,6 @@ sealed partial class HostSession
                 return;
             await _update.InstallFromPackageAsync(path, PostUpdate, StopEngines);
         }
-        else
-            await _update.CheckAsync(PostUpdate);
     }
 
     async Task<string?> PickEngineAsync()

@@ -6,82 +6,11 @@ namespace OtoParity;
 public class UpdateTests
 {
     [Fact]
-    public void BetaInstallFollowsPrereleases()
+    public void ProductVersionDropsTheInformationalSuffix()
     {
-        Assert.True(OTOcetera.ReleaseTrack.IncludesPrerelease("0.1.0-beta.1"));
-        Assert.True(OTOcetera.ReleaseTrack.IncludesPrerelease("0.1.0-beta.1+abcdef"));
-        Assert.False(OTOcetera.ReleaseTrack.IncludesPrerelease("0.1.0"));
-        Assert.False(OTOcetera.ReleaseTrack.IncludesPrerelease("0.1.0+abcdef"));
-        Assert.False(OTOcetera.ReleaseTrack.IncludesPrerelease(null));
         Assert.Equal("0.1.0-beta.1", OTOcetera.ReleaseTrack.ProductVersion("0.1.0-beta.1+abcdef"));
         Assert.Equal("0.1.0", OTOcetera.ReleaseTrack.ProductVersion("0.1.0"));
         Assert.Equal("", OTOcetera.ReleaseTrack.ProductVersion(null));
-    }
-
-    [Fact]
-    public void EngineNeedSkipsPartsWhoseHashAndFileMatch()
-    {
-        var remote = new OTOcetera.EngineManifest
-        {
-            PythonSha256 = "aaa",
-            ModelSha256 = "bbb",
-        };
-        var ready = OTOcetera.EngineNeed.Missing(
-            remote,
-            new OTOcetera.EngineState { PythonSha256 = "AAA", ModelSha256 = "bbb" },
-            pythonExists: true,
-            modelExists: true);
-        Assert.False(ready.Python);
-        Assert.False(ready.Model);
-
-        var model = OTOcetera.EngineNeed.Missing(
-            remote,
-            new OTOcetera.EngineState { PythonSha256 = "aaa", ModelSha256 = "old" },
-            pythonExists: true,
-            modelExists: true);
-        Assert.False(model.Python);
-        Assert.True(model.Model);
-
-        var missingFile = OTOcetera.EngineNeed.Missing(
-            remote,
-            new OTOcetera.EngineState { PythonSha256 = "aaa", ModelSha256 = "bbb" },
-            pythonExists: false,
-            modelExists: true);
-        Assert.True(missingFile.Python);
-        Assert.False(missingFile.Model);
-    }
-
-    [Fact]
-    public void PromptListsOnlyThePartsThatWillDownload()
-    {
-        var prompt = OTOcetera.UpdatePromptBuilder.Build(
-            "0.2.0",
-            12 * 1024 * 1024,
-            needPython: true,
-            pythonBytes: 800L * 1024 * 1024,
-            needModel: true,
-            modelBytes: 1_262_047_414,
-            firstEngine: true);
-        Assert.Equal("バージョン 0.2.0 があります", prompt.Title);
-        Assert.Equal("更新する", prompt.Confirm);
-        Assert.Contains("更新しますか。", prompt.Body);
-        Assert.Contains("音響エンジン", prompt.Body);
-        Assert.Contains("アプリ（12 MB）", prompt.Body);
-        Assert.Contains("高精度エンジン（800 MB）", prompt.Body);
-        Assert.Contains("音声モデル（1.2 GB）", prompt.Body);
-
-        var prepare = OTOcetera.UpdatePromptBuilder.Build(
-            null,
-            0,
-            needPython: true,
-            pythonBytes: 1000,
-            needModel: false,
-            modelBytes: 0,
-            firstEngine: true);
-        Assert.Equal("高精度エンジンを準備します", prepare.Title);
-        Assert.Equal("準備する", prepare.Confirm);
-        Assert.Contains("高精度エンジン（1000 B）", prepare.Body);
-        Assert.DoesNotContain("音声モデル", prepare.Body);
     }
 
     [Fact]

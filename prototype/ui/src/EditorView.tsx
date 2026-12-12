@@ -502,7 +502,6 @@ export function EditorView(props: EditorProps) {
         onTemplate={applyTemplate}
         onSaveTemplate={saveTemplate}
         onClosePanes={onClosePanes}
-        onCheckUpdate={() => sendRef.current({ type: "update", op: "check" })}
         onAbout={() => sendRef.current({ type: "about" })}
         onLoadEngine={() => sendRef.current({ type: "update", op: "file" })}
         plugins={plugins}
@@ -1128,15 +1127,10 @@ export function EditorView(props: EditorProps) {
           <div className="w-full max-w-md rounded-md border border-[var(--line)] bg-[var(--panel)] p-4">
             <h2 className="text-base font-semibold">{updatePrompt.title}</h2>
             <p className="mt-2 whitespace-pre-wrap text-sm">{updatePrompt.body}</p>
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="ghost-button flex-1" onClick={() => setUpdatePrompt(null)}>
+            <div className="mt-4 flex justify-end">
+              <button type="button" className="ghost-button" onClick={() => setUpdatePrompt(null)}>
                 閉じる
               </button>
-              {updatePrompt.phase === "prompt" && (
-                <button type="button" className="accent-button flex-1" onClick={() => sendRef.current({ type: "update", op: "apply" })}>
-                  更新する
-                </button>
-              )}
             </div>
           </div>
         </div>

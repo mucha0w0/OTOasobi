@@ -223,26 +223,24 @@ oto設定の線と、oto数値表の数値とエイリアス、行の挿入と�
 
 ## インストール
 
-配布版は [Releases](https://github.com/mucha0w0/OTOcetera/releases) の `OTOceteraSetup.exe` です。Windows 64 ビット用です。いまの版は開発中のベータです。
+配布は BOOTH の `OTOceteraSetup.exe` と `OTOceteraEnginePack.zip` です。Windows 64 ビット用です。いまの版は開発中のベータです。
 
-`OTOceteraSetup.exe` を実行すると、`%LocalAppData%\OTOcetera` に入ります。署名はまだ無いので、初回は SmartScreen が出ます。「詳細情報」から実行します。画面は WebView2 で表示します。ランタイムが無いときは、起動時に案内を出します。WinAppSDK の自己完結には、このランタイムは入りません。
+`OTOceteraSetup.exe` を実行すると、`%LocalAppData%\OTOcetera` に入ります。新しい版は、今のインストールの上から同じファイルを実行します。署名はまだ無いので、初回は SmartScreen が出ます。「詳細情報」から実行します。画面は WebView2 で表示します。ランタイムが無いときは、起動時に案内を出します。WinAppSDK の自己完結には、このランタイムは入りません。
 
-ヘルプメニューの「更新を確認」で、高精度エンジン（torch、Praat、音声モデル）を GitHub の最新リリースからダウンロードするか聞きます。サイズはダイアログに出ます。進めると `%LocalAppData%\OTOcetera\engine` と `models` に入ります。断ったとき、またはダウンロードに失敗したときは、音響エンジンで動きます。ポータブル版も、同じメニューからエンジンを入れられます。
+高精度エンジン（torch、Praat、音声モデル）は、ファイルメニューの「エンジンを読み込む」か、ウィンドウへ `OTOceteraEnginePack.zip` をドロップして入れます。中は `engine.json` と、その中に書かれた `OTOceteraEngine.zip`、`mms-fa-model.pt` です。ハッシュが一致したときだけ `%LocalAppData%\OTOcetera\engine` と `models` に入ります。入れないときは音響エンジンで動きます。
 
-「エンジンを読み込む」と、ウィンドウへのドロップは、1 つの zip から同じファイルを入れます。リリースの `OTOceteraEnginePack.zip` がそれで、中は `engine.json` と、その中に書かれた `OTOceteraEngine.zip`、`mms-fa-model.pt` です。ハッシュが一致したときだけ入ります。GitHub の取得は残しています。
-
-Setup から入れたアプリは、「更新を確認」で GitHub の最新リリースも見ます。新しければ「バージョン x があります」と出て、進めるとアプリを差し替えて起動し直します。ポータブル版はアプリ本体をこの操作では差し替えません。最近使ったフォルダやプリセットは、更新では消えません。アンインストールすると、`%LocalAppData%\OTOcetera` ごと消えます。
+最近使ったフォルダやプリセットは、Setup の上書きでは消えません。アンインストールすると、`%LocalAppData%\OTOcetera` ごと消えます。
 
 ## リリース
 
-`prototype/host/OTOcetera.csproj` の `Version` と、タグの `v` を除いた番号を同じにします。タグを push すると、GitHub Actions がページをビルドしてから `OTOcetera.exe` を作ります。
+`prototype/host/OTOcetera.csproj` の `Version` と、タグの `v` を除いた番号を同じにします。タグを push すると、GitHub Actions がページをビルドしてから `OTOcetera.exe` を作り、GitHub Releases に成果物を置きます。利用者への配布は、そこから `OTOceteraSetup.exe` と `OTOceteraEnginePack.zip` を BOOTH の商品へ上げます。アプリは GitHub を見に行きません。BOOTH は 1 ファイル 1.2 GB までなので、上げる前にサイズを見ます。
 
 ```powershell
 git tag v0.1.0-beta.1
 git push origin v0.1.0-beta.1
 ```
 
-ハイフンを含む版（`0.1.0-beta.1` など）は、GitHub ではプレリリースになります。その版を入れているアプリは、次のプレリリースも更新として見ます。ハイフンの無い版は、プレリリースを見ません。
+ハイフンを含む版（`0.1.0-beta.1` など）は、GitHub Releases ではプレリリースになります。
 
 初回は CPU 版の torch と音声モデルを取るので、Actions は時間がかかります。リリースに載る主なファイルは次です。
 
@@ -254,7 +252,7 @@ git push origin v0.1.0-beta.1
 | `engine.json` | エンジンとモデルの版と SHA256 |
 | `OTOceteraEnginePack.zip` | 上の3つを1つにまとめたファイル。ドロップして入れる |
 
-画面だけの更新は Setup の差分です。エンジンとモデルは、`engine.json` のハッシュが変わったときだけ落とします。
+`OTOceteraSetup.exe` が画面と音響エンジンです。`OTOceteraEnginePack.zip` が高精度エンジンをまとめたファイルです。
 
 ## 必要環境
 

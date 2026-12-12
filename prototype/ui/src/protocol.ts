@@ -130,7 +130,7 @@ export type PageCommand =
   | { type: "recentFile"; group: "recLists" | "guides"; op: "delete"; path: string }
   | { type: "recentFile"; group: "recLists" | "guides"; op: "move"; path: string; to: "up" | "down" }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId }
-  | { type: "update"; op: "check" | "apply" | "file" | "folder" }
+  | { type: "update"; op: "file" | "folder" }
   | { type: "about" }
   | { type: "oto"; op: "mode"; mode: string }
   | { type: "oto"; op: "slider"; group: string; key: string; value: number }
@@ -242,7 +242,7 @@ export type HostEvent =
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId }
-  | { type: "update"; phase: "prompt" | "current" | "unavailable" | "progress" | "done" | "failed"; title: string; body: string }
+  | { type: "update"; phase: "progress" | "done" | "failed"; title: string; body: string }
   | { type: "about"; version: string; engine: string }
   | SavedEvent
   | { type: "failed"; message: string }
@@ -798,7 +798,7 @@ export function parseHostEvent(value: unknown): HostEvent | null {
     case "update":
       return {
         type: "update",
-        phase: value.phase === "prompt" || value.phase === "current" || value.phase === "unavailable" || value.phase === "progress" || value.phase === "done" ? value.phase : "failed",
+        phase: value.phase === "progress" || value.phase === "done" ? value.phase : "failed",
         title: typeof value.title === "string" ? value.title : "",
         body: typeof value.body === "string" ? value.body : "",
       }

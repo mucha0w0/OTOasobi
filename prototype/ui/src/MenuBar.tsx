@@ -22,13 +22,12 @@ type Props = {
   onTemplate: (name: string) => void
   onSaveTemplate: () => void
   onClosePanes: () => void
-  onCheckUpdate: () => void
   onAbout: () => void
   onLoadEngine: () => void
   plugins: { id: string; title: string }[]
 }
 
-export function MenuBar({ variant = "app", paneOpen, hasPanes, onOpenSub, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onClosePanes, onCheckUpdate, onAbout, onLoadEngine, plugins }: Props) {
+export function MenuBar({ variant = "app", paneOpen, hasPanes, onOpenSub, canEdit, onOpenFolder, onLeaveFolder, onRevealFolder, canUndo, canRedo, onUndo, onRedo, onSettings, onClose, onToggle, templates, onTemplate, onSaveTemplate, onClosePanes, onAbout, onLoadEngine, plugins }: Props) {
   const [open, setOpen] = useState<string | null>(null)
   const [folder, setFolder] = useState<string | null>(null)
   const barRef = useRef<HTMLElement>(null)
@@ -119,7 +118,6 @@ export function MenuBar({ variant = "app", paneOpen, hasPanes, onOpenSub, canEdi
         )}
         {variant === "app" && (
           <Menu title="ヘルプ" open={open} setOpen={setOpen}>
-            <Item onClick={onCheckUpdate}>更新を確認</Item>
             <Item onClick={onAbout}>バージョン情報</Item>
           </Menu>
         )}
