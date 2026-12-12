@@ -15,6 +15,7 @@ type LookModel = {
   theme: ThemeChoice
   tone: "light" | "dark"
   accent: string
+  accentCustom: boolean
   colors: ThemeColors
   scale: number
   lockPanels: boolean
@@ -167,7 +168,7 @@ export function Setting({ label, children, actions }: { label: string; children:
   )
 }
 
-function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupPanels, startupTemplate, templates, onTheme, onAccent, onChrome, onResetChrome, onResetColors, onSaveTheme, onLoadTheme, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
+function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPanels, startupPanels, startupTemplate, templates, onTheme, onAccent, onChrome, onResetChrome, onResetColors, onSaveTheme, onLoadTheme, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
   const [detail, setDetail] = useState(false)
   const custom = chromeKeys.some((key) => colors[tone][key] != null)
   return (
@@ -191,25 +192,38 @@ function LookSettings({ theme, tone, accent, colors, scale, lockPanels, startupP
         }
       >
         <div className="grid gap-2">
-          <fieldset className="flex flex-wrap gap-3" aria-label="明暗">
-            {themes.map((choice) => (
-              <label key={choice.id} className="flex items-center gap-1">
-                <input type="radio" name="theme" checked={theme === choice.id} onChange={() => onTheme(choice.id)} />
-                {choice.label}
-              </label>
-            ))}
+          <fieldset className={`grid gap-2 ${detail ? "opacity-[0.45]" : ""}`} disabled={detail}>
+            <fieldset className="flex flex-wrap gap-3" aria-label="明暗">
+              {themes.map((choice) => (
+                <label key={choice.id} className="flex items-center gap-1">
+                  <input type="radio" name="theme" checked={theme === choice.id} onChange={() => onTheme(choice.id)} />
+                  {choice.label}
+                </label>
+              ))}
+            </fieldset>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-20 shrink-0">アクセント</span>
+              <input type="color" value={accent} aria-label="アクセント" onChange={(event) => onAccent(event.target.value)} />
+              <button type="button" className="ghost-button" onClick={onSystemAccent}>
+                端末に合わせる
+              </button>
+            </div>
           </fieldset>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="w-20 shrink-0">アクセント</span>
-            <input type="color" value={accent} aria-label="アクセント" onChange={(event) => onAccent(event.target.value)} />
-            <button type="button" className="ghost-button" onClick={onSystemAccent}>
-              端末に合わせる
-            </button>
-          </div>
           <label className="flex items-center gap-1">
             <input type="checkbox" checked={detail} onChange={(event) => setDetail(event.target.checked)} />
             詳細設定
           </label>
+          {detail && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="w-20 shrink-0">アクセント</span>
+              <input type="color" aria-label="アクセント" value={accent} onChange={(event) => onAccent(event.target.value)} />
+              {accentCustom && (
+                <button type="button" className="ghost-button" onClick={onSystemAccent}>
+                  戻す
+                </button>
+              )}
+            </div>
+          )}
           {detail &&
             chromeKeys.map((key) => (
               <div key={key} className="flex flex-wrap items-center gap-2">

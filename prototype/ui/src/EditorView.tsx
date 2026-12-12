@@ -1057,6 +1057,7 @@ export function EditorView(props: EditorProps) {
               theme,
               tone,
               accent: accent ?? defaultAccent(resolved),
+              accentCustom: accent != null,
               colors: chrome,
               scale,
               lockPanels,
