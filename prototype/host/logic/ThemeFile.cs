@@ -2,12 +2,14 @@ using System.Text.Json;
 
 namespace OTOcetera;
 
-// 環境設定の色を 1 つの .otm に書く。
+// 環境設定の色を 1 つの .otctm に書く。
 // アクセントと、ライトとダークの上書きだけ。無い色は規定。
 // 明暗、倍率、パネルの固定、起動時の表示は入れない。
 static class ThemeFile
 {
-    public const string Extension = ".otm";
+    public const string Extension = ".otctm";
+
+    public const string PreviousExtension = ".otm";
 
     public const string FilterLabel = "オトセトラテーマ";
 
@@ -63,11 +65,14 @@ static class ThemeFile
     public static string FileName(string? requested)
     {
         var name = (requested ?? "").Trim();
-        if (name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
-            name = name[..^Extension.Length].Trim();
+        name = StripExtension(name, Extension);
+        name = StripExtension(name, PreviousExtension);
         var cleaned = new string(name.Where(ch => !Path.GetInvalidFileNameChars().Contains(ch)).ToArray()).Trim().TrimEnd('.');
         return cleaned.Length > 0 ? cleaned : "テーマ";
     }
+
+    static string StripExtension(string name, string extension) =>
+        name.EndsWith(extension, StringComparison.OrdinalIgnoreCase) ? name[..^extension.Length].Trim() : name;
 
     public static string ToJson(Paint paint) =>
         JsonSerializer.Serialize(FileOf(paint), JsonFiles.OptionsIgnoringNull);

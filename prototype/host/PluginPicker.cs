@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using OTOcetera;
 using Windows.Storage.Pickers;
 using WinRT.Interop;
 
@@ -29,7 +30,7 @@ static class PluginPicker
         var dialog = (IFileOpenDialog)new FileOpenDialog();
         dialog.GetOptions(out var options);
         dialog.SetOptions(options | FosForceFileSystem | FosPathMustExist | FosFileMustExist);
-        var spec = new FilterSpec { Name = "オトセトラ拡張機能", Spec = "*.ote" };
+        var spec = new FilterSpec { Name = "オトセトラ拡張機能", Spec = "*" + PluginPackage.Extension + ";*" + PluginPackage.PreviousExtension };
         var ptr = Marshal.AllocCoTaskMem(Marshal.SizeOf<FilterSpec>());
         try
         {
@@ -43,7 +44,7 @@ static class PluginPicker
         }
 
         dialog.SetFileTypeIndex(1);
-        dialog.SetDefaultExtension("ote");
+        dialog.SetDefaultExtension(PluginPackage.Extension.TrimStart('.'));
         var hr = dialog.Show(hwnd);
         if (hr == ErrorCancelled)
             return null;
@@ -58,7 +59,8 @@ static class PluginPicker
     {
         var picker = new FileOpenPicker();
         InitializeWithWindow.Initialize(picker, hwnd);
-        picker.FileTypeFilter.Add(".ote");
+        picker.FileTypeFilter.Add(PluginPackage.Extension);
+        picker.FileTypeFilter.Add(PluginPackage.PreviousExtension);
         try
         {
             var file = await picker.PickSingleFileAsync();

@@ -5,7 +5,7 @@ using System.Text.Json.Serialization;
 
 namespace OTOcetera;
 
-// 計算方法、スライダー、線で直した値。作業中の状態として OTOcetera.ocp に入る。
+// 計算方法、スライダー、線で直した値。作業中の状態として OTOcetera.otcpj に入る。
 sealed class OtoSaveFile
 {
     public const int CurrentVersion = 1;

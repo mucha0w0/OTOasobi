@@ -43,7 +43,7 @@ public class LayoutForestTests
         try
         {
             var path = Path.Combine(directory, "project-layouts.json");
-            var project = Path.Combine(directory, "one.ocp");
+            var project = Path.Combine(directory, "one.otcpj");
             ProjectLayoutStore.Save(path, project, new LayoutNode { Id = "wave" }, keepRatios: true);
             Assert.True(ProjectLayoutStore.TryLoad(path, project, out var root, out var keep, out var windows));
             Assert.Equal("wave", root?.Id);
@@ -64,7 +64,7 @@ public class LayoutForestTests
         try
         {
             var path = Path.Combine(directory, "project-layouts.json");
-            var project = Path.Combine(directory, "one.ocp");
+            var project = Path.Combine(directory, "one.otcpj");
             var windows = new List<LayoutWindow> { new() { Id = "s1", Root = new LayoutNode { Id = "spec" } } };
             ProjectLayoutStore.Save(path, project, new LayoutNode { Id = "wave" }, keepRatios: false, windows);
             Assert.True(ProjectLayoutStore.TryLoad(path, project, out var root, out _, out var loaded));

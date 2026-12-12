@@ -7,10 +7,10 @@ static class BrandIcon
 
     public static readonly Kind[] Files =
     [
-        new(FolderState.Extension, "OTOcetera.ocp", "オトセトラプロジェクト", "file-ocp.ico"),
-        new(TemplateFile.Extension, "OTOcetera.oct", TemplateFile.FilterLabel, "file-oct.ico"),
-        new(ThemeFile.Extension, "OTOcetera.otm", ThemeFile.FilterLabel, "file-otm.ico"),
-        new(".ote", "OTOcetera.ote", "オトセトラ拡張機能", "file-ote.ico"),
+        new(FolderState.Extension, "OTOcetera.otcpj", "オトセトラプロジェクト", "file-otcpj.ico"),
+        new(TemplateFile.Extension, "OTOcetera.otctp", TemplateFile.FilterLabel, "file-otctp.ico"),
+        new(ThemeFile.Extension, "OTOcetera.otctm", ThemeFile.FilterLabel, "file-otctm.ico"),
+        new(PluginPackage.Extension, "OTOcetera.otcex", "オトセトラ拡張機能", "file-otcex.ico"),
     ];
 
     // 空か、すでに自分の拡張子のときだけ割り当てる。別のアプリが持っているときは変えない。

@@ -1,5 +1,6 @@
 using System.Runtime.InteropServices;
 using System.Text;
+using OTOcetera;
 
 namespace OTOcetera.Host;
 
@@ -124,7 +125,7 @@ sealed class FileDrop : IDisposable
                     zips++;
                     zip = path;
                 }
-                else if (path.EndsWith(".ote", StringComparison.OrdinalIgnoreCase))
+                else if (PluginPackage.IsPackage(path))
                 {
                     otes++;
                     ote = path;

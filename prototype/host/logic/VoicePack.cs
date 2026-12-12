@@ -126,7 +126,7 @@ static class VoicePack
             return false;
         }
 
-        if (omit.Ocp && name.EndsWith(".ocp", StringComparison.OrdinalIgnoreCase))
+        if (omit.Ocp && FolderState.IsProjectFile(name))
             return true;
         if (omit.Uspec && name.EndsWith(".uspec", StringComparison.OrdinalIgnoreCase))
             return true;

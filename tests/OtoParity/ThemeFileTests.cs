@@ -66,9 +66,10 @@ public class ThemeFileTests
     [Fact]
     public void FileNameDropsTheExtensionAndInvalidCharacters()
     {
+        Assert.Equal("海", ThemeFile.FileName("海.otctm"));
         Assert.Equal("海", ThemeFile.FileName("海.otm"));
         Assert.Equal("海", ThemeFile.FileName("海.OTM"));
-        Assert.Equal("テーマ", ThemeFile.FileName(" .otm "));
+        Assert.Equal("テーマ", ThemeFile.FileName(" .otctm "));
         Assert.Equal("ab", ThemeFile.FileName("a:b"));
     }
 }

@@ -107,11 +107,12 @@ public class TemplateFileTests
     {
         Assert.Equal("配置", TemplateFile.FileName(null, "layout"));
         Assert.Equal("配置", TemplateFile.FileName("  ", "layout"));
+        Assert.Equal("マイ配置", TemplateFile.FileName("マイ配置.otctp", "oto"));
         Assert.Equal("マイ配置", TemplateFile.FileName("マイ配置.oct", "oto"));
         Assert.Equal("マイ配置", TemplateFile.FileName("  マイ配置.OCT  ", "oto"));
         var illegal = Path.GetInvalidFileNameChars().First(ch => !char.IsWhiteSpace(ch) && ch != '.');
         Assert.Equal("ab", TemplateFile.FileName($"a{illegal}b", "layout"));
-        Assert.Equal("単独音", TemplateFile.FileName(".oct", "oto"));
+        Assert.Equal("単独音", TemplateFile.FileName(".otctp", "oto"));
         Assert.Equal("テンプレート", TemplateFile.FileName("...", "other"));
     }
 

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react"
 import type { PageCommand } from "./protocol"
 
 const omitLabels = [
-  ["ocp", ".ocpファイルの削除"],
+  ["ocp", ".otcpjファイルの削除"],
   ["read", "$readの削除"],
   ["uspec", "UTAU 原音設定キャッシュファイル(*.uspec)の削除"],
   ["setParam", "setParamキャッシュファイル(oto.setParam-Scache)の削除"],

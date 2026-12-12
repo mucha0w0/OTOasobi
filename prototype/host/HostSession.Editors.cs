@@ -1293,7 +1293,7 @@ sealed partial class HostSession
     {
         if (_disposed)
             return;
-        if (path.EndsWith(".ote", StringComparison.OrdinalIgnoreCase))
+        if (PluginPackage.IsPackage(path))
         {
             _queue.TryEnqueue(() => _ = InstallPluginPathAsync(path));
             return;

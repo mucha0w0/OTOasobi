@@ -681,7 +681,7 @@ static class LayoutTemplateStore
         JsonFiles.Write(FilePath, templates.Where(template => !template.BuiltIn));
 }
 
-// プロジェクトファイルごとの最終パネル配置。パスは .ocp のフルパス。
+// プロジェクトファイルごとの最終パネル配置。パスは .otcpj のフルパス。
 static class ProjectLayoutStore
 {
     const int MaxProjects = 100;

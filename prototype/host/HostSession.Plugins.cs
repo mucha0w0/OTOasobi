@@ -43,7 +43,7 @@ sealed partial class HostSession
 
         if (string.IsNullOrEmpty(path) || _disposed)
             return;
-        if (!path.EndsWith(".ote", StringComparison.OrdinalIgnoreCase))
+        if (!PluginPackage.IsPackage(path))
         {
             PostPluginFail("読めませんでした。");
             return;

@@ -8,8 +8,10 @@ namespace OTOcetera;
 // 中身は JSON。拡張子だけ独自。
 static class FolderState
 {
-    public const string FileName = "OTOcetera.ocp";
-    public const string Extension = ".ocp";
+    public const string FileName = "OTOcetera.otcpj";
+    public const string Extension = ".otcpj";
+    public const string PreviousFileName = "OTOcetera.ocp";
+    public const string PreviousExtension = ".ocp";
     public const string LegacyFileName = "OTOcetera.otocetera";
     public const string LegacyExtension = ".otocetera";
     public const int Version = 1;
@@ -39,12 +41,12 @@ static class FolderState
     }
 
     public static bool IsProjectFile(string? path) =>
-        EndsWith(path, Extension) || EndsWith(path, LegacyExtension);
+        EndsWith(path, Extension) || EndsWith(path, PreviousExtension) || EndsWith(path, LegacyExtension);
 
-    // 以前の .otocetera を .ocp に変える。新しい名前が既にあるときは、開いたファイルのまま返す。
+    // 以前の .ocp と .otocetera を .otcpj に変える。新しい名前が既にあるときは、開いたファイルのまま返す。
     public static string UseCurrent(string path)
     {
-        if (!EndsWith(path, LegacyExtension))
+        if (!EndsWith(path, PreviousExtension) && !EndsWith(path, LegacyExtension))
             return path;
         string full;
         try

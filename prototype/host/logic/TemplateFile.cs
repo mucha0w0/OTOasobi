@@ -2,13 +2,15 @@ using System.Text.Json;
 
 namespace OTOcetera;
 
-// 配置とプリセットを 1 つの .oct に書く。
+// 配置とプリセットを 1 つの .otctp に書く。
 // 見出しごとに 1 種類を書く。渡した名前だけを入れ、省略したときはその見出しをすべて書く。
 // 読み込みはファイルに入っている種類をすべて足す。
 // 録音リストとガイド BGM は、このファイルには入れない。
 static class TemplateFile
 {
-    public const string Extension = ".oct";
+    public const string Extension = ".otctp";
+
+    public const string PreviousExtension = ".oct";
 
     public const string FilterLabel = "オトセトラテンプレート";
 
@@ -77,11 +79,14 @@ static class TemplateFile
     public static string FileName(string? requested, string group)
     {
         var name = (requested ?? "").Trim();
-        if (name.EndsWith(Extension, StringComparison.OrdinalIgnoreCase))
-            name = name[..^Extension.Length].Trim();
+        name = StripExtension(name, Extension);
+        name = StripExtension(name, PreviousExtension);
         var cleaned = new string(name.Where(ch => !Path.GetInvalidFileNameChars().Contains(ch)).ToArray()).Trim().TrimEnd('.');
         return cleaned.Length > 0 ? cleaned : SuggestedName(group);
     }
+
+    static string StripExtension(string name, string extension) =>
+        name.EndsWith(extension, StringComparison.OrdinalIgnoreCase) ? name[..^extension.Length].Trim() : name;
 
     public static List<T> Selected<T>(IEnumerable<T> items, IReadOnlyCollection<string> names, Func<T, string> name)
     {

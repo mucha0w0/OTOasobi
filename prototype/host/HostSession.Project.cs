@@ -113,6 +113,7 @@ sealed partial class HostSession
         var picker = new FileOpenPicker();
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(_window));
         picker.FileTypeFilter.Add(FolderState.Extension);
+        picker.FileTypeFilter.Add(FolderState.PreviousExtension);
         picker.FileTypeFilter.Add(FolderState.LegacyExtension);
         Windows.Storage.StorageFile? file;
         try
@@ -530,16 +531,19 @@ sealed partial class HostSession
             return path;
         if (!Directory.Exists(path))
             return null;
-        var standard = Path.Combine(path, FolderState.FileName);
-        if (File.Exists(standard))
-            return standard;
-        var legacy = Path.Combine(path, FolderState.LegacyFileName);
-        if (File.Exists(legacy))
-            return legacy;
+        foreach (var name in new[] { FolderState.FileName, FolderState.PreviousFileName, FolderState.LegacyFileName })
+        {
+            var named = Path.Combine(path, name);
+            if (File.Exists(named))
+                return named;
+        }
+
         string[] found;
         try
         {
             found = Directory.GetFiles(path, "*" + FolderState.Extension);
+            if (found.Length == 0)
+                found = Directory.GetFiles(path, "*" + FolderState.PreviousExtension);
             if (found.Length == 0)
                 found = Directory.GetFiles(path, "*" + FolderState.LegacyExtension);
         }

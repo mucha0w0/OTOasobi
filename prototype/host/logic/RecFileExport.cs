@@ -1,6 +1,6 @@
 namespace OTOcetera;
 
-// 環境設定の録音リストとガイド BGM は .oct にまとめない。
+// 環境設定の録音リストとガイド BGM は .otctp にまとめない。
 // 読み込みで足すのは、録音リストの txt と、ガイド BGM の wav だけ。
 static class RecFileExport
 {

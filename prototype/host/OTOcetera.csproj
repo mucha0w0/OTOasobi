@@ -32,10 +32,10 @@
   <ItemGroup>
     <Content Include="..\ui\dist\**" Link="ui\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\ui\dist')" />
     <Content Include="..\..\packaging\app.ico" Link="app.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\packaging\file-ocp.ico" Link="file-ocp.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\packaging\file-oct.ico" Link="file-oct.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\packaging\file-otm.ico" Link="file-otm.ico" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\..\packaging\file-ote.ico" Link="file-ote.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\packaging\file-otcpj.ico" Link="file-otcpj.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\packaging\file-otctp.ico" Link="file-otctp.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\packaging\file-otctm.ico" Link="file-otctm.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\packaging\file-otcex.ico" Link="file-otcex.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

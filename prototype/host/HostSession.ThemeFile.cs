@@ -69,6 +69,7 @@ sealed partial class HostSession
         var picker = new FileOpenPicker();
         InitializeWithWindow.Initialize(picker, WindowNative.GetWindowHandle(_window));
         picker.FileTypeFilter.Add(ThemeFile.Extension);
+        picker.FileTypeFilter.Add(ThemeFile.PreviousExtension);
         Windows.Storage.StorageFile? file;
         try
         {

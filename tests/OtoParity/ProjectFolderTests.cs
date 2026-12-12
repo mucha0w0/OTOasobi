@@ -99,7 +99,7 @@ public class ProjectFolderTests
             File.WriteAllBytes(Path.Combine(root.FullName, "音源.ocp"), []);
             Assert.True(ProjectFolder.HasProject(root.FullName));
             var stem = Path.GetFileName(root.FullName);
-            Assert.Equal(Path.Combine(root.FullName, stem + ".ocp"), ProjectFolder.ProjectFile(root.FullName));
+            Assert.Equal(Path.Combine(root.FullName, stem + ".otcpj"), ProjectFolder.ProjectFile(root.FullName));
         }
         finally
         {
@@ -117,7 +117,11 @@ public class ProjectFolderTests
             File.WriteAllText(previous, "{\"version\":1}");
             Assert.True(ProjectFolder.HasProject(root.FullName));
             var opened = FolderState.UseCurrent(previous);
-            Assert.Equal(Path.Combine(root.FullName, "音源.ocp"), opened);
+            Assert.Equal(Path.Combine(root.FullName, "音源.otcpj"), opened);
+            var older = Path.Combine(root.FullName, "音源.ocp");
+            File.WriteAllText(older, "middle");
+            Assert.Equal(older, FolderState.UseCurrent(older));
+            Assert.Equal("middle", File.ReadAllText(older));
             Assert.False(File.Exists(previous));
             Assert.Equal("{\"version\":1}", File.ReadAllText(opened));
 
@@ -126,6 +130,14 @@ public class ProjectFolderTests
             Assert.Equal(previous, FolderState.UseCurrent(previous));
             Assert.Equal("current", File.ReadAllText(opened));
             Assert.Equal("older", File.ReadAllText(previous));
+
+            var alone = Directory.CreateDirectory(Path.Combine(root.FullName, "alone"));
+            var middle = Path.Combine(alone.FullName, "音源.ocp");
+            File.WriteAllText(middle, "only");
+            var renamed = FolderState.UseCurrent(middle);
+            Assert.Equal(Path.Combine(alone.FullName, "音源.otcpj"), renamed);
+            Assert.Equal("only", File.ReadAllText(renamed));
+            Assert.False(File.Exists(middle));
         }
         finally
         {

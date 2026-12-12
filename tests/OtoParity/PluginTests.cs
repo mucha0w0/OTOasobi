@@ -113,7 +113,7 @@ public class PluginTests
         var root = Directory.CreateTempSubdirectory("oto-plugin-flat");
         try
         {
-            var zip = Path.Combine(root.FullName, "flat.ote");
+            var zip = Path.Combine(root.FullName, "flat.otcex");
             using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
             {
                 WriteEntry(archive, "manifest.json", """{"id":"sample.checker","title":"検査","entry":"index.html"}""");
@@ -149,7 +149,7 @@ public class PluginTests
         var root = Directory.CreateTempSubdirectory("oto-plugin-bad");
         try
         {
-            var zip = Path.Combine(root.FullName, kind + ".ote");
+            var zip = Path.Combine(root.FullName, kind + ".otcex");
             using (var archive = ZipFile.Open(zip, ZipArchiveMode.Create))
             {
                 switch (kind)
@@ -215,7 +215,7 @@ public class PluginTests
         var folder = Directory.CreateDirectory(Path.Combine(parent, id));
         File.WriteAllText(Path.Combine(folder.FullName, "manifest.json"), manifest);
         File.WriteAllText(Path.Combine(folder.FullName, "index.html"), body);
-        var zip = Path.Combine(root, id + ".ote");
+        var zip = Path.Combine(root, id + ".otcex");
         if (File.Exists(zip))
             File.Delete(zip);
         ZipFile.CreateFromDirectory(parent, zip);

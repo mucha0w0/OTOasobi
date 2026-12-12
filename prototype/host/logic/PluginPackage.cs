@@ -3,9 +3,13 @@ using System.Text.Json;
 
 namespace OTOcetera;
 
-// .ote はプラグインフォルダの zip。通った id だけを plugins\<id> へ移す。
+// .otcex はプラグインフォルダの zip。通った id だけを plugins\<id> へ移す。
 public sealed class PluginPackage : IDisposable
 {
+    public const string Extension = ".otcex";
+
+    public const string PreviousExtension = ".ote";
+
     public const long MaxBytes = 64L * 1024 * 1024;
     public const int MaxEntries = 2000;
 
@@ -25,6 +29,12 @@ public sealed class PluginPackage : IDisposable
     public string Id { get; }
 
     public string Title { get; }
+
+    public static bool IsPackage(string? path) =>
+        EndsWith(path, Extension) || EndsWith(path, PreviousExtension);
+
+    static bool EndsWith(string? path, string extension) =>
+        !string.IsNullOrWhiteSpace(path) && path.EndsWith(extension, StringComparison.OrdinalIgnoreCase);
 
     public static PluginPackage Open(string packagePath, string stagingRoot)
     {

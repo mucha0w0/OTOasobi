@@ -39,7 +39,7 @@ def main() -> None:
         temp = Path(temp_name)
         pngs = render_pngs(temp)
         save_ico(pngs["app"], ROOT / "app.ico", square=True)
-        for name in ("ocp", "oct", "otm", "ote"):
+        for name in ("otcpj", "otctp", "otctm", "otcex"):
             save_ico(pngs[name], ROOT / f"file-{name}.ico", square=False)
         UI_PUBLIC.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(BRAND / "app.svg", UI_PUBLIC / "favicon.svg")
@@ -55,16 +55,16 @@ def render_pngs(temp: Path) -> dict[str, dict[int, Path]]:
     subprocess.run([npm, "install", "@resvg/resvg-js"], cwd=cache, check=True, capture_output=True)
     (cache / "render.mjs").write_text(RENDER, encoding="utf-8")
     jobs = []
-    out: dict[str, dict[int, Path]] = {"app": {}, "ocp": {}, "oct": {}, "otm": {}, "ote": {}}
+    out: dict[str, dict[int, Path]] = {"app": {}, "otcpj": {}, "otctp": {}, "otctm": {}, "otcex": {}}
     for size in SIZES:
         app = temp / f"app-{size}.png"
         jobs.append({"svg": str(BRAND / "app.svg"), "width": size, "out": str(app)})
         out["app"][size] = app
         for name, view_w, view_h in (
-            ("ocp", 662, 851),
-            ("oct", 662, 851),
-            ("otm", 662, 851),
-            ("ote", 662, 851),
+            ("otcpj", 662, 851),
+            ("otctp", 662, 851),
+            ("otctm", 662, 851),
+            ("otcex", 662, 851),
         ):
             width = contain_width(view_w, view_h, size)
             path = temp / f"{name}-{size}.png"

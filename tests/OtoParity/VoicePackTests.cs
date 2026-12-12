@@ -59,7 +59,8 @@ public class VoicePackTests
         Directory.CreateDirectory(Path.Combine(source, "あ.lbp.caches"));
         Directory.CreateDirectory(Path.Combine(source, "__MACOSX"));
         File.WriteAllText(Path.Combine(source, "keep.txt"), "keep", Encoding.UTF8);
-        File.WriteAllText(Path.Combine(source, "voice.ocp"), "ocp", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "voice.otcpj"), "ocp", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "voice.ocp"), "old", Encoding.UTF8);
         File.WriteAllText(Path.Combine(source, "sub", "$read"), "read", Encoding.UTF8);
         File.WriteAllText(Path.Combine(source, "$read", "inside.txt"), "inside", Encoding.UTF8);
         File.WriteAllText(Path.Combine(source, "a.uspec"), "uspec", Encoding.UTF8);
@@ -76,13 +77,14 @@ public class VoicePackTests
             using var zip = ZipFile.OpenRead(destination);
             Assert.Equal("keep", ReadText(zip, "bank/keep.txt"));
             Assert.Equal("stay", ReadText(zip, "bank/note.uspec.txt"));
-            Assert.DoesNotContain(zip.Entries, entry => entry.FullName.Contains(".ocp", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain(zip.Entries, entry => entry.FullName.Contains(".otcpj", StringComparison.OrdinalIgnoreCase) || entry.FullName.Contains(".ocp", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(zip.Entries, entry => entry.FullName.Contains("$read", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(zip.Entries, entry => entry.FullName.Contains(".uspec", StringComparison.OrdinalIgnoreCase) && !entry.FullName.EndsWith("note.uspec.txt", StringComparison.Ordinal));
             Assert.DoesNotContain(zip.Entries, entry => entry.FullName.Contains("setParam-Scache", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(zip.Entries, entry => entry.FullName.Contains("lbp.caches", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(zip.Entries, entry => entry.FullName.Contains("__MACOSX", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(zip.Entries, entry => entry.FullName.Contains(".DS_Store", StringComparison.OrdinalIgnoreCase));
+            Assert.True(File.Exists(Path.Combine(source, "voice.otcpj")));
             Assert.True(File.Exists(Path.Combine(source, "voice.ocp")));
             Assert.True(File.Exists(Path.Combine(source, "sub", "$read")));
             Assert.True(File.Exists(Path.Combine(source, "$read", "inside.txt")));
@@ -222,14 +224,16 @@ public class VoicePackTests
         var root = TempRoot();
         var source = Path.Combine(root, "bank");
         Directory.CreateDirectory(source);
-        File.WriteAllText(Path.Combine(source, "voice.ocp"), "ocp", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "voice.otcpj"), "ocp", Encoding.UTF8);
+        File.WriteAllText(Path.Combine(source, "voice.ocp"), "old", Encoding.UTF8);
         File.WriteAllText(Path.Combine(source, ".DS_Store"), "ds", Encoding.UTF8);
         var destination = Path.Combine(root, "out.zip");
         try
         {
             VoicePack.WriteZip(source, destination);
             using var zip = ZipFile.OpenRead(destination);
-            Assert.Equal("ocp", ReadText(zip, "bank/voice.ocp"));
+            Assert.Equal("ocp", ReadText(zip, "bank/voice.otcpj"));
+            Assert.Equal("old", ReadText(zip, "bank/voice.ocp"));
             Assert.Equal("ds", ReadText(zip, "bank/.DS_Store"));
         }
         finally
