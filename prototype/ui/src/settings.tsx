@@ -84,6 +84,8 @@ const themes = [
   { id: "system", label: "端末に合わせる" },
 ] as const
 
+const conceptAccent = "#f42131"
+
 type PaneModel = {
   showWav: boolean
   onShowWav: (on: boolean) => void
@@ -201,6 +203,9 @@ function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPa
               <input type="color" value={accent} aria-label="アクセント" onChange={(event) => onAccent(event.target.value)} />
               <button type="button" className="ghost-button" onClick={onSystemAccent}>
                 端末に合わせる
+              </button>
+              <button type="button" className="ghost-button" onClick={() => onAccent(conceptAccent)}>
+                コンセプトカラーにする
               </button>
             </div>
           </fieldset>
