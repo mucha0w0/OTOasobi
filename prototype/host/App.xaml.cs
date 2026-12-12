@@ -11,6 +11,15 @@ public partial class App : Application
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
+        try
+        {
+            BrandIcons.ApplyFiles();
+        }
+        catch (Exception)
+        {
+            // アイコンの割り当てに失敗しても、編集は続ける。
+        }
+
         var window = new MainWindow();
         window.Activate();
     }

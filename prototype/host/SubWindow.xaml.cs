@@ -9,6 +9,7 @@ public sealed partial class SubWindow : Window
     internal SubWindow(HostSession session, string id)
     {
         InitializeComponent();
+        BrandIcons.ApplyWindow(this);
         Title = "オトセトラ";
         AppWindow.Title = "オトセトラ";
         if (AppWindow.Presenter is OverlappedPresenter presenter)

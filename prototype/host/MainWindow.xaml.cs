@@ -14,6 +14,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        BrandIcons.ApplyWindow(this);
         Title = "オトセトラ";
         AppWindow.Title = "オトセトラ";
         if (AppWindow.Presenter is OverlappedPresenter presenter)

@@ -34,6 +34,7 @@
     <Compile Include="..\..\prototype\host\logic\FolderData.cs" Link="Logic\FolderData.cs" />
     <Compile Include="..\..\prototype\host\logic\AppPaths.cs" Link="Logic\AppPaths.cs" />
     <Compile Include="..\..\prototype\host\logic\AppAppearance.cs" Link="Logic\AppAppearance.cs" />
+    <Compile Include="..\..\prototype\host\logic\BrandIcon.cs" Link="Logic\BrandIcon.cs" />
     <Compile Include="..\..\prototype\host\logic\UpdatePrompt.cs" Link="Logic\UpdatePrompt.cs" />
     <Compile Include="..\..\prototype\host\logic\EngineInstaller.cs" Link="Logic\EngineInstaller.cs" />
     <Compile Include="..\..\prototype\host\logic\FrqFile.cs" Link="Logic\FrqFile.cs" />

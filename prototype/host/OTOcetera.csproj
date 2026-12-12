@@ -8,6 +8,7 @@
     <ApplicationTitle>オトセトラ — OTOcetera</ApplicationTitle>
     <Version>0.1.0-beta.5</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\packaging\app.ico</ApplicationIcon>
     <Platforms>x86;x64;ARM64</Platforms>
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-$([System.Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture.ToString().ToLowerInvariant())</RuntimeIdentifier>
     <UseWinUI>true</UseWinUI>
@@ -30,6 +31,11 @@
 
   <ItemGroup>
     <Content Include="..\ui\dist\**" Link="ui\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Condition="Exists('..\ui\dist')" />
+    <Content Include="..\..\packaging\app.ico" Link="app.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\packaging\file-ocp.ico" Link="file-ocp.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\packaging\file-oct.ico" Link="file-oct.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\packaging\file-otm.ico" Link="file-otm.ico" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\..\packaging\file-ote.ico" Link="file-ote.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
