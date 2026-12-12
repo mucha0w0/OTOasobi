@@ -22,6 +22,7 @@ type LookModel = {
   startupPanels: StartupPanels
   startupTemplate: string
   templates: { name: string }[]
+  savedThemes: { path: string; label: string }[]
   onTheme: (theme: ThemeChoice) => void
   onAccent: (hex: string) => void
   onChrome: (key: ChromeKey, hex: string) => void
@@ -29,6 +30,7 @@ type LookModel = {
   onResetColors: () => void
   onSaveTheme: () => void
   onLoadTheme: () => void
+  onApplyTheme: (path: string) => void
   onScale: (scale: number) => void
   onLockPanels: (locked: boolean) => void
   onStartup: (mode: StartupPanels, template: string) => void
@@ -168,7 +170,7 @@ export function Setting({ label, children, actions }: { label: string; children:
   )
 }
 
-function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPanels, startupPanels, startupTemplate, templates, onTheme, onAccent, onChrome, onResetChrome, onResetColors, onSaveTheme, onLoadTheme, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
+function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPanels, startupPanels, startupTemplate, templates, savedThemes, onTheme, onAccent, onChrome, onResetChrome, onResetColors, onSaveTheme, onLoadTheme, onApplyTheme, onScale, onLockPanels, onStartup, onSystemAccent }: LookModel) {
   const [detail, setDetail] = useState(false)
   const custom = chromeKeys.some((key) => colors[tone][key] != null)
   return (
@@ -176,19 +178,11 @@ function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPa
       <Setting
         label="テーマ"
         actions={
-          <div className="flex shrink-0 items-center gap-1">
-            <IconButton label="テーマを保存" onClick={onSaveTheme}>
-              <IconSave />
-            </IconButton>
-            <IconButton label="テーマを読み込む" onClick={onLoadTheme}>
-              <IconLoad />
-            </IconButton>
-            {custom && (
-              <button type="button" className="ghost-button" onClick={onResetColors}>
-                規定に戻す
-              </button>
-            )}
-          </div>
+          custom ? (
+            <button type="button" className="ghost-button" onClick={onResetColors}>
+              規定に戻す
+            </button>
+          ) : undefined
         }
       >
         <div className="grid gap-2">
@@ -214,14 +208,40 @@ function LookSettings({ theme, tone, accent, accentCustom, colors, scale, lockPa
             詳細設定
           </label>
           {detail && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="w-20 shrink-0">アクセント</span>
-              <input type="color" aria-label="アクセント" value={accent} onChange={(event) => onAccent(event.target.value)} />
-              {accentCustom && (
-                <button type="button" className="ghost-button" onClick={onSystemAccent}>
-                  戻す
-                </button>
-              )}
+            <div className="grid gap-2">
+              <div className="flex gap-1">
+                <IconButton label="テーマを保存" onClick={onSaveTheme}>
+                  <IconSave />
+                </IconButton>
+                <IconButton label="テーマを読み込む" onClick={onLoadTheme}>
+                  <IconLoad />
+                </IconButton>
+              </div>
+              <details className="rounded border border-[var(--line)]">
+                <summary className="px-2 py-1">保存したテーマ</summary>
+                <ul className="grid border-t border-[var(--line)]">
+                  {savedThemes.length === 0 ? (
+                    <li className="px-2 py-1 text-[var(--muted)]">ありません</li>
+                  ) : (
+                    savedThemes.map((item) => (
+                      <li key={item.path}>
+                        <button type="button" className="block w-full truncate px-2 py-1 text-left hover:bg-[var(--hover)] active:bg-[var(--pressed)]" title={item.path} onClick={() => onApplyTheme(item.path)}>
+                          {item.label}
+                        </button>
+                      </li>
+                    ))
+                  )}
+                </ul>
+              </details>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="w-20 shrink-0">アクセント</span>
+                <input type="color" aria-label="アクセント" value={accent} onChange={(event) => onAccent(event.target.value)} />
+                {accentCustom && (
+                  <button type="button" className="ghost-button" onClick={onSystemAccent}>
+                    戻す
+                  </button>
+                )}
+              </div>
             </div>
           )}
           {detail &&

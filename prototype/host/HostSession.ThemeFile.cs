@@ -12,15 +12,17 @@ sealed partial class HostSession
     async Task ThemeFileAsync(JsonElement root)
     {
         var op = Text(root, "op");
-        if (_disposed || _themeFile || op is not ("save" or "load"))
+        if (_disposed || _themeFile || op is not ("save" or "load" or "apply"))
             return;
         _themeFile = true;
         try
         {
             if (op == "save")
                 await SaveThemeFileAsync();
-            else
+            else if (op == "load")
                 await LoadThemeFileAsync();
+            else
+                await ApplySavedThemeAsync(Text(root, "path"));
         }
         finally
         {
@@ -60,8 +62,11 @@ sealed partial class HostSession
             return;
         }
 
-        if (!_disposed)
-            Post(new { type = "notice", message = "保存しました。" });
+        if (_disposed)
+            return;
+        ThemeLibrary.Remember(file.Path);
+        PostThemes();
+        Post(new { type = "notice", message = "保存しました。" });
     }
 
     async Task LoadThemeFileAsync()
@@ -97,16 +102,59 @@ sealed partial class HostSession
             return;
         }
 
+        ThemeLibrary.Remember(path);
+        PostThemePaint(loaded.paint);
+        PostThemes();
+        Post(new { type = "notice", message = "読み込みました。" });
+    }
+
+    async Task ApplySavedThemeAsync(string? path)
+    {
+        var saved = ThemeLibrary.Load();
+        var index = RecListHistory.IndexOf(saved, path);
+        if (index < 0 || _disposed)
+        {
+            if (!_disposed)
+                Post(new { type = "failed", message = "そのテーマはありません。" });
+            return;
+        }
+
+        var full = saved[index];
+        var loaded = await Task.Run(() =>
+        {
+            var read = ThemeFile.TryRead(full, out var paint);
+            return (read, paint);
+        });
+        if (_disposed)
+            return;
+        if (loaded.read != null)
+        {
+            Post(new { type = "failed", message = loaded.read });
+            return;
+        }
+
+        PostThemePaint(loaded.paint);
+    }
+
+    void PostThemePaint(ThemeFile.Paint paint) =>
         Post(new
         {
             type = "themeFile",
-            accent = loaded.paint.Accent,
+            accent = paint.Accent,
             colors = new
             {
-                light = ThemeColorText.Map(loaded.paint.Colors.Light),
-                dark = ThemeColorText.Map(loaded.paint.Colors.Dark),
+                light = ThemeColorText.Map(paint.Colors.Light),
+                dark = ThemeColorText.Map(paint.Colors.Dark),
             },
         });
-        Post(new { type = "notice", message = "読み込みました。" });
+
+    void PostThemes()
+    {
+        var paths = ThemeLibrary.Load();
+        Post(new
+        {
+            type = "themes",
+            items = paths.Select(path => new { path, label = ThemeLibrary.Caption(path, paths) }).ToArray(),
+        });
     }
 }

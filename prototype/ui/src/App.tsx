@@ -227,6 +227,7 @@ export function App() {
   const [templates, setTemplates] = useState<LayoutTemplateItem[] | null>(null)
   const [presetLists, setPresetLists] = useState(presetListFallback)
   const [keptFiles, setKeptFiles] = useState<{ lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }>({ lists: [], guides: [] })
+  const [savedThemes, setSavedThemes] = useState<{ path: string; label: string }[]>([])
   const [templateOpen, setTemplateOpen] = useState(false)
   const [templateName, setTemplateName] = useState("")
   const [plugins, setPlugins] = useState<PluginItem[]>([])
@@ -1322,6 +1323,7 @@ export function App() {
       setTemplates,
       setPresetLists,
       setKeptFiles,
+      setSavedThemes,
       setTheme,
       setScale,
       applyPageScale,
@@ -1631,6 +1633,7 @@ export function App() {
       setWavConvert={setWavConvert}
       presetLists={presetLists}
       keptFiles={keptFiles}
+      savedThemes={savedThemes}
       sendCatalog={sendCatalog}
       updatePrompt={updatePrompt}
       setUpdatePrompt={setUpdatePrompt}

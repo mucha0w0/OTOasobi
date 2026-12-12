@@ -359,6 +359,7 @@ sealed partial class HostSession
             PostTemplates();
             PostPresetLists();
             PostKeptFiles();
+            PostThemes();
             PostAppearance();
             if (!string.IsNullOrEmpty(_folder))
             {

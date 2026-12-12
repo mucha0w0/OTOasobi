@@ -126,6 +126,7 @@ export type PageCommand =
   | { type: "template"; op: "move"; name: string; to: "up" | "down" }
   | { type: "templateFile"; op: "save" | "load"; group: "layout" | "oto" | "cvvc" | "effects" | "recLists" | "guides"; names?: string[]; fileName?: string }
   | { type: "themeFile"; op: "save" | "load" }
+  | { type: "themeFile"; op: "apply"; path: string }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "rename"; name: string; to: string }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "delete"; name: string }
   | { type: "presetList"; group: "oto" | "cvvc" | "effects"; op: "move"; name: string; to: "up" | "down" }
@@ -244,6 +245,7 @@ export type HostEvent =
   | { type: "templates"; items: LayoutTemplateItem[] }
   | { type: "presetLists"; groups: { id: "oto" | "cvvc" | "effects"; items: LayoutTemplateItem[] }[] }
   | { type: "keptFiles"; lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
+  | { type: "themes"; items: { path: string; label: string }[] }
   | { type: "appearance"; theme: "light" | "dark" | "system"; accent: string | null; scale: number; lockPanels: boolean; startupPanels: StartupPanels; startupTemplate: string; showWav: boolean; explorerFiles: ExplorerFileKind[]; specPalette: SpecPaletteId; colors: ThemeColors }
   | { type: "themeFile"; accent: string | null; colors: ThemeColors }
   | { type: "update"; phase: "progress" | "done" | "failed"; title: string; body: string }
@@ -795,6 +797,8 @@ export function parseHostEvent(value: unknown): HostEvent | null {
         lists: pathLabels(value.lists),
         guides: pathLabels(value.guides),
       }
+    case "themes":
+      return { type: "themes", items: pathLabels(value.items) }
     case "appearance":
       return {
         type: "appearance",

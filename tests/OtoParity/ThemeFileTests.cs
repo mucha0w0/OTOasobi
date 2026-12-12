@@ -72,4 +72,13 @@ public class ThemeFileTests
         Assert.Equal("テーマ", ThemeFile.FileName(" .otctm "));
         Assert.Equal("ab", ThemeFile.FileName("a:b"));
     }
+
+    [Fact]
+    public void CaptionUsesTheFileNameAndTheParentWhenNamesMatch()
+    {
+        string[] paths = [@"C:\a\海.otctm", @"D:\b\海.otm", @"C:\a\森.otctm"];
+        Assert.Equal("海 (a)", ThemeLibrary.Caption(paths[0], paths));
+        Assert.Equal("海 (b)", ThemeLibrary.Caption(paths[1], paths));
+        Assert.Equal("森", ThemeLibrary.Caption(paths[2], paths));
+    }
 }

@@ -120,6 +120,7 @@ export type HostApply = {
   setTemplates: Dispatch<SetStateAction<LayoutTemplateItem[] | null>>
   setPresetLists: Dispatch<SetStateAction<PresetLists>>
   setKeptFiles: Dispatch<SetStateAction<{ lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }>>
+  setSavedThemes: Dispatch<SetStateAction<{ path: string; label: string }[]>>
   setTheme: Dispatch<SetStateAction<ThemeChoice>>
   setScale: Dispatch<SetStateAction<number>>
   applyPageScale: (scale: number) => void
@@ -426,6 +427,9 @@ export function applyHost(event: HostEvent, ctx: HostApply) {
       break
     case "keptFiles":
       ctx.setKeptFiles({ lists: event.lists, guides: event.guides })
+      break
+    case "themes":
+      ctx.setSavedThemes(event.items)
       break
     case "appearance":
       ctx.snapRef.current = {

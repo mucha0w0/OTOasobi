@@ -255,6 +255,7 @@ export type EditorProps = {
   setWavConvert: Dispatch<SetStateAction<import("./protocol").WavConvert>>
   presetLists: PresetLists
   keptFiles: { lists: { path: string; label: string }[]; guides: { path: string; label: string }[] }
+  savedThemes: { path: string; label: string }[]
   sendCatalog: (group: string, command: { op: "rename"; name: string; to: string } | { op: "delete"; name: string } | { op: "move"; name: string; to: "up" | "down" }) => void
   updatePrompt: { phase: string; title: string; body: string } | null
   setUpdatePrompt: Dispatch<SetStateAction<{ phase: string; title: string; body: string } | null>>
@@ -466,6 +467,7 @@ export function EditorView(props: EditorProps) {
     setWavConvert,
     presetLists,
     keptFiles,
+    savedThemes,
     sendCatalog,
     updatePrompt,
     setUpdatePrompt,
@@ -1064,6 +1066,7 @@ export function EditorView(props: EditorProps) {
               startupPanels,
               startupTemplate,
               templates: layoutTemplates,
+              savedThemes,
               onTheme: chooseTheme,
               onAccent: chooseAccent,
               onChrome: chooseChrome,
@@ -1071,6 +1074,7 @@ export function EditorView(props: EditorProps) {
               onResetColors: resetColors,
               onSaveTheme: () => sendRef.current({ type: "themeFile", op: "save" }),
               onLoadTheme: () => sendRef.current({ type: "themeFile", op: "load" }),
+              onApplyTheme: (path) => sendRef.current({ type: "themeFile", op: "apply", path }),
               onScale: chooseScale,
               onLockPanels: chooseLock,
               onStartup: chooseStartup,

@@ -163,3 +163,51 @@ static class ThemeFile
         };
     }
 }
+
+// 保存と読み込みで選んだテーマ。音源フォルダではなく、この PC に残す。
+static class ThemeLibrary
+{
+    public static string FilePath { get; } = NamedList.DataFile("themes.json");
+
+    public static IReadOnlyList<string> Load()
+    {
+        var themes = new List<string>();
+        foreach (var path in RecListHistory.Merge(null, JsonFiles.Read<List<string>>(FilePath)))
+        {
+            if (IsTheme(path))
+                themes.Add(path);
+        }
+
+        return themes;
+    }
+
+    public static void Remember(string path)
+    {
+        if (!IsTheme(path))
+            return;
+        var next = RecListHistory.Merge(path, Load());
+        if (next.Count == 0)
+            return;
+        RecListHistory.Store(FilePath, next);
+    }
+
+    public static string Caption(string path, IReadOnlyList<string> paths)
+    {
+        var name = ThemeFile.FileName(Path.GetFileName(path));
+        var same = 0;
+        foreach (var other in paths)
+        {
+            if (string.Equals(ThemeFile.FileName(Path.GetFileName(other)), name, StringComparison.OrdinalIgnoreCase))
+                same++;
+        }
+
+        if (same <= 1)
+            return name;
+        var parent = Path.GetFileName(Path.GetDirectoryName(path) ?? "");
+        return parent.Length == 0 ? name : $"{name} ({parent})";
+    }
+
+    static bool IsTheme(string path) =>
+        path.EndsWith(ThemeFile.Extension, StringComparison.OrdinalIgnoreCase)
+        || path.EndsWith(ThemeFile.PreviousExtension, StringComparison.OrdinalIgnoreCase);
+}

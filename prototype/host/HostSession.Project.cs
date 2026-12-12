@@ -43,6 +43,7 @@ sealed partial class HostSession
         PostTemplates();
         PostPresetLists();
         PostKeptFiles();
+        PostThemes();
         PostAppearance();
         FlushPendingViews();
     }

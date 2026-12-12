@@ -260,6 +260,10 @@ describe("ホストのメッセージ", () => {
         },
       ],
     })
+    expect(parseHostEvent({ type: "themes", items: [{ path: "C:/a/海.otctm", label: "海" }, { path: 1 }] })).toEqual({
+      type: "themes",
+      items: [{ path: "C:/a/海.otctm", label: "海" }],
+    })
     expect(
       parseHostEvent({
         type: "keptFiles",
